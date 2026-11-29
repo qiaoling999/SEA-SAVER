@@ -138,6 +138,11 @@
     礁石
   </span>
 
+  <span id="legend-snag" hidden>
+    <span class="legend-snag-icon"><img class="legend-img" src="assets/reef/reef_large.png" alt="纏繞礁石"><i aria-hidden="true">🪢</i></span>
+    纏繞礁石
+  </span>
+
  <span>
   <img
     class="legend-img legend-port"
@@ -186,7 +191,13 @@
         <h2>任務 <small id="mission-status">Level 1-1</small></h2>
         <p class="student-only" id="mission-student"></p>
         <p class="teacher-only" id="mission-teacher"></p>
-        <div class="current-banner" id="current-banner" hidden><span id="current-text">🌊 洋流方向：→ 往右（東）</span></div>
+        <div class="current-banner" id="current-banner" hidden><span id="current-text">🌊 洋流方向：→ 往右（東）</span>
+          <div class="forecast" id="forecast" hidden aria-live="polite">
+            <span class="fc now" id="fc-now"></span>
+            <span class="fc next" id="fc-next"></span>
+            <span class="fc ship" id="ship-status" hidden></span>
+          </div>
+        </div>
         <details class="fold rules-fold" id="rules-fold" hidden style="margin-top:8px">
           <summary>🌊 本關小提醒</summary>
           <div class="fold-body">
