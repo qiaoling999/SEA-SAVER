@@ -160,6 +160,7 @@ function createInitialState() {
     shipUntangles: 0,          // Level 2：用解纏卡讓小船脫困的次數
     snagCount: 0,              // Level 2：小船被纏住的次數（撞礁＋洋流推向礁石）
     reefHits: 0,               // Level 2：小船主動撞礁的次數
+    loopsIncomplete: 0,        // Level 2：迴圈裡有條件不成立、沒有完整成功的次數（RUN 不中止）
     completed: false,         // 正式任務結果：一旦完成就不再改變
     completedAtRun: null,
     completedWithFatal: false,
@@ -993,8 +994,13 @@ async function runProgram() {
         for (let k = e.fatalAt + 1; k < item.body.length; k++) marks[`${i}.${k}`] = "skipped";
         marks[i] = "failed";
       } else if (e.result === "snag") {
-        marks[i] = "warn"; reasons[i] = "小船被纏住"; R();
-        steps.push({ n, label: ACTION_LABEL.loop, status: "warn", reason: "小船被纏住，迴圈裡的移動沒有執行。", ...posNow() });
+        marks[i] = "warn"; reasons[i] = LEVEL.reefSnag ? "迴圈未完整成功" : "小船被纏住"; R();
+        steps.push({ n, label: ACTION_LABEL.loop, status: "warn", reason: LEVEL.reefSnag
+          ? `迴圈沒有完整成功：小船在迴圈中被礁石纏住，之後的移動沒有生效（共 ${e.warns} 步條件不成立）。後面的指令會繼續讀取。`
+          : "小船被纏住，迴圈裡的移動沒有執行。", ...posNow() });
+      } else if (e.result === "partial") {
+        marks[i] = "warn"; reasons[i] = "迴圈未完整成功"; R();
+        steps.push({ n, label: ACTION_LABEL.loop, status: "warn", reason: `迴圈沒有完整成功：重複時有 ${e.warns} 步條件不成立。後面的指令會繼續讀取。`, ...posNow() });
       } else {
         marks[i] = "done"; R();
         steps.push({ n, label: ACTION_LABEL.loop, status: "ok", reason: `迴圈裡的 ${item.body.length} 張移動卡重複執行了 ${LOOP_TIMES} 次。`, ...posNow() });

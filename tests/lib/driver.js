@@ -110,7 +110,7 @@
     completed: state.completed,
     completedStats: state.completedStats,
     hintTitle: document.getElementById("hint-title").textContent,
-    ...(LEVEL.reefSnag ? { reefHits: state.reefHits, snagCount: state.snagCount } : {}),   // 只在 Level 2 新規則記錄，不影響 Level 1、3 的基準
+    ...(LEVEL.reefSnag ? { reefHits: state.reefHits, snagCount: state.snagCount, loopsIncomplete: state.loopsIncomplete } : {}),   // 只在 Level 2 新規則記錄，不影響 Level 1、3 的基準
   });
   /** 卡牌相關（只在卡牌模式比對；改成按鈕輸入後這部分會退場） */
   T.cardsState = () => ({ hand: cards.hand.map(c => c.type), draw: cards.drawPile.length, discard: cards.discardPile.length });

@@ -77,6 +77,24 @@ const L2V2 = [
     // 第 10 回合（→）：地圖邊緣 → 小船停住，不纏住
     { setup: { ship: { x: 8, y: 8, dir: "up" }, snag: false }, run: ["turnLeft", "turnRight"], expect: { ship: "H8:up", snag: false, statuses: ["ok", "ok"], pauses: 0 } },
   ] },
+  { name: "l2v2-loop-rules", level: "2-2", seed: 23, kind: "script", trackPauses: true, actions: [
+    // 第 1 回合（↑）：迴圈第 2 次撞礁 → 迴圈未完整成功；RUN 不中止，後面解纏、轉向、前進都正常執行
+    { setup: { ship: { x: 5, y: 8, dir: "up" }, wastes: NO_WASTE }, run: [{ loop: ["forward"] }, "untangle", "turnRight", "forward"],
+      expect: { ship: "F6:right", snag: false, pauses: 1, loopsUsed: 0, loopsIncomplete: 1, reefHits: 1,
+        steps: [["前進（迴圈第 1 次）", "ok"], ["前進（迴圈第 2 次）", "warn"], ["迴圈 ×2", "warn"], ["解纏", "ok"], ["右轉", "ok"], ["前進", "ok"]] } },
+    // 第 2 回合（→）：迴圈第 2 次被海廢擋住 → 未完整成功；後面的指令正常執行
+    { setup: { ship: { x: 2, y: 8, dir: "up" }, wastes: [[2, 6, "bottle"]] }, run: [{ loop: ["forward"] }, "turnRight", "forward"],
+      expect: { ship: "D7:right", snag: false, pauses: 1, loopsUsed: 0, loopsIncomplete: 2,
+        steps: [["前進（迴圈第 1 次）", "ok"], ["前進（迴圈第 2 次）", "warn"], ["迴圈 ×2", "warn"], ["右轉", "ok"], ["前進", "ok"]] } },
+    // 第 3 回合（↑）：迴圈第 1 次出界 → 第 2 次照常執行；迴圈未完整成功；後面的指令正常執行
+    { setup: { ship: { x: 1, y: 8, dir: "left" }, wastes: NO_WASTE }, run: [{ loop: ["forward", "turnRight"] }, "forward"],
+      expect: { ship: "B6:right", snag: false, pauses: 1, loopsUsed: 0, loopsIncomplete: 3,
+        steps: [["前進（迴圈第 1 次）", "warn"], ["右轉（迴圈第 1 次）", "ok"], ["前進（迴圈第 2 次）", "ok"], ["右轉（迴圈第 2 次）", "ok"], ["迴圈 ×2", "warn"], ["前進", "ok"]] } },
+    // 第 4 回合（←）：全部成功的迴圈 → 記為完整成功
+    { setup: { ship: { x: 8, y: 8, dir: "up" } }, run: [{ loop: ["forward"] }, "turnLeft"],
+      expect: { ship: "G6:left", snag: false, pauses: 0, loopsUsed: 1, loopsIncomplete: 3,
+        steps: [["前進（迴圈第 1 次）", "ok"], ["前進（迴圈第 2 次）", "ok"], ["迴圈 ×2", "ok"], ["左轉", "ok"]] } },
+  ] },
   { name: "l2v2-warn-types", level: "2-2", seed: 22, kind: "script", trackPauses: true, actions: [
     // 不同種類的條件不成立：海廢擋住、出界、右側沒有東西可拾取 → 各自記錄，只暫停 1 次
     { setup: { ship: { x: 5, y: 8, dir: "up" }, wastes: [[5, 7, "bottle"]] }, run: ["forward", "backward", "pickup", "turnLeft"],
@@ -253,6 +271,8 @@ async function doAction(page, act, sc) {
     if (ex.steps) chk("每一步", ex.steps, rec.steps);
     if (ex.pauses != null) chk("暫停次數", ex.pauses, rec.pauses);
     if (ex.reefHits != null) chk("撞礁次數", ex.reefHits, o.reefHits);
+    if (ex.loopsUsed != null) chk("完整成功的迴圈", ex.loopsUsed, o.loopsUsed);
+    if (ex.loopsIncomplete != null) chk("未完整成功的迴圈", ex.loopsIncomplete, o.loopsIncomplete);
     if (ex.shipUntangles != null) chk("解纏成功次數", ex.shipUntangles, o.shipUntangles);
     if (ex.handHas) { const hand = await page.evaluate(() => cards.hand.map(c => c.type)); if (!hand.includes(ex.handHas)) bad.push(`手牌應有 ${ex.handHas}，實際 ${hand.join(",")}`); }
     if (rec.simCheck && !rec.simCheck.match) bad.push("預判模擬與實際執行不一致");

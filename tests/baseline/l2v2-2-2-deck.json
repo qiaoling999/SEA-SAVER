@@ -101,7 +101,8 @@
     "completedStats": null,
     "hintTitle": "本回合結束",
     "reefHits": 0,
-    "snagCount": 0
+    "snagCount": 0,
+    "loopsIncomplete": 0
    },
    "forecast": [
     "本回合（第 2 回合）→ 往右（東）",
@@ -241,7 +242,8 @@
     "completedStats": null,
     "hintTitle": "本回合結束",
     "reefHits": 0,
-    "snagCount": 1
+    "snagCount": 1,
+    "loopsIncomplete": 0
    },
    "forecast": [
     "本回合（第 3 回合）↑ 往上（北）",
@@ -335,7 +337,8 @@
     "completedStats": null,
     "hintTitle": "本回合結束",
     "reefHits": 0,
-    "snagCount": 1
+    "snagCount": 1,
+    "loopsIncomplete": 0
    },
    "forecast": [
     "本回合（第 4 回合）← 往左（西）",
@@ -471,7 +474,8 @@
     "completedStats": null,
     "hintTitle": "本回合結束",
     "reefHits": 0,
-    "snagCount": 1
+    "snagCount": 1,
+    "loopsIncomplete": 0
    },
    "forecast": [
     "本回合（第 5 回合）↑ 往上（北）",
@@ -597,7 +601,8 @@
     "completedStats": null,
     "hintTitle": "本回合結束",
     "reefHits": 0,
-    "snagCount": 1
+    "snagCount": 1,
+    "loopsIncomplete": 0
    },
    "forecast": [
     "本回合（第 6 回合）→ 往右（東）",
@@ -730,7 +735,8 @@
     "completedStats": null,
     "hintTitle": "本回合結束",
     "reefHits": 0,
-    "snagCount": 1
+    "snagCount": 1,
+    "loopsIncomplete": 0
    },
    "forecast": [
     "本回合（第 7 回合）↑ 往上（北）",
@@ -858,7 +864,8 @@
     "completedStats": null,
     "hintTitle": "本回合結束",
     "reefHits": 0,
-    "snagCount": 1
+    "snagCount": 1,
+    "loopsIncomplete": 0
    },
    "forecast": [
     "本回合（第 8 回合）← 往左（西）",
@@ -986,7 +993,8 @@
     "completedStats": null,
     "hintTitle": "本回合結束",
     "reefHits": 0,
-    "snagCount": 1
+    "snagCount": 1,
+    "loopsIncomplete": 0
    },
    "forecast": [
     "本回合（第 9 回合）↑ 往上（北）",
@@ -1069,7 +1077,8 @@
     "completedStats": null,
     "hintTitle": "本回合結束",
     "reefHits": 0,
-    "snagCount": 1
+    "snagCount": 1,
+    "loopsIncomplete": 0
    },
    "forecast": [
     "本回合（第 10 回合）→ 往右（東）",
@@ -1188,7 +1197,8 @@
     "completedStats": null,
     "hintTitle": "本回合結束",
     "reefHits": 0,
-    "snagCount": 1
+    "snagCount": 1,
+    "loopsIncomplete": 0
    },
    "forecast": [
     "本回合（第 11 回合）↑ 往上（北）",
@@ -1271,7 +1281,8 @@
     "completedStats": null,
     "hintTitle": "本回合結束",
     "reefHits": 0,
-    "snagCount": 1
+    "snagCount": 1,
+    "loopsIncomplete": 0
    },
    "forecast": [
     "本回合（第 12 回合）← 往左（西）",
@@ -1390,7 +1401,8 @@
     "completedStats": null,
     "hintTitle": "本回合結束",
     "reefHits": 0,
-    "snagCount": 1
+    "snagCount": 1,
+    "loopsIncomplete": 0
    },
    "forecast": [
     "本回合（第 13 回合）↑ 往上（北）",

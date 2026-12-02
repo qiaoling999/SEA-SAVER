@@ -314,7 +314,7 @@ const LOOP_TIMES = 2;
  *   {ev:"untangleCard", key, n, ok}                  解纏卡結果（Level 2）
  *   {ev:"cmd",    key, n, type, r}                   常駐指令結果
  *   {ev:"loopPass", i, pass}                         迴圈第 pass 次開始
- *   {ev:"loopEnd", i, result, n, item}               迴圈結束：empty／fatal／snag／ok
+ *   {ev:"loopEnd", i, result, n, item, warns?}       迴圈結束：empty／fatal／snag（纏住）／partial（Level 2：有條件不成立）／ok
  *   {ev:"stopped", i}                                重大錯誤：第 i 項之後都不執行
  * 結束時回傳 run：{ fatal, firstUnloadZone, firstFullCargo, loopEndCell, loopEndIncomplete, snagBlocks }
  */
@@ -350,17 +350,25 @@ function* executeProgram(items, typeOf) {
       }
       // 迴圈：把包住的移動序列完整重複 LOOP_TIMES 次
       const snagBefore = run.snagBlocks, reefHitsBefore = state.reefHits;
-      let fatalAt = null;
+      let fatalAt = null, warnInLoop = 0;
       for (let pass = 1; pass <= LOOP_TIMES && !run.fatal; pass++) {
         yield { ev: "loopPass", i, pass };
         for (let j = 0; j < item.body.length; j++) {
           const r = yield* move(typeOf(item.body[j].id), `${i}.${j}`, `${i + 1}-${j + 1}`, pass);
           if (r === "fatal") { fatalAt = j; break; }
+          if (r === "warn") warnInLoop++;   // Level 2：條件不成立不中止，繼續讀取迴圈與後面的指令
         }
       }
       if (!run.loopEndCell) { run.loopEndCell = shipCell(); run.loopEndIncomplete = !!run.fatal; }
       if (run.fatal) { yield { ev: "loopEnd", i, n: i + 1, item, result: "fatal", fatalAt }; yield { ev: "stopped", i }; break; }
-      if (run.snagBlocks > snagBefore || state.reefHits > reefHitsBefore) { yield { ev: "loopEnd", i, n: i + 1, item, result: "snag" }; continue; }   // 迴圈中撞礁或小船被纏住：迴圈沒有完整執行
+      // Level 2：迴圈裡有條件不成立（撞礁纏住、纏住、海廢擋住、出界）→ 記為「未完整成功」，但 RUN 不中止，繼續讀取後面的指令
+      if (LEVEL.reefSnag && warnInLoop) {
+        state.loopsIncomplete++;
+        const snag = run.snagBlocks > snagBefore || state.reefHits > reefHitsBefore;
+        yield { ev: "loopEnd", i, n: i + 1, item, result: snag ? "snag" : "partial", warns: warnInLoop };
+        continue;
+      }
+      if (run.snagBlocks > snagBefore) { yield { ev: "loopEnd", i, n: i + 1, item, result: "snag" }; continue; }   // 小船被纏住，迴圈沒有真的執行
       state.loopsUsed++;
       yield { ev: "loopEnd", i, n: i + 1, item, result: "ok" };
       continue;
@@ -438,7 +446,7 @@ function commitPhase(ph, res) {
 }
 
 // ===== 預判模擬：程式＋回合結束，跑完後還原 state =====
-const SIM_FIELDS = ["ship", "bottles", "cargo", "delivered", "deliveredByZone", "deliveredByKind", "untangles", "shipSnagged", "shipUntangles", "snagCount", "reefHits", "execCount", "loopsUsed"];
+const SIM_FIELDS = ["ship", "bottles", "cargo", "delivered", "deliveredByZone", "deliveredByKind", "untangles", "shipSnagged", "shipUntangles", "snagCount", "reefHits", "loopsIncomplete", "execCount", "loopsUsed"];
 function snapshotState() {
   const saved = {};
   SIM_FIELDS.forEach(k => { saved[k] = state[k]; });

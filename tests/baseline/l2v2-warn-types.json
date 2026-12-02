@@ -102,7 +102,8 @@
     "completedStats": null,
     "hintTitle": "本回合結束",
     "reefHits": 0,
-    "snagCount": 0
+    "snagCount": 0,
+    "loopsIncomplete": 0
    },
    "forecast": [
     "本回合（第 2 回合）→ 往右（東）",
@@ -207,7 +208,8 @@
     "completedStats": null,
     "hintTitle": "本回合結束",
     "reefHits": 1,
-    "snagCount": 1
+    "snagCount": 1,
+    "loopsIncomplete": 0
    },
    "forecast": [
     "本回合（第 3 回合）↑ 往上（北）",
