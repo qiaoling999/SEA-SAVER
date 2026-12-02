@@ -31,6 +31,14 @@
 
 Level 3 仍使用舊的「塑膠袋纏礁＋解纏按鈕」機制（`allowEntangle`、`untangleTool`），兩套機制互不影響。
 
+## 測試網址與版本號
+
+- `index.html` 引用 CSS／JS 時會加上版本號（`?v=…`），避免瀏覽器或 CDN 把新舊檔案混在一起。
+- **每次修改 `css/` 或 `js/` 後，請執行 `node tools/stamp-version.mjs` 更新版本號**，再提交。
+- 開發分支測試建議用「固定在某次提交」的網址，例如
+  `https://raw.githack.com/qiaoling999/SEA-SAVER/<提交編號>/index.html`。
+  這種網址的內容不會改變，也不會被快取混用。
+
 ## 在 VS Code 預覽
 
 建議使用 Live Server 類型的本機伺服器開啟 `index.html`。
