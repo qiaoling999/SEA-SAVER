@@ -138,11 +138,6 @@
     礁石
   </span>
 
-  <span id="legend-snag" hidden>
-    <span class="legend-snag-icon"><img class="legend-img" src="assets/reef/reef_large.png" alt="纏繞礁石"><i aria-hidden="true">🪢</i></span>
-    纏繞礁石
-  </span>
-
  <span>
   <img
     class="legend-img legend-port"
@@ -195,7 +190,6 @@
           <div class="forecast" id="forecast" hidden aria-live="polite">
             <span class="fc now" id="fc-now"></span>
             <span class="fc next" id="fc-next"></span>
-            <span class="fc ship" id="ship-status" hidden></span>
           </div>
         </div>
         <details class="fold rules-fold" id="rules-fold" hidden style="margin-top:8px">
@@ -336,6 +330,7 @@
       <div><dt>換牌次數</dt><dd id="stat-swaps">0</dd></div>
       <div><dt>執行指令</dt><dd id="stat-execs">0</dd></div>
     </dl>
+    <p class="muted" id="settle-l2" hidden style="margin:0 0 12px;line-height:1.6"></p>
     <div class="dlg-actions">
       <button type="button" class="dlg-cancel" id="settle-levels">回到關卡選擇</button>
       <button type="button" class="dlg-cancel" id="settle-free">繼續自由操作</button>

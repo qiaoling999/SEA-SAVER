@@ -142,7 +142,7 @@ function unlockNextLevel(id) {
 // 地圖、方向、碰撞、移動、指令、洋流等「遊戲規則」已移到 js/engine.js（實際執行與預判模擬共用）。
 const DIR_LABEL = { up: "朝上", right: "朝右", down: "朝下", left: "朝左" };
 const DIR_ROT = { down: 0, left: 90, up: 180, right: 270 }; // 船圖示預設船頭朝下
-const ACTION_LABEL = { forward: "前進", backward: "後退", turnLeft: "左轉", turnRight: "右轉", loop: "迴圈 ×2", untangle: "解纏" };
+const ACTION_LABEL = { forward: "前進", backward: "後退", turnLeft: "左轉", turnRight: "右轉", loop: "迴圈 ×2" };
 
 // ===== 遊戲狀態 =====
 /** 本關初始狀態：船回起點、海廢復原、貨艙清空、任務進度歸零 */
@@ -156,10 +156,9 @@ function createInitialState() {
     deliveredByKind: {},      // 依種類統計已正確卸載的數量（Level 2-1 的完成條件用）
     loopsUsed: 0,             // 成功完整執行的迴圈次數
     untangles: 0,              // 成功解纏海廢次數（Level 3 舊機制：塑膠袋纏礁＋解纏按鈕）
-    shipSnagged: false,        // Level 2：小船是否被纏繞礁石纏住（纏住時只能用解纏卡）
-    shipUntangles: 0,          // Level 2：用解纏卡讓小船脫困的次數
-    snagCount: 0,              // Level 2：小船被纏住的次數（撞礁＋洋流推向礁石）
-    reefHits: 0,               // Level 2：小船主動撞礁的次數
+    reefHits: 0,               // Level 2：小船主動撞礁的次數（條件不成立，停在原格）
+    currentReefBlocks: 0,      // Level 2：回合結束洋流把小船推向礁石、被礁石阻擋的次數
+    warnCount: 0,              // 條件不成立的次數
     loopsIncomplete: 0,        // Level 2：迴圈裡有條件不成立、沒有完整成功的次數（RUN 不中止）
     completed: false,         // 正式任務結果：一旦完成就不再改變
     completedAtRun: null,
@@ -241,10 +240,6 @@ function renderEnvironmentBanner() {
     fc.hidden = false;
     document.getElementById("fc-now").innerHTML = `<small>本回合（第 ${n} 回合）</small><b>${now.label}</b>`;
     document.getElementById("fc-next").innerHTML = `<small>下一回合</small><b>${next.label}</b>`;
-    const ss = document.getElementById("ship-status");
-    ss.hidden = !(LEVEL.snagReefs || LEVEL.reefSnag);
-    ss.classList.toggle("snagged", !!state.shipSnagged);
-    ss.innerHTML = state.shipSnagged ? "<small>小船狀態</small><b>🪢 被纏住了</b>" : "<small>小船狀態</small><b>⛵ 可以航行</b>";
     const bd = document.getElementById("board");
     if (bd) bd.dataset.flow = now.dir;
     return;
@@ -323,7 +318,7 @@ async function applyCurrentUpdate(ph) {
 }
 
 
-// ===== Level 2：小船漂移與纏繞礁石（只有設定 LEVEL.shipDrift 的關卡才會用到） =====
+// ===== Level 2：小船漂移（只有設定 LEVEL.shipDrift 的關卡才會用到） =====
 const SHIP_STOP_TEXT = { edge: "已到地圖邊緣", reef: "前方是礁石", waste: "前方有海廢", zone: "前方是處理區" };
 /** 回合結束：海廢漂完 → 小船漂移／纏住（動畫＋更新狀態）。回傳提示文字 */
 async function applyShipDrift(ph) {
@@ -349,12 +344,10 @@ async function applyShipDrift(ph) {
   if (d.event === "drift") {
     notes.push(`⛵ 小船被洋流推到 ${cellName(state.ship.x, state.ship.y)}。`);
     if (!lv2.tips.ship) { lv2.tips.ship = true; notes.push("⛵ 小船也會受到洋流影響：每回合結束漂 1 格，RUN 前記得先看「本回合」的洋流。"); }
-  } else if (d.event === "snag") {
-    notes.push(LEVEL.reefSnag ? "🪢 小船被洋流推向礁石，被纏住了！下一回合要先使用「解纏」，其他指令都不會生效。" : "🪢 小船被洋流推向纏繞礁石，被纏住了！纏住時只能使用「解纏卡」，其他指令都不會執行。");
-  } else if (d.event === "anchored") {
-    notes.push("🪢 小船仍然被纏住，這回合沒有漂移。");
   } else {
-    notes.push(`⛵ 洋流想把小船往${DIR_ARROW[cur.dir]}推，但${SHIP_STOP_TEXT[d.event]}，小船留在原地。`);
+    notes.push(d.event === "reef"
+      ? `🪨 洋流受礁石阻擋：洋流想把小船往${DIR_ARROW[cur.dir]}推，但前方 ${cellName(...d.toward)} 是礁石，小船留在原地。`
+      : `⛵ 洋流想把小船往${DIR_ARROW[cur.dir]}推，但${SHIP_STOP_TEXT[d.event]}，小船留在原地。`);
   }
   return { drift: d, notes };
 }
@@ -399,7 +392,7 @@ async function playEndOfTurn(hooks = {}) {
   let windStarted = false;
   for (const ph of endOfTurnPhases(state.turns)) {
     if (ph.type === "current") { out.current.push(...(await applyCurrentUpdate(ph)).notes); if (hooks.afterCurrent) hooks.afterCurrent(); }
-    else if (ph.type === "ship") out.ship.push(...(await applyShipDrift(ph)).notes);
+    else if (ph.type === "ship") { const r = await applyShipDrift(ph); out.ship.push(...r.notes); out.shipEvent = r.drift ? r.drift.event : null; }
     else {
       if (!windStarted) { windStarted = true; if (hooks.beforeWind) hooks.beforeWind(); }
       out.wind.push(...(await applyWindStep(ph)));
@@ -496,10 +489,7 @@ if (ws.length === 1) {
 }
       if (pendingPrediction && pendingPrediction.targetId != null && ws.some(w => w.id === pendingPrediction.targetId)) cls += " pred-target-cell";
       if (ws.some(w => w.entangled)) cls += " entangled";   // Level 3：纏在礁石上的塑膠袋（原本漏加這個 class）
-      if (isSnagReef(x, y)) {
-        cls += " snag-reef";
-        inner += `<img class="reef-img" src="assets/reef/reef_large.png" alt="纏繞礁石"><span class="snag-tag" title="纏繞礁石：洋流把小船推向這裡會被纏住" aria-hidden="true">🪢</span>`;
-      } else if (has(LEVEL.reefs, x, y)) {
+      if (has(LEVEL.reefs, x, y)) {
   inner += `
     <img
       class="reef-img"
@@ -508,7 +498,6 @@ if (ws.length === 1) {
     >
   `;}
       if (ship.x === x && ship.y === y && pendingPrediction && pendingPrediction.targetId === "ship") cls += " pred-target-cell";
-      if (ship.x === x && ship.y === y && state.shipSnagged) cls += " ship-snagged";
       if (ship.x === x && ship.y === y) {
   const shipRot = {
     up: 0,
@@ -525,7 +514,6 @@ if (ws.length === 1) {
       style="transform:translate(-50%,-50%) rotate(${shipRot}deg)"
     >
   `;
-  if (state.shipSnagged) inner += `<span class="ship-rope" title="小船被纏住了" aria-hidden="true">🪢</span>`;
 }
       if (debug.ship && debug.ship.x === x && debug.ship.y === y) {
         cls += " ghost-cell";
@@ -584,7 +572,7 @@ function errorText(res) {
 // ===== 卡牌：牌庫／手牌／棄牌堆 =====
 const DECK_RECIPE = { forward: 8, backward: 4, turnLeft: 5, turnRight: 5 };
 const HAND_SIZE = 5;
-const CARD_ICON = { forward: "i-fwd", backward: "i-back", turnLeft: "i-left", turnRight: "i-right", loop: "i-loop", untangle: "i-untangle" };
+const CARD_ICON = { forward: "i-fwd", backward: "i-back", turnLeft: "i-left", turnRight: "i-right", loop: "i-loop" };
 const MOVE_TYPES = ["forward", "backward", "turnLeft", "turnRight"];   // 迴圈裡只能放這四種
 const STEP_MS = { highlight: 300, after: 350 };   // 每張約 650ms
 const cards = { drawPile: [], hand: [], discardPile: [] };
@@ -638,22 +626,7 @@ function insertIntoHand(card, slots) {
   const pos = slots.length ? slots.shift() : cards.hand.length;
   cards.hand.splice(Math.min(pos, cards.hand.length), 0, card);
 }
-/**
- * Level 2 保底：小船被纏住、手牌又沒有解纏卡時，把一張解纏卡放到抽牌堆最上面（先找抽牌堆，再找棄牌堆），
- * 這次補牌一定抽得到。解纏卡用完會進棄牌堆再循環，所以只要牌庫有解纏卡就不會卡死。回傳是否啟動保底。
- */
-function ensureUntangleDraw() {
-  if (!(LEVEL.snagReefs || LEVEL.reefSnag) || !state.shipSnagged || cards.hand.length >= HAND_SIZE) return false;
-  if (cards.hand.some(c => c.type === "untangle")) return false;
-  for (const pile of [cards.drawPile, cards.discardPile]) {
-    const i = pile.findIndex(c => c.type === "untangle");
-    if (i >= 0) { const [c] = pile.splice(i, 1); cards.drawPile.push(c); return true; }
-  }
-  return false;
-}
-let lastRefillGuaranteed = false;
 function refillHand(slots = []) {
-  lastRefillGuaranteed = ensureUntangleDraw();
   const sl = slots.slice().sort((a, b) => a - b), added = [];
   while (cards.hand.length < HAND_SIZE) {
     const c = drawOne();
@@ -664,7 +637,6 @@ function refillHand(slots = []) {
 }
 /** 有動畫的補牌：抽牌堆用完時先播「重新洗牌」 */
 async function refillHandAnimated(slots = []) {
-  lastRefillGuaranteed = ensureUntangleDraw();
   const sl = slots.slice().sort((a, b) => a - b), added = [];
   while (cards.hand.length < HAND_SIZE) {
     if (cards.drawPile.length === 0) {
@@ -866,24 +838,6 @@ async function runProgram() {
     showHint("error", title, html + (LEVEL.warnPauseOnce ? "<br><small>這次 RUN 之後再遇到條件不成立，只會標記在程式列，不會再暫停。</small>" : ""));
     await pause();
   }
-  /** Level 2：小船被纏住時，除了解纏卡以外的指令都「條件不成立」。整次 RUN 只暫停第一次，之後快速標記 */
-  let snagPaused = false;
-  async function blockedBySnag(key, n, label) {
-    marks[key] = "warn"; reasons[key] = "小船被纏住";
-    steps.push({ n, label, status: "warn", reason: LEVEL.reefSnag ? "小船被礁石纏住了，只能使用「解纏」；這個指令沒有執行。" : "小船被纏繞礁石纏住了，只能使用「解纏卡」；這個指令沒有執行。", ...posNow() });
-    R();
-    if (LEVEL.warnPauseOnce) {
-      const hasCard = submitted.some(it => it.kind === "card" && findCard(it.id).type === "untangle");
-      await warnStop("🪢 小船被纏住了", `第 ${n} 步「${label}」沒有執行。<br>小船被礁石纏住，要先使用<b>解纏</b>；後面的指令會繼續讀取，遇到解纏後就能正常執行。${hasCard ? "" : "<br><small>這次程式裡沒有解纏卡。RUN 或換牌後補牌，一定會抽到 1 張解纏卡。</small>"}`);
-      return;
-    }
-    if (!snagPaused) {
-      snagPaused = true;
-      const hasCard = submitted.some(it => it.kind === "card" && findCard(it.id).type === "untangle");
-      showHint("error", "🪢 小船被纏住了", `第 ${n} 步「${label}」無法執行。<br>小船被纏繞礁石纏住，只能先使用<b>解纏卡</b>。${hasCard ? "" : "<br><small>這次程式裡沒有解纏卡。手上沒有解纏卡也沒關係：RUN 或換牌後補牌，一定會抽到 1 張解纏卡。</small>"}`);
-      await pause();
-    } else await sleep(STEP_MS.after);
-  }
   /** 重大錯誤後：後面還沒執行的項目全部標成未執行 */
   function skipAfter(i) {
     for (let k = i + 1; k < submitted.length; k++) {
@@ -904,7 +858,6 @@ async function runProgram() {
         cmdBefore = { cell, content: describeCell(cell.x, cell.y), cargo: state.cargo.length };
       }
     },
-    async snag(e) { await blockedBySnag(e.key, e.n, e.main ? itemLabel(e.item) : moveLabel(e.type, e.pass)); },
     async move(e) {
       const { key, n, type, res } = e, label = moveLabel(type, e.pass);
       if (e.status === "fatal") {
@@ -916,11 +869,11 @@ async function runProgram() {
         showHint("error", "重大錯誤", errorText(res).replace("這次測試停止。按「重設」再試一次。", "RUN 停止了。"));
         return;
       }
-      if (e.status === "warn" && e.code === "REEF_SNAG") {   // Level 2：撞礁 → 纏住，RUN 不停止
-        const where = `${type === "backward" ? "後方" : "前方"} ${cellName(res.target.x, res.target.y)} 是礁石`;
-        steps.push({ n, label, status: "warn", reason: `${where}，小船撞上後被纏住，停在 ${cellName(state.ship.x, state.ship.y)}。之後要先解纏。`, ...posNow() });
-        marks[key] = "warn"; reasons[key] = "撞礁纏住"; R(); renderBoard(); renderEnvironmentBanner();
-        await warnStop("🪢 撞上礁石，被纏住了", `第 ${n} 步「${label}」：${where}。<br>小船停在原格並被纏住。後面的指令會繼續讀取，但要先遇到<b>解纏</b>才會生效。`);
+      if (e.status === "warn" && e.code === "REEF") {   // Level 2：礁石是障礙物 → 停在原格，RUN 繼續
+        const side = type === "backward" ? "後方" : "前方";
+        steps.push({ n, label, status: "warn", reason: `${side} ${cellName(res.target.x, res.target.y)} 是礁石，小船無法${type === "backward" ? "後退" : "前進"}，留在 ${cellName(state.ship.x, state.ship.y)}。`, ...posNow() });
+        marks[key] = "warn"; reasons[key] = "前方有礁石"; R();
+        await warnStop("條件不成立", `第 ${n} 步「${label}」：${side}有礁石，小船無法${type === "backward" ? "後退" : "前進"}。試試看其他方向！<br><small>小船留在原格，後面的指令會繼續執行。</small>`);
         return;
       }
       if (e.status === "warn" && e.code === "OUT") {   // Level 2：出界 → 條件不成立
@@ -940,21 +893,6 @@ async function runProgram() {
       if (!calmHints) showHint("ok", "執行中", `第 ${n} 步：${label} → ${cellName(state.ship.x, state.ship.y)}，${DIR_LABEL[state.ship.dir]}`);
       await sleep(STEP_MS.after);
       marks[key] = "done"; R();
-    },
-    async untangleCard(e) {
-      const { key, n } = e;
-      if (e.ok) {
-        clearSimCache(); renderBoard();
-        steps.push({ n, label: ACTION_LABEL.untangle, status: "ok", reason: "小船脫困了，可以繼續航行。", ...posNow() });
-        if (calmHints) runNotes.push(`✔ 解纏：小船脫困了！如果洋流還是推向${LEVEL.reefSnag ? "" : "纏繞"}礁石，記得趁這回合把船開走。`);
-        await sleep(STEP_MS.after);
-        marks[key] = "done"; R();
-        return;
-      }
-      marks[key] = "warn"; reasons[key] = "沒有被纏住";
-      steps.push({ n, label: ACTION_LABEL.untangle, status: "warn", reason: "小船沒有被纏住，解纏卡沒有作用（這張卡一樣會進棄牌堆）。", ...posNow() });
-      R();
-      await warnStop("條件不成立", `第 ${n} 步「解纏」無法執行。<br>小船現在沒有被纏住，解纏沒有作用。`);
     },
     async cmd(e) {
       const { key, n, type, r } = e, i = Number(key), { cell, content, cargo } = cmdBefore;
@@ -993,11 +931,6 @@ async function runProgram() {
       } else if (e.result === "fatal") {
         for (let k = e.fatalAt + 1; k < item.body.length; k++) marks[`${i}.${k}`] = "skipped";
         marks[i] = "failed";
-      } else if (e.result === "snag") {
-        marks[i] = "warn"; reasons[i] = LEVEL.reefSnag ? "迴圈未完整成功" : "小船被纏住"; R();
-        steps.push({ n, label: ACTION_LABEL.loop, status: "warn", reason: LEVEL.reefSnag
-          ? `迴圈沒有完整成功：小船在迴圈中被礁石纏住，之後的移動沒有生效（共 ${e.warns} 步條件不成立）。後面的指令會繼續讀取。`
-          : "小船被纏住，迴圈裡的移動沒有執行。", ...posNow() });
       } else if (e.result === "partial") {
         marks[i] = "warn"; reasons[i] = "迴圈未完整成功"; R();
         steps.push({ n, label: ACTION_LABEL.loop, status: "warn", reason: `迴圈沒有完整成功：重複時有 ${e.warns} 步條件不成立。後面的指令會繼續讀取。`, ...posNow() });
@@ -1013,7 +946,7 @@ async function runProgram() {
   while (!next.done) { await handlers[next.value.ev](next.value); next = exec.next(); }
   ({ firstUnloadZone, firstFullCargo, loopEndCell, loopEndIncomplete } = next.value);
   // Level 2：回合結束 → 洋流更新（重大錯誤停止也一樣）→ 再比較預判、判定任務
-  let fatalHtml = null;
+  let fatalHtml = null, predShipBlocked = false;
   if (LEVEL.current) {
     if (fatal) { fatalHtml = document.getElementById("hint-msg").innerHTML; await sleep(900); }   // 先讓學生看清楚重大錯誤
     showHint("", "🌊 洋流更新", "程式執行完了，海廢正在受到洋流影響漂移…");
@@ -1022,6 +955,7 @@ async function runProgram() {
       beforeWind: () => showHint("", "💨 風影響", "洋流更新完成，現在依本回合風向與風力移動海廢…"),
     });
     runNotes.push(...eot.current, ...eot.ship, ...eot.wind);
+    predShipBlocked = eot.shipEvent === "reef";   // 小船預判：這回合洋流受礁石阻擋
   }
   // 寫入正式紀錄（開發工具不會走到這裡）
   const predShip = !!(pred && pred.targetId === "ship");
@@ -1038,7 +972,7 @@ async function runProgram() {
     const answered = predType().isAnswer ? predType().isAnswer(pred.answer) : predType().options.includes(pred.answer);
     prediction = { no, kind: LEVEL.prediction, style: LEVEL.predTrigger ? "compare" : "classic",
       loopIncomplete: LEVEL.prediction === "loopEnd" && loopEndIncomplete,
-      ...(LEVEL.prediction === "wasteAfter" ? { style: "current", targetId: pred.targetId, targetLabel: pred.targetLabel, from: predFrom, fatal: !!fatal, shipSnagged: predShip && state.shipSnagged } : {}),
+      ...(LEVEL.prediction === "wasteAfter" ? { style: "current", targetId: pred.targetId, targetLabel: pred.targetLabel, from: predFrom, fatal: !!fatal, shipBlocked: predShip ? predShipBlocked : undefined } : {}),
       status: answered ? "answered" : pred.answer === "skip" ? "skipped" : "unanswered",
       fog: !!environmentForTurn(state.turns).fog,
       predicted: answered ? pred.answer : null, actual, match: answered ? pred.answer === actual : null };
@@ -1051,7 +985,8 @@ async function runProgram() {
   let justCompleted = false;
   if (!state.completed && isLevelGoalMet()) {
     state.completed = true; state.completedAtRun = no; state.completedWithFatal = !!fatal;
-    state.completedStats = { turns: state.turns, swaps: state.swapCount, execs: state.execCount };   // 正式成績：只記第一次完成的那一刻
+    state.completedStats = { turns: state.turns, swaps: state.swapCount, execs: state.execCount,   // 正式成績：只記第一次完成的那一刻
+      ...(LEVEL.reefBlock ? level2Stats() : {}) };
     justCompleted = true;
   }
   records.runHistory.unshift({ no, prediction, actual, fatal: !!fatal, steps, freePlay: isFreePlayRun, completed: justCompleted });
@@ -1076,7 +1011,6 @@ async function runProgram() {
   program = [];   // 新的編輯區：舊的錯誤標記一起清掉，紀錄留在歷史面板
   renderProgram(); renderPiles(); bump(document.getElementById("pile-discard"));
   const added = await refillHandAnimated(slots);
-  if (lastRefillGuaranteed) appendHintNote("🧰 保底：小船被纏住，這次補牌保證抽到 1 張解纏卡。");
   if (LEVEL.current) await sleep(Math.max(0, TURN_END_HOLD - (Date.now() - turnEndAt)));   // 本回合結束至少停留 TURN_END_HOLD
   running = false;
   if (!fatal && !LEVEL.current) showHint("ok", "RUN 完成", `小船停在 ${cellName(state.ship.x, state.ship.y)}，${DIR_LABEL[state.ship.dir]}。已補回手牌。`);
@@ -1118,8 +1052,25 @@ function openSettlement() {
   document.getElementById("stat-turns").textContent = st.turns;
   document.getElementById("stat-swaps").textContent = st.swaps;
   document.getElementById("stat-execs").textContent = st.execs;
+  // Level 2：教師紀錄與引導（不出現在 Level 1、3）
+  const l2 = document.getElementById("settle-l2");
+  l2.hidden = !LEVEL.reefBlock;
+  if (LEVEL.reefBlock) {
+    const k = st.runs != null ? st : level2Stats();
+    const tips = [];
+    if (k.reefHits) tips.push(`小船撞到礁石 ${k.reefHits} 次。下次排程式前，先看看前方有沒有礁石，試試看其他方向！`);
+    if (k.currentReefBlocks) tips.push(`洋流被礁石擋住 ${k.currentReefBlocks} 次。看「下一回合」預報，想想小船停在哪裡會被洋流帶到更好的位置。`);
+    if (k.loopsIncomplete) tips.push(`有 ${k.loopsIncomplete} 個迴圈沒有完整成功。迴圈會重複 2 次，第 2 次的路線也要先想好喔！`);
+    l2.innerHTML = `<b>航行紀錄</b>：RUN ${k.runs} 次・條件不成立 ${k.warnCount} 次・主動撞礁 ${k.reefHits} 次・洋流受礁石阻擋 ${k.currentReefBlocks} 次・迴圈 完整成功 ${k.loopsUsed}／未完整 ${k.loopsIncomplete}`
+      + (tips.length ? `<br>${tips.join("<br>")}` : "<br>這次沒有撞礁，也沒有被礁石擋住，路線規劃得很好！");
+  }
   settleDlg.hidden = false;
   document.getElementById("settle-free").focus();
+}
+/** Level 2 教師紀錄（RUN 次數、條件不成立、主動撞礁、洋流受礁石阻擋、迴圈完整／未完整） */
+function level2Stats() {
+  return { runs: records.runCount, warnCount: state.warnCount, reefHits: state.reefHits, currentReefBlocks: state.currentReefBlocks,
+    loopsUsed: state.loopsUsed, loopsIncomplete: state.loopsIncomplete };
 }
 function renderMissionStatus() {
   const el = document.getElementById("mission-status");
@@ -1202,7 +1153,7 @@ function simKey() {
   const t = id => (findCard(id) || {}).type;
   return JSON.stringify([LEVEL.id,
     program.map(it => it.kind === "cmd" ? ["c", it.type] : it.kind === "loop" ? ["l", it.id, it.body.map(b => [b.id, t(b.id)])] : [it.id, t(it.id)]),
-    state.ship, state.bottles.map(w => [w.id, ...w, !!w.entangled]), state.cargo, state.untangles, state.turns, environmentForTurn(state.turns + 1), state.shipSnagged, LEVEL.currentSeq ? currentForTurn(state.turns + 1).dir : null]);
+    state.ship, state.bottles.map(w => [w.id, ...w, !!w.entangled]), state.cargo, state.untangles, state.turns, environmentForTurn(state.turns + 1), LEVEL.currentSeq ? currentForTurn(state.turns + 1).dir : null]);
 }
 /** 不改任何真正狀態，模擬「這次程式 RUN 完＋洋流更新」的結果（給 Level 2 選預判目標用） */
 function simulateTurn() {
@@ -1230,8 +1181,8 @@ function chooseCurrentTarget() {
     if (t.target === "ship") { if (shipEv && (!t.event || t.event === shipEv)) return { id: "ship", tutor: k }; continue; }
     if (ok(t.waste) && (!t.event || (sim.events[t.waste] || {})[t.event])) return { id: t.waste, tutor: k };
   }
-  // Level 2：小船會被推向纏繞礁石 → 一定先問小船
-  if (shipEv === "snag") return { id: "ship", tutor: null };
+  // Level 2：小船這回合會被洋流推向礁石（洋流受礁石阻擋）→ 優先問小船
+  if (shipEv === "reef") return { id: "ship", tutor: null };
   const pickWaste = () => {
     for (const ev of ["entangle", "split", "wind", "wrap", "block", "cluster"]) {
       const id = state.bottles.map(w => w.id).sort((a, b) => a - b).find(i => ok(i) && (sim.events[i] || {})[ev]);
@@ -1328,7 +1279,7 @@ function renderPrediction() {
       ? `<p class="q pred-lock">第一次預判：請在地圖上點一格作答，或按「略過」，RUN 才會解鎖。</p>` : "";
     const targetNote = p.targetLabel ? `<p class="q pred-target">預判目標：<b>${p.targetLabel}</b></p>` : "";
     const whyNote = LEVEL.predInline ? `<p class="pred-why">${p.targetId === "ship"
-      ? `先想一想：你的程式執行完，小船再被<b>本回合洋流（${currentForTurn(playingTurn()).label}）</b>推動，最後會停在哪一格？會不會被纏繞礁石纏住？`
+      ? `先想一想：你的程式執行完，小船再被<b>本回合洋流（${currentForTurn(playingTurn()).label}）</b>推動，最後會停在哪一格？會不會被礁石擋住？`
       : `先想一想：你的程式執行後，再受到${LEVEL.currentSeq ? `<b>本回合洋流（${currentForTurn(playingTurn()).label}）</b>` : "洋流"}影響，這個海廢最後會在哪裡？`}<small>預判不是考試，是幫你在 RUN 前先想像結果。</small></p>` : "";
     body.innerHTML = `${targetNote}${whyNote}${lockNote}${predType().intro ? `<p class="q" style="color:var(--ink-soft);margin-bottom:2px">${predType().intro}</p>` : ""}<p class="q">${predType().q}${predType().pickOnMap ? `<br><small>${predType().needsDir ? "請在地圖上點一格，再選方向。" : "請在地圖上點一格作答。"}</small>` : ""}</p>
       <div class="pred-opts">
@@ -1344,7 +1295,7 @@ function renderPrediction() {
     if (last.style === "current") {
       // Level 2：RUN＋洋流更新後才比較位置，不用「答對／答錯」
       const path = (last.from ? `<br><small>洋流前：${last.from}　洋流後：${fmtActual(last.kind, last.actual)}<br>這是本次預判目標在洋流影響前後的位置變化。</small>` : "")
-        + (last.shipSnagged ? `<br><small>🪢 小船被${LEVEL.reefSnag ? "" : "纏繞"}礁石纏住了，下回合要先用解纏${LEVEL.reefSnag ? "" : "卡"}。</small>` : "");
+        + (last.shipBlocked ? `<br><small>🪨 洋流受礁石阻擋：洋流想推動小船，但前方是礁石，小船留在原地。</small>` : "");
       const lines = `<br><small>預判目標：${last.targetLabel || ""}<br>你的預測：${last.status === "answered" ? predType(last.kind).fmt(last.predicted) : (last.status === "skipped" ? "略過" : "未回答")}　實際位置：${fmtActual(last.kind, last.actual)}</small>${path}`;
       const head = last.status !== "answered" ? `預判目標：${last.targetLabel || ""} 的實際位置`
         : last.match ? (last.targetId === "ship" ? "和你預測的一樣！<br>小船受到洋流影響，停在你預測的位置。" : "和你預測的一樣！<br>海廢受到洋流影響，移動到了你預測的位置。")
@@ -1392,14 +1343,6 @@ document.getElementById("board").addEventListener("click", e => {
   const c = e.target.closest(".cell");
   const p = currentPrediction();
   const picking = p && !running && predType().pickOnMap && p.answer === null;
-  if (c && !picking && c.classList.contains("ship-snagged")) {
-    showHint("", "🪢 小船被纏住了", LEVEL.reefSnag ? "小船被礁石纏住，現在只有「解纏」會生效。<br>把解纏放在程式最前面，解開後同一回合的後續指令就能正常執行。<br><small>手上沒有解纏卡時，RUN 或換牌後補牌會保證抽到 1 張。</small>" : "小船被纏繞礁石纏住，現在只能使用「解纏卡」。<br>把解纏卡放進程式的第一格，解開後同一回合就能繼續移動。<br><small>手上沒有解纏卡時，RUN 或換牌後補牌會保證抽到 1 張。</small>");
-    return;
-  }
-  if (c && !picking && c.classList.contains("snag-reef")) {
-    showHint("", "🪢 纏繞礁石", "這是纏繞礁石。回合結束時，如果洋流把小船推向它，小船會被纏住。<br>看看「本回合」和「下一回合」的洋流預報，避免停在它的上游。");
-    return;
-  }
   if (c && !picking && c.classList.contains("entangled")) {
     showHint("", "🪢 海廢纏住了", "塑膠袋纏在礁石上，需要先讓小船右側靠近它，再使用「解纏」。");
     return;
@@ -1473,9 +1416,8 @@ async function confirmSwap() {
   // Level 2：確認換牌 → 棄牌 → 補牌 → 回合結束 → 洋流更新（換牌回合不出預判）
   if (LEVEL.current) {
     showHint("", "🌊 洋流更新", `換掉 ${n} 張，已補滿 ${HAND_SIZE} 張。海廢正在受到洋流影響漂移…`);
-    const guaranteed = lastRefillGuaranteed;
     const eot = await playEndOfTurn();
-    const swapNotes = [...eot.current, ...eot.ship, ...(guaranteed ? ["🧰 保底：小船被纏住，這次補牌保證抽到 1 張解纏卡。"] : []), ...eot.wind];
+    const swapNotes = [...eot.current, ...eot.ship, ...eot.wind];
     showHint("ok", "本回合結束", `換掉 ${n} 張，已補滿 ${HAND_SIZE} 張。<br><small>${LEVEL.wind || LEVEL.weatherSeq ? "🌊 洋流與 💨 風已依序更新。" : "🌊 洋流已更新。"}</small>` + swapNotes.map(t => `<br><small>${t}</small>`).join("") + nextForecastNote());
     await sleep(TURN_END_HOLD);
     running = false;
@@ -1699,7 +1641,6 @@ function renderLevelTexts() {
   document.getElementById("legend-plastic-dirty").hidden = !keys.includes("plastic:dirty");
   document.getElementById("legend-foam").hidden = !keys.includes("foam:clean");
   document.getElementById("legend-foam-oily").hidden = !keys.includes("foam:oily");
-  document.getElementById("legend-snag").hidden = !(LEVEL.snagReefs || []).length;
   const infoOf = k => infos.find(i => i.key === k);
   const legendZones = document.getElementById("legend-zones");
   if (legendZones) legendZones.textContent = `碼頭（${ZONE_LABEL.A}／${ZONE_LABEL.B}）`;
@@ -1721,8 +1662,7 @@ function renderLevelTexts() {
     ["船起點", `${cellName(s.x, s.y)}（x=${s.x}, y=${s.y}），${DIR_LABEL[s.dir]}`],
     ...types.map(t => [`${infoOf(t).label}（→ ${infoOf(t).zone}）`, list(t)]),
     ["礁石", LEVEL.reefs.map(([x, y]) => cellName(x, y)).join("、")],
-    ...(LEVEL.reefSnag ? [["礁石纏繞", "所有礁石都會纏住小船：小船撞礁、或回合結束被洋流推向礁石 → 停在原格並纏住；纏住時只有解纏有效，其餘指令照樣讀取但不生效。出界、未纏住時解纏皆為條件不成立，不會停止 RUN。每次 RUN 只在第一次條件不成立時暫停"]] : []),
-    ...((LEVEL.snagReefs || []).length ? [["纏繞礁石", LEVEL.snagReefs.map(([x, y]) => cellName(x, y)).join("、") + "（洋流把小船推向它 → 小船纏住，留在原格；纏住時只能用解纏卡）"]] : []),
+    ...(LEVEL.reefBlock ? [["礁石阻擋", "礁石是一般障礙物：小船撞礁、出界 → 停在原格，條件不成立，後面的指令繼續執行（不會重大錯誤、不會停止 RUN）。回合結束被洋流推向礁石 → 小船停在原格，記為「洋流受礁石阻擋」。每次 RUN 只在第一次條件不成立時暫停"]] : []),
     [LEVEL.zoneNames.A, cellName(...LEVEL.zoneA)],
     [LEVEL.zoneNames.B, cellName(...LEVEL.zoneB)],
     ["貨艙容量", String(cargoCapacity())],
@@ -1730,7 +1670,6 @@ function renderLevelTexts() {
     ...(LEVEL.deck && LEVEL.deck.loop ? [["迴圈規則", `只能包前進／後退／左轉／右轉，不可放拾取、卸載或另一個迴圈；包住的序列重複 ${LOOP_TIMES} 次`]] : []),
     ...(LEVEL.currentSeq ? [["洋流預報", `依序循環：${LEVEL.currentSeq.map((c, i) => `第 ${i + 1} 回合 ${c.label}`).join("→")}；畫面同時顯示本回合與下一回合`]] : []),
     ...(LEVEL.shipDrift ? [["小船漂移", "海廢漂完後，小船也被本回合洋流推 1 格；不跨邊界，遇到邊緣、礁石、海廢、處理區就停住"]] : []),
-    ...(LEVEL.deck && LEVEL.deck.untangle ? [["解纏卡", `牌庫 ${LEVEL.deck.untangle} 張；不能放進迴圈；小船纏住且手上沒有解纏卡時，下一次補牌保證抽到 1 張`]] : []),
     ...(LEVEL.current ? [["洋流", `${LEVEL.currentSeq ? "每回合方向依預報" : LEVEL.current.label}；每回合結束（RUN 或換牌）海上的海廢同步漂 1 格，超出邊界從另一側出現`],
       ["阻擋", "礁石、船、處理區、已滿的聚集 → 留在原格"], ["聚集上限", `${LEVEL.stackLimit || 2} 個（拾取時整個聚集一起撿）`]] : []),
     ...((LEVEL.wind || LEVEL.weatherSeq) ? [["風／天氣", "回合開始前顯示預報；回合結束固定先洋流、再風；霧只影響能見度，不改變實際位置規則"]] : []),

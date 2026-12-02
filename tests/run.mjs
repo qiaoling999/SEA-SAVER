@@ -21,14 +21,15 @@ const args = process.argv.slice(2);
 const UPDATE = args.includes("--update");
 const ONLY = args.includes("--only") ? args[args.indexOf("--only") + 1] : null;
 const SPEED = Number(process.env.TEST_SPEED || 20);
-const BASE_DIR = path.join(here, "baseline", ...(args.includes("--legacy") ? ["history", "level2-v1"] : [])), OUT_DIR = path.join(here, "results");
+const LEGACY_DIRS = { v1: "level2-v1", v2: "level2-v2-snag" };
+const BASE_DIR = path.join(here, "baseline", ...(args.includes("--legacy") ? ["history", LEGACY_DIRS[args[args.indexOf("--legacy") + 1]] || "level2-v1"] : [])), OUT_DIR = path.join(here, "results");
 fs.mkdirSync(BASE_DIR, { recursive: true }); fs.mkdirSync(OUT_DIR, { recursive: true });
 
 // ---------- 情境 ----------
 const L1 = ["1-1", "1-2", "1-3", "1-4", "1-5"], L2 = ["2-1", "2-2", "2-3", "2-4", "2-5"], L3 = ["3-1", "3-2", "3-3", "3-4", "3-5"];
-// ── Level 2 舊版（v1：纏繞礁石＋撞礁重大錯誤）的情境與基準，只作歷史比較：node run.mjs --legacy
+// ── Level 2 v1（階段 0～1：纏繞礁石＋撞礁重大錯誤）的情境與基準，只作歷史比較：node run.mjs --legacy v1
 // 基準在 baseline/history/level2-v1/。階段 2 起 Level 2 規則已改變，這些情境預期會失敗。
-const LEGACY = [
+const LEGACY_V1 = [
   ...L2.map((id, i) => ({ name: `${id}-play`, level: id, seed: 2000 + i * 13, turns: 14, kind: "play" })),
   { name: "2-2-deck", level: "2-2", seed: 2222, turns: 12, kind: "deck" },
   { name: "2-2-snag-rules", level: "2-2", seed: 15, kind: "script", actions: [
@@ -46,10 +47,10 @@ const LEGACY = [
   ] },
 ];
 
-// ── Level 2 新規則（v2，階段 2）：所有礁石纏住、出界不成立、纏住時繼續讀取、條件不成立只暫停一次 ──
+// ── Level 2 v2（階段 2，礁石纏住＋解纏）：已被 v3 取代，只作歷史比較：node run.mjs --legacy v2 ──
 // expect：逐回合直接檢查規格（不依賴基準）。statuses 為每一步的結果；pauses 為這次 RUN 暫停（按「繼續執行」）的次數。
 const NO_WASTE = [];
-const L2V2 = [
+const LEGACY_V2 = [
   ...L2.map((id, i) => ({ name: `l2v2-${id}-play`, level: id, seed: 5000 + i * 31, turns: 14, kind: "play", trackPauses: true })),
   { name: "l2v2-2-2-deck", level: "2-2", seed: 5222, turns: 12, kind: "deck", trackPauses: true },
   { name: "l2v2-reef-rules", level: "2-2", seed: 21, kind: "script", trackPauses: true, actions: [
@@ -105,14 +106,72 @@ const L2V2 = [
   ] },
 ];
 
-const LEGACY_MODE = process.argv.includes("--legacy");
-const SCENARIOS = LEGACY_MODE ? LEGACY : [
+// ── Level 2 v3（現行規則）：礁石是一般障礙物。撞礁、出界 → 停在原格，條件不成立，RUN 繼續；
+//    洋流把小船推向礁石 → 停在原格（洋流受礁石阻擋）；沒有纏住與解纏；每次 RUN 只在第一次條件不成立時暫停。
+// expect 依規格事先寫好（不是錄下程式輸出）：船位置、每一步狀態、暫停次數、撞礁／洋流受阻／迴圈統計、預報、預判。
+// 2-2 地圖：礁石 C3 F4 G5 E6 H3 D4 G7；處理區 G1、B1；洋流第 1 回合 ↑、2 →、3 ↑、4 ←，之後循環。
+const L2V3 = [
+  ...L2.map((id, i) => ({ name: `l2v3-${id}-play`, level: id, seed: 7000 + i * 29, turns: 14, kind: "play", trackPauses: true })),
+  { name: "l2v3-2-2-deck", level: "2-2", seed: 7222, turns: 12, kind: "deck", trackPauses: true },
+  { name: "l2v3-reef-rules", level: "2-2", seed: 31, kind: "script", trackPauses: true, actions: [
+    // 1. 主動撞礁停在原格；2. 撞礁後仍可轉向、移動（第 1 回合 ↑：F7 漂到 F6）
+    { setup: { ship: { x: 5, y: 8, dir: "up" }, wastes: NO_WASTE }, run: ["forward", "forward", "turnRight", "forward"],
+      expect: { ship: "F6:right", statuses: ["ok", "warn", "ok", "ok"], pauses: 1, reefHits: 1, currentReefBlocks: 0 } },
+    // 撞礁結束這次 RUN（第 2 回合 →：E7 漂到 F7）
+    { setup: { ship: { x: 5, y: 7, dir: "up" } }, run: ["forward"],
+      expect: { ship: "F7:up", statuses: ["warn"], pauses: 1, reefHits: 2 } },
+    // 7. 撞礁後下一次 RUN 直接移動；3. 洋流（↑）推向 F4 礁石 → 停在 F5；4. 預報正常更新到第 4 回合
+    { run: ["forward", "forward"],
+      expect: { ship: "F5:up", statuses: ["ok", "ok"], pauses: 0, reefHits: 2, currentReefBlocks: 1, forecastNow: ["第 4 回合", "往左"], forecastNext: ["往上"] } },
+    // 5. 多個條件不成立（撞礁、撞礁、右側沒有海廢）只暫停一次，之後轉向前進正常（第 4 回合 ←：E5 漂到 D5）
+    { run: ["forward", "forward", "pickup", "turnLeft", "forward"],
+      expect: { ship: "D5:left", statuses: ["warn", "warn", "warn", "ok", "ok"], pauses: 1, reefHits: 4, forecastNow: ["第 5 回合", "往上"] } },
+    // 3. 洋流（↑）推向 D4 礁石 → 停在 D5；預判問小船且與實際一致
+    { run: ["turnRight"],
+      expect: { ship: "D5:up", statuses: ["ok"], pauses: 0, currentReefBlocks: 2, predTarget: "ship", predMatch: true, forecastNow: ["第 6 回合", "往右"] } },
+    // 8. 出界停在原格，後續指令正常（第 6 回合 →：A4 漂到 B4）
+    { setup: { ship: { x: 1, y: 5, dir: "left" } }, run: ["forward", "turnRight", "forward"],
+      expect: { ship: "B4:up", statuses: ["warn", "ok", "ok"], pauses: 1 } },
+    // 洋流推向地圖邊緣：停在原格，不算洋流受礁石阻擋（第 7 回合 ↑）
+    { setup: { ship: { x: 4, y: 1, dir: "up" } }, run: ["turnLeft", "turnRight"],
+      expect: { ship: "D1:up", statuses: ["ok", "ok"], pauses: 0, currentReefBlocks: 2 } },
+  ] },
+  { name: "l2v3-loop-rules", level: "2-2", seed: 32, kind: "script", trackPauses: true, actions: [
+    // 6. 規格測試：迴圈第 1 次前進撞礁 → 第 2 次仍被阻擋 → 迴圈結束 → 右轉 → 前進（第 1 回合 ↑：F7 漂到 F6）
+    { setup: { ship: { x: 5, y: 7, dir: "up" }, wastes: NO_WASTE }, run: [{ loop: ["forward"] }, "turnRight", "forward"],
+      expect: { ship: "F6:right", pauses: 1, loopsUsed: 0, loopsIncomplete: 1, reefHits: 2,
+        steps: [["前進（迴圈第 1 次）", "warn"], ["前進（迴圈第 2 次）", "warn"], ["迴圈 ×2", "warn"], ["右轉", "ok"], ["前進", "ok"]] } },
+    // 迴圈第 2 次被海廢擋住 → 未完整成功，後面正常（第 2 回合 →：C7 漂到 D7）
+    { setup: { ship: { x: 2, y: 8, dir: "up" }, wastes: [[2, 6, "bottle"]] }, run: [{ loop: ["forward"] }, "turnRight", "forward"],
+      expect: { ship: "D7:right", pauses: 1, loopsUsed: 0, loopsIncomplete: 2,
+        steps: [["前進（迴圈第 1 次）", "ok"], ["前進（迴圈第 2 次）", "warn"], ["迴圈 ×2", "warn"], ["右轉", "ok"], ["前進", "ok"]] } },
+    // 迴圈第 1 次出界，第 2 次照常（第 3 回合 ↑：B7 漂到 B6）
+    { setup: { ship: { x: 1, y: 8, dir: "left" }, wastes: NO_WASTE }, run: [{ loop: ["forward", "turnRight"] }, "forward"],
+      expect: { ship: "B6:right", pauses: 1, loopsUsed: 0, loopsIncomplete: 3,
+        steps: [["前進（迴圈第 1 次）", "warn"], ["右轉（迴圈第 1 次）", "ok"], ["前進（迴圈第 2 次）", "ok"], ["右轉（迴圈第 2 次）", "ok"], ["迴圈 ×2", "warn"], ["前進", "ok"]] } },
+    // 全部成功的迴圈（第 4 回合 ←：H6 漂到 G6）
+    { setup: { ship: { x: 8, y: 8, dir: "up" } }, run: [{ loop: ["forward"] }, "turnLeft"],
+      expect: { ship: "G6:left", pauses: 0, loopsUsed: 1, loopsIncomplete: 3,
+        steps: [["前進（迴圈第 1 次）", "ok"], ["前進（迴圈第 2 次）", "ok"], ["迴圈 ×2", "ok"], ["左轉", "ok"]] } },
+  ] },
+  { name: "l2v3-warn-types", level: "2-2", seed: 33, kind: "script", trackPauses: true, actions: [
+    // 海廢擋住、出界、右側沒有海廢：各自記錄，只暫停 1 次。回合結束 E7 寶特瓶被 E6 礁石擋住、小船被寶特瓶擋住
+    { setup: { ship: { x: 5, y: 8, dir: "up" }, wastes: [[5, 7, "bottle"]] }, run: ["forward", "backward", "pickup", "turnLeft"],
+      expect: { ship: "E8:left", statuses: ["warn", "warn", "warn", "ok"], pauses: 1, currentReefBlocks: 0 } },
+    // Level 2 沒有重大錯誤：撞礁後同一次 RUN 讀取到最後（第 2 回合 →：E5 漂到 F5）
+    { setup: { ship: { x: 4, y: 6, dir: "up" }, wastes: NO_WASTE }, run: ["forward", "forward", "turnRight", "forward"],
+      expect: { ship: "F5:right", statuses: ["ok", "warn", "ok", "ok"], pauses: 1, reefHits: 1 } },
+  ] },
+];
+
+const LEGACY_ARG = args.includes("--legacy") ? (args[args.indexOf("--legacy") + 1] || "v1") : null;
+const SCENARIOS = LEGACY_ARG ? (LEGACY_ARG === "v2" ? LEGACY_V2 : LEGACY_V1) : [
   ...[...L1, ...L3].map((id, i) => ({ name: `${id}-play`, level: id, seed: 1000 + i * 17, turns: id.startsWith("3") ? 16 : 14, kind: "play" })),
   { name: "1-1-deck", level: "1-1", seed: 4242, turns: 12, kind: "deck" },
   { name: "1-4-deck", level: "1-4", seed: 777, turns: 10, kind: "deck" },
   { name: "3-2-deck", level: "3-2", seed: 31337, turns: 10, kind: "deck" },
   { name: "opening-guarantee", level: "1-1", seed: 9, kind: "deal" },
-  ...L2V2,
+  ...L2V3,
   // ── 規則情境：固定操作，逐條檢查規則 ──
   { name: "1-1-rules", level: "1-1", seed: 11, kind: "script", actions: [
     { run: ["forward", "forward"] },                                              // E7，再前進 E6 有海廢 → 條件不成立
@@ -238,7 +297,7 @@ async function doAction(page, act, sc) {
     rec.answer = await page.evaluate(() => __T.answerPrediction());
     rec.sim = await page.evaluate(() => LEVEL.current ? __T.simulateFull() : null);
     const can = await page.evaluate(() => canRun());
-    if (!can) { rec.skipped = "canRun=false"; rec.outcome = await page.evaluate(() => __T.outcome()); return rec; }
+    if (!can) { rec.skipped = "canRun=false"; delete rec.sim; rec.outcome = await page.evaluate(() => __T.outcome()); return rec; }
     await page.click("#btn-run");
     rec.timeout = !(await waitTurn(page)) || undefined;
     if (sc.trackPauses) rec.pauses = pauseCount;
@@ -250,7 +309,7 @@ async function doAction(page, act, sc) {
     rec.timeout = !(await waitTurn(page)) || undefined;
   }
   rec.outcome = await page.evaluate(() => __T.outcome());
-  rec.forecast = await page.evaluate(() => LEVEL.currentSeq ? [document.getElementById("fc-now").textContent, document.getElementById("fc-next").textContent, document.getElementById("ship-status").textContent] : undefined);
+  rec.forecast = await page.evaluate(() => LEVEL.currentSeq ? [document.getElementById("fc-now").textContent, document.getElementById("fc-next").textContent, ...(document.getElementById("ship-status") ? [document.getElementById("ship-status").textContent] : [])] : undefined);
   if (sc.kind === "deck") rec.cards = await page.evaluate(() => __T.cardsState());
   if (rec.sim && rec.sim.final) {
     const o = rec.outcome, f = rec.sim.final;
@@ -271,6 +330,11 @@ async function doAction(page, act, sc) {
     if (ex.steps) chk("每一步", ex.steps, rec.steps);
     if (ex.pauses != null) chk("暫停次數", ex.pauses, rec.pauses);
     if (ex.reefHits != null) chk("撞礁次數", ex.reefHits, o.reefHits);
+    if (ex.currentReefBlocks != null) chk("洋流受礁石阻擋次數", ex.currentReefBlocks, o.currentReefBlocks);
+    if (ex.forecastNow) for (const w of ex.forecastNow) if (!(rec.forecast || [])[0]?.includes(w)) bad.push(`本回合預報應包含「${w}」，實際「${(rec.forecast || [])[0]}」`);
+    if (ex.forecastNext) for (const w of ex.forecastNext) if (!(rec.forecast || [])[1]?.includes(w)) bad.push(`下一回合預報應包含「${w}」，實際「${(rec.forecast || [])[1]}」`);
+    if (ex.predTarget != null) chk("預判目標", ex.predTarget, rec.prediction && rec.prediction.targetId);
+    if (ex.predMatch != null) chk("預判與實際一致", ex.predMatch, rec.prediction && rec.prediction.match);
     if (ex.loopsUsed != null) chk("完整成功的迴圈", ex.loopsUsed, o.loopsUsed);
     if (ex.loopsIncomplete != null) chk("未完整成功的迴圈", ex.loopsIncomplete, o.loopsIncomplete);
     if (ex.shipUntangles != null) chk("解纏成功次數", ex.shipUntangles, o.shipUntangles);
@@ -349,11 +413,12 @@ for (const sc of scenarios) {
   if (res.turns.some(t => t.timeout)) { status = "FAIL"; detail = "回合逾時（可能卡住）"; }
   const exFail = (res.turns || []).map((t, k) => t.expectFail ? `第 ${k + 1} 回合 ${t.expectFail.join("；")}` : null).filter(Boolean);
   if (exFail.length) { status = "FAIL"; detail = "不符合規格：\n      " + exFail.join("\n      "); }
-  if ((res.turns || []).some(t => t.simCheck && !t.simCheck.match) && sc.name.startsWith("l2v2")) { status = "FAIL"; detail = (detail ? detail + "\n    " : "") + "預判模擬與實際執行不一致"; }
+  if ((res.turns || []).some(t => t.simCheck && !t.simCheck.match) && sc.name.startsWith("l2v3")) { status = "FAIL"; detail = (detail ? detail + "\n    " : "") + "預判模擬與實際執行不一致"; }
   if (UPDATE) { if (status === "ok") fs.writeFileSync(file, JSON.stringify(res, null, 1)); status = status === "ok" ? "基準已更新" : status; }
   else if (!base) { status = "FAIL"; detail = "沒有基準檔，請先執行 --update"; }
   else if (status === "ok") {
-    const strip = x => JSON.parse(JSON.stringify({ ...x, errors: undefined }));
+    // 比對遊戲結果；turns[].sim 是測試工具的內部暫存（舊基準在無法 RUN 的回合誤存），不參與比對
+    const strip = x => { const c = JSON.parse(JSON.stringify({ ...x, errors: undefined })); (c.turns || []).forEach(t => { delete t.sim; }); return c; };
     const d = firstDiff(strip(base), strip(res));
     if (d) { status = "FAIL"; const m = d.path.match(/^turns\.(\d+)/); detail = `${m ? `第 ${+m[1] + 1} 回合 ` : ""}${d.path}\n      基準：${JSON.stringify(d.expected)}\n      實際：${JSON.stringify(d.actual)}`; }
   }

@@ -6,8 +6,9 @@
 // 都呼叫這裡的同一套規則，所以兩邊的結果一定一致。
 // 這裡不碰畫面（不操作 DOM、不顯示提示、不等待動畫）。
 // 規則直接作用在全域 state 上；預判模擬會先備份 state、跑完再還原。
-// Level 2 新規則由關卡設定 LEVEL.reefSnag 開啟（Level 1、3 沒有這個設定，規則不變）：
-//   小船撞礁、或被洋流推向礁石 → 停在原格並纏住；出界 → 條件不成立；纏住時只有解纏有效，其餘指令照樣讀取但不生效。
+// Level 2 規則由關卡設定 LEVEL.reefBlock 開啟（Level 1、3 沒有這個設定，規則不變）：
+//   礁石是一般障礙物。小船撞礁、出界 → 停在原格，條件不成立，RUN 繼續；
+//   回合結束被洋流推向礁石 → 停在原格，記為「洋流受礁石阻擋」。沒有纏住狀態，也沒有解纏。
 // 載入順序：js/levels.js → js/engine.js → js/script.js
 // ─────────────────────────────────────────────────────────────
 
@@ -28,9 +29,7 @@ function turnLeftDir(dir)  { return DIR_ORDER[(DIR_ORDER.indexOf(dir) + 3) % 4];
 
 // ===== collision：碰撞檢查 =====
 function isInsideMap(x, y) { return x >= 1 && x <= MAP_SIZE && y >= 1 && y <= MAP_SIZE; }
-/** 纏繞礁石（Level 2 新版）：也是礁石（船開進去＝撞礁），另外洋流把船推向它時會讓船纏住 */
-function isSnagReef(x, y) { return has(LEVEL.snagReefs || [], x, y); }
-function isReef(x, y) { return has(LEVEL.reefs, x, y) || isSnagReef(x, y); }
+function isReef(x, y) { return has(LEVEL.reefs, x, y); }
 /** 海廢（尚未拾取的寶特瓶）：不能開進去，但不是危險區，不算重大錯誤 */
 function isWaste(x, y) { return has(state.bottles, x, y); }
 /** 回傳 null（可通行）或錯誤代碼 "OUT_OF_MAP" / "REEF" */
@@ -282,16 +281,14 @@ function computeCurrent(bottles, ship, dirOverride = null) {
 // ===== Level 2：小船漂移 =====
 /**
  * 小船受洋流漂 1 格（在海廢漂完之後計算）。不跨邊界：到地圖邊緣就停住。
- * event：drift 漂移成功／snag 被推向纏繞礁石而纏住（留在原格）／edge、reef、waste、zone 被擋住／anchored 已纏住不漂移
+ * event：drift 漂移成功／reef 被礁石阻擋（洋流受礁石阻擋）／edge、waste、zone 被擋住。被擋住時小船都留在原格
  */
-function computeShipDrift(ship, bottles, dir, snagged) {
+function computeShipDrift(ship, bottles, dir) {
   if (!LEVEL.shipDrift) return null;
   const from = [ship.x, ship.y];
-  if (snagged) return { ship, event: "anchored", from, to: from };
   const v = DIR_VEC[dir], tx = ship.x + v.dx, ty = ship.y + v.dy, toward = [tx, ty];
   const stop = event => ({ ship, event, from, to: from, toward });
   if (!isInsideMap(tx, ty)) return stop("edge");
-  if (isSnagReef(tx, ty) || (LEVEL.reefSnag && isReef(tx, ty))) return stop("snag");   // Level 2 新規則：所有礁石都會纏住
   if (isReef(tx, ty)) return stop("reef");
   if (bottles.some(w => w[0] === tx && w[1] === ty)) return stop("waste");
   if (getZoneAt(tx, ty)) return stop("zone");
@@ -308,33 +305,29 @@ const LOOP_TIMES = 2;
  * typeOf(id)：卡牌 id → 指令種類
  *
  * 產生的事件：
- *   {ev:"before", key, n, item}                      主程式的一個項目開始（移動卡、解纏卡、常駐指令、迴圈）
- *   {ev:"move",   key, n, type, res, status, code, pass?}  移動卡結果：ok／warn（code：WASTE 海廢擋住；Level 2 的 REEF_SNAG 撞礁纏住、OUT 出界）／fatal（Level 1、3 撞礁、出界）
- *   {ev:"snag",   key, n, item|type, pass?, main}    小船纏住，這個指令沒有執行（Level 2）
- *   {ev:"untangleCard", key, n, ok}                  解纏卡結果（Level 2）
+ *   {ev:"before", key, n, item}                      主程式的一個項目開始（移動卡、常駐指令、迴圈）
+ *   {ev:"move",   key, n, type, res, status, code, pass?}  移動卡結果：ok／warn（code：WASTE 海廢擋住；Level 2 的 REEF 撞礁、OUT 出界）／fatal（Level 1、3 撞礁、出界）
  *   {ev:"cmd",    key, n, type, r}                   常駐指令結果
  *   {ev:"loopPass", i, pass}                         迴圈第 pass 次開始
- *   {ev:"loopEnd", i, result, n, item, warns?}       迴圈結束：empty／fatal／snag（纏住）／partial（Level 2：有條件不成立）／ok
+ *   {ev:"loopEnd", i, result, n, item, warns?}       迴圈結束：empty／fatal／partial（Level 2：有條件不成立，未完整成功）／ok
  *   {ev:"stopped", i}                                重大錯誤：第 i 項之後都不執行
- * 結束時回傳 run：{ fatal, firstUnloadZone, firstFullCargo, loopEndCell, loopEndIncomplete, snagBlocks }
+ * 結束時回傳 run：{ fatal, firstUnloadZone, firstFullCargo, loopEndCell, loopEndIncomplete }
  */
 function* executeProgram(items, typeOf) {
-  const run = { fatal: null, firstUnloadZone: null, firstFullCargo: null, loopEndCell: null, loopEndIncomplete: false, snagBlocks: 0 };
+  const run = { fatal: null, firstUnloadZone: null, firstFullCargo: null, loopEndCell: null, loopEndIncomplete: false };
   const shipCell = () => cellName(state.ship.x, state.ship.y);
-  // 纏住時：指令不執行，只記為條件不成立
-  function snagBlock() { state.execCount++; run.snagBlocks++; }
   function* move(type, key, n, pass) {
-    if (state.shipSnagged) { snagBlock(); yield { ev: "snag", key, n, type, pass, main: false }; return "warn"; }
     yield { ev: "before", key, n, type, pass };
     const res = executeAction(state.ship, type);
     state.execCount++;   // 這個指令已被系統執行並判定（成功、條件不成立、重大錯誤都算）
-    if (!res.ok && res.fatal && LEVEL.reefSnag) {
-      // Level 2 新規則：撞礁 → 停在礁石前並纏住；出界 → 條件不成立。兩者都不會停止 RUN
-      if (res.error === "REEF") { state.shipSnagged = true; state.snagCount++; state.reefHits++; yield { ev: "move", key, n, type, res, status: "warn", code: "REEF_SNAG", pass }; return "warn"; }
+    if (!res.ok && res.fatal && LEVEL.reefBlock) {
+      // Level 2：礁石是一般障礙物。撞礁、出界 → 停在原格，條件不成立，RUN 繼續
+      state.warnCount++;
+      if (res.error === "REEF") { state.reefHits++; yield { ev: "move", key, n, type, res, status: "warn", code: "REEF", pass }; return "warn"; }
       yield { ev: "move", key, n, type, res, status: "warn", code: "OUT", pass }; return "warn";
     }
     if (!res.ok && res.fatal) { run.fatal = res; yield { ev: "move", key, n, type, res, status: "fatal", pass }; return "fatal"; }
-    if (!res.ok && res.blocked === "WASTE") { yield { ev: "move", key, n, type, res, status: "warn", code: "WASTE", pass }; return "warn"; }
+    if (!res.ok && res.blocked === "WASTE") { state.warnCount++; yield { ev: "move", key, n, type, res, status: "warn", code: "WASTE", pass }; return "warn"; }
     state.ship = res.ship;
     yield { ev: "move", key, n, type, res, status: "ok", pass };
     return "ok";
@@ -345,56 +338,41 @@ function* executeProgram(items, typeOf) {
       yield { ev: "before", key: String(i), n: i + 1, item };
       if (!item.body.length) {
         if (!run.loopEndCell) { run.loopEndCell = shipCell(); run.loopEndIncomplete = true; }
+        state.warnCount++;
         yield { ev: "loopEnd", i, n: i + 1, item, result: "empty" };
         continue;
       }
       // 迴圈：把包住的移動序列完整重複 LOOP_TIMES 次
-      const snagBefore = run.snagBlocks, reefHitsBefore = state.reefHits;
       let fatalAt = null, warnInLoop = 0;
       for (let pass = 1; pass <= LOOP_TIMES && !run.fatal; pass++) {
         yield { ev: "loopPass", i, pass };
         for (let j = 0; j < item.body.length; j++) {
           const r = yield* move(typeOf(item.body[j].id), `${i}.${j}`, `${i + 1}-${j + 1}`, pass);
           if (r === "fatal") { fatalAt = j; break; }
-          if (r === "warn") warnInLoop++;   // Level 2：條件不成立不中止，繼續讀取迴圈與後面的指令
+          if (r === "warn") warnInLoop++;   // 條件不成立不中止，繼續讀取迴圈與後面的指令
         }
       }
       if (!run.loopEndCell) { run.loopEndCell = shipCell(); run.loopEndIncomplete = !!run.fatal; }
       if (run.fatal) { yield { ev: "loopEnd", i, n: i + 1, item, result: "fatal", fatalAt }; yield { ev: "stopped", i }; break; }
-      // Level 2：迴圈裡有條件不成立（撞礁纏住、纏住、海廢擋住、出界）→ 記為「未完整成功」，但 RUN 不中止，繼續讀取後面的指令
-      if (LEVEL.reefSnag && warnInLoop) {
+      // Level 2：迴圈裡有條件不成立（撞礁、海廢擋住、出界）→ 記為「未完整成功」，但 RUN 不中止，繼續讀取後面的指令
+      if (LEVEL.reefBlock && warnInLoop) {
         state.loopsIncomplete++;
-        const snag = run.snagBlocks > snagBefore || state.reefHits > reefHitsBefore;
-        yield { ev: "loopEnd", i, n: i + 1, item, result: snag ? "snag" : "partial", warns: warnInLoop };
+        yield { ev: "loopEnd", i, n: i + 1, item, result: "partial", warns: warnInLoop };
         continue;
       }
-      if (run.snagBlocks > snagBefore) { yield { ev: "loopEnd", i, n: i + 1, item, result: "snag" }; continue; }   // 小船被纏住，迴圈沒有真的執行
       state.loopsUsed++;
       yield { ev: "loopEnd", i, n: i + 1, item, result: "ok" };
       continue;
     }
     const type = item.kind === "cmd" ? item.type : typeOf(item.id);
-    if (state.shipSnagged && !(item.kind === "card" && type === "untangle")) {
-      yield { ev: "before", key: String(i), n: i + 1, item };
-      snagBlock();
-      yield { ev: "snag", key: String(i), n: i + 1, item, main: true };
-      continue;
-    }
     if (item.kind === "cmd") {
       yield { ev: "before", key: String(i), n: i + 1, item };
       const r = COMMANDS[item.type](state);
       state.execCount++;   // 拾取／卸載：成功或條件不成立都算 1 個執行指令
+      if (!r.ok) state.warnCount++;
       if (r.ok && item.type === "unload" && !run.firstUnloadZone) run.firstUnloadZone = r.zone;   // 1-2 預測用
       if (r.ok && item.type === "pickup" && !run.firstFullCargo && state.cargo.length === cargoCapacity()) run.firstFullCargo = cargoKey(state.cargo.map(it => it.kind));
       yield { ev: "cmd", key: String(i), n: i + 1, type: item.type, r };
-      continue;
-    }
-    if (type === "untangle") {   // Level 2：解纏卡
-      yield { ev: "before", key: String(i), n: i + 1, item };
-      state.execCount++;
-      const ok = !!state.shipSnagged;
-      if (ok) { state.shipSnagged = false; state.shipUntangles++; }
-      yield { ev: "untangleCard", key: String(i), n: i + 1, ok };
       continue;
     }
     const r = yield* move(type, String(i), i + 1);
@@ -430,7 +408,7 @@ function endOfTurnPhases(turnNo) {
 }
 /** 計算一個環境階段的結果（不改 state） */
 function computePhase(ph) {
-  if (ph.type === "ship") return computeShipDrift(state.ship, state.bottles, ph.dir, state.shipSnagged);
+  if (ph.type === "ship") return computeShipDrift(state.ship, state.bottles, ph.dir);
   return computeCurrent(state.bottles, state.ship, ph.dir);
 }
 /** 把環境階段的結果寫入 state */
@@ -438,7 +416,7 @@ function commitPhase(ph, res) {
   if (ph.type === "ship") {
     if (!res) return;
     if (res.event === "drift") state.ship = res.ship;
-    if (res.event === "snag") { state.shipSnagged = true; state.snagCount++; }
+    if (res.event === "reef") state.currentReefBlocks++;   // 洋流受礁石阻擋（和主動撞礁分開統計）
     return;
   }
   state.bottles.forEach(w => { const p = res.pos[w.id]; if (p) { w[0] = p[0]; w[1] = p[1]; } });
@@ -446,7 +424,7 @@ function commitPhase(ph, res) {
 }
 
 // ===== 預判模擬：程式＋回合結束，跑完後還原 state =====
-const SIM_FIELDS = ["ship", "bottles", "cargo", "delivered", "deliveredByZone", "deliveredByKind", "untangles", "shipSnagged", "shipUntangles", "snagCount", "reefHits", "loopsIncomplete", "execCount", "loopsUsed"];
+const SIM_FIELDS = ["ship", "bottles", "cargo", "delivered", "deliveredByZone", "deliveredByKind", "untangles", "reefHits", "currentReefBlocks", "warnCount", "loopsIncomplete", "execCount", "loopsUsed"];
 function snapshotState() {
   const saved = {};
   SIM_FIELDS.forEach(k => { saved[k] = state[k]; });
@@ -476,7 +454,7 @@ function simulateTurnCore(items, typeOf, turnNo) {
       const res = computePhase(ph);
       if (ph.type === "ship") {
         commitPhase(ph, res);
-        if (res) ship = { event: res.event, from: cellName(...res.from), cell: cellName(state.ship.x, state.ship.y), snagged: state.shipSnagged };
+        if (res) ship = { event: res.event, from: cellName(...res.from), cell: cellName(state.ship.x, state.ship.y) };
         continue;
       }
       const w = ph.type === "wind" ? { wind: true } : {};
@@ -489,7 +467,7 @@ function simulateTurnCore(items, typeOf, turnNo) {
     }
     const env = environmentForTurn(turnNo);
     const final = {
-      ship: { ...state.ship }, snagged: !!state.shipSnagged,
+      ship: { ...state.ship },
       bottles: state.bottles.map(b => [b.id, b[0], b[1], !!b.entangled]),
       cargo: state.cargo.map(c => c.label || c.kind), delivered: state.delivered,
     };
