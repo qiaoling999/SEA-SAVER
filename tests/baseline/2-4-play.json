@@ -1,0 +1,1419 @@
+{
+ "name": "2-4-play",
+ "level": "2-4",
+ "seed": 2039,
+ "turns": [
+  {
+   "action": {
+    "swap": [
+     0
+    ]
+   },
+   "outcome": {
+    "turn": 1,
+    "ship": "C8:up",
+    "shipSnagged": false,
+    "bottles": [
+     [
+      0,
+      "A4",
+      "plastic",
+      "clean",
+      false
+     ],
+     [
+      1,
+      "E6",
+      "plastic",
+      "clean",
+      false
+     ],
+     [
+      2,
+      "H5",
+      "bottle",
+      null,
+      false
+     ],
+     [
+      3,
+      "C5",
+      "bottle",
+      null,
+      false
+     ],
+     [
+      4,
+      "G3",
+      "bottle",
+      null,
+      false
+     ],
+     [
+      5,
+      "B3",
+      "cup",
+      null,
+      false
+     ],
+     [
+      6,
+      "D7",
+      "cup",
+      null,
+      false
+     ]
+    ],
+    "cargo": [],
+    "delivered": 0,
+    "byZone": {
+     "A": 0,
+     "B": 0
+    },
+    "byKind": {},
+    "loopsUsed": 0,
+    "untangles": 0,
+    "shipUntangles": 0,
+    "execCount": 0,
+    "swapCount": 1,
+    "completed": false,
+    "completedStats": null,
+    "hintTitle": "本回合結束"
+   },
+   "forecast": [
+    "本回合（第 2 回合）↑ 往上（北）",
+    "下一回合→ 往右（東）",
+    "小船狀態⛵ 可以航行"
+   ],
+   "settle": false
+  },
+  {
+   "action": {
+    "run": [
+     "turnLeft",
+     "backward",
+     "pickup"
+    ]
+   },
+   "entered": [
+    "turnLeft",
+    "backward",
+    "pickup"
+   ],
+   "answer": "C8",
+   "steps": [
+    [
+     "左轉",
+     "ok"
+    ],
+    [
+     "後退",
+     "ok"
+    ],
+    [
+     "拾取",
+     "ok"
+    ]
+   ],
+   "prediction": {
+    "no": 1,
+    "kind": "wasteAfter",
+    "status": "answered",
+    "predicted": "C8",
+    "actual": "D7",
+    "match": false,
+    "targetId": "ship"
+   },
+   "outcome": {
+    "turn": 2,
+    "ship": "D7:left",
+    "shipSnagged": false,
+    "bottles": [
+     [
+      0,
+      "A3",
+      "plastic",
+      "clean",
+      false
+     ],
+     [
+      1,
+      "E5",
+      "plastic",
+      "clean",
+      false
+     ],
+     [
+      2,
+      "H4",
+      "bottle",
+      null,
+      false
+     ],
+     [
+      3,
+      "C4",
+      "bottle",
+      null,
+      false
+     ],
+     [
+      4,
+      "G2",
+      "bottle",
+      null,
+      false
+     ],
+     [
+      5,
+      "B2",
+      "cup",
+      null,
+      false
+     ]
+    ],
+    "cargo": [
+     "紙飲料杯"
+    ],
+    "delivered": 0,
+    "byZone": {
+     "A": 0,
+     "B": 0
+    },
+    "byKind": {},
+    "loopsUsed": 0,
+    "untangles": 0,
+    "shipUntangles": 0,
+    "execCount": 3,
+    "swapCount": 1,
+    "completed": false,
+    "completedStats": null,
+    "hintTitle": "本回合結束"
+   },
+   "forecast": [
+    "本回合（第 3 回合）→ 往右（東）",
+    "下一回合→ 往右（東）",
+    "小船狀態⛵ 可以航行"
+   ],
+   "simCheck": {
+    "match": true
+   },
+   "settle": false
+  },
+  {
+   "action": {
+    "swap": [
+     0
+    ]
+   },
+   "outcome": {
+    "turn": 3,
+    "ship": "E7:left",
+    "shipSnagged": false,
+    "bottles": [
+     [
+      0,
+      "B3",
+      "plastic",
+      "clean",
+      false
+     ],
+     [
+      1,
+      "F5",
+      "plastic",
+      "clean",
+      false
+     ],
+     [
+      2,
+      "A4",
+      "bottle",
+      null,
+      false
+     ],
+     [
+      3,
+      "D4",
+      "bottle",
+      null,
+      false
+     ],
+     [
+      4,
+      "H2",
+      "bottle",
+      null,
+      false
+     ],
+     [
+      5,
+      "C2",
+      "cup",
+      null,
+      false
+     ]
+    ],
+    "cargo": [
+     "紙飲料杯"
+    ],
+    "delivered": 0,
+    "byZone": {
+     "A": 0,
+     "B": 0
+    },
+    "byKind": {},
+    "loopsUsed": 0,
+    "untangles": 0,
+    "shipUntangles": 0,
+    "execCount": 3,
+    "swapCount": 2,
+    "completed": false,
+    "completedStats": null,
+    "hintTitle": "本回合結束"
+   },
+   "forecast": [
+    "本回合（第 4 回合）→ 往右（東）",
+    "下一回合↑ 往上（北）",
+    "小船狀態⛵ 可以航行"
+   ],
+   "settle": false
+  },
+  {
+   "action": {
+    "run": [
+     "turnRight",
+     {
+      "loop": [
+       "forward"
+      ]
+     },
+     "pickup"
+    ]
+   },
+   "entered": [
+    "turnRight",
+    {
+     "loop": [
+      "forward"
+     ]
+    },
+    "pickup"
+   ],
+   "answer": "H2",
+   "steps": [
+    [
+     "右轉",
+     "ok"
+    ],
+    [
+     "前進（迴圈第 1 次）",
+     "ok"
+    ],
+    [
+     "前進（迴圈第 2 次）",
+     "ok"
+    ],
+    [
+     "迴圈 ×2",
+     "ok"
+    ],
+    [
+     "拾取",
+     "ok"
+    ]
+   ],
+   "prediction": {
+    "no": 2,
+    "kind": "wasteAfter",
+    "status": "unanswered",
+    "predicted": null,
+    "actual": "E4",
+    "match": null,
+    "targetId": 3
+   },
+   "outcome": {
+    "turn": 4,
+    "ship": "F5:up",
+    "shipSnagged": false,
+    "bottles": [
+     [
+      0,
+      "C3",
+      "plastic",
+      "clean",
+      false
+     ],
+     [
+      2,
+      "B4",
+      "bottle",
+      null,
+      false
+     ],
+     [
+      3,
+      "E4",
+      "bottle",
+      null,
+      false
+     ],
+     [
+      4,
+      "A2",
+      "bottle",
+      null,
+      false
+     ],
+     [
+      5,
+      "D2",
+      "cup",
+      null,
+      false
+     ]
+    ],
+    "cargo": [
+     "紙飲料杯",
+     "乾淨塑膠袋"
+    ],
+    "delivered": 0,
+    "byZone": {
+     "A": 0,
+     "B": 0
+    },
+    "byKind": {},
+    "loopsUsed": 1,
+    "untangles": 0,
+    "shipUntangles": 0,
+    "execCount": 7,
+    "swapCount": 2,
+    "completed": false,
+    "completedStats": null,
+    "hintTitle": "本回合結束"
+   },
+   "forecast": [
+    "本回合（第 5 回合）↑ 往上（北）",
+    "下一回合↓ 往下（南）",
+    "小船狀態⛵ 可以航行"
+   ],
+   "simCheck": {
+    "match": true
+   },
+   "settle": false
+  },
+  {
+   "action": {
+    "run": [
+     "turnLeft",
+     {
+      "loop": [
+       "backward"
+      ]
+     },
+     "turnLeft",
+     "backward"
+    ]
+   },
+   "entered": [
+    "turnLeft",
+    {
+     "loop": [
+      "backward"
+     ]
+    },
+    "turnLeft",
+    "backward"
+   ],
+   "answer": "F5",
+   "steps": [
+    [
+     "左轉",
+     "ok"
+    ],
+    [
+     "後退（迴圈第 1 次）",
+     "ok"
+    ],
+    [
+     "後退（迴圈第 2 次）",
+     "ok"
+    ],
+    [
+     "迴圈 ×2",
+     "ok"
+    ],
+    [
+     "左轉",
+     "ok"
+    ],
+    [
+     "後退",
+     "ok"
+    ]
+   ],
+   "prediction": {
+    "no": 3,
+    "kind": "wasteAfter",
+    "status": "answered",
+    "predicted": "F5",
+    "actual": "H3",
+    "match": false,
+    "targetId": "ship"
+   },
+   "outcome": {
+    "turn": 5,
+    "ship": "H3:down",
+    "shipSnagged": false,
+    "bottles": [
+     [
+      0,
+      "C2",
+      "plastic",
+      "clean",
+      false
+     ],
+     [
+      2,
+      "B3",
+      "bottle",
+      null,
+      false
+     ],
+     [
+      3,
+      "E3",
+      "bottle",
+      null,
+      false
+     ],
+     [
+      4,
+      "A1",
+      "bottle",
+      null,
+      false
+     ],
+     [
+      5,
+      "D1",
+      "cup",
+      null,
+      false
+     ]
+    ],
+    "cargo": [
+     "紙飲料杯",
+     "乾淨塑膠袋"
+    ],
+    "delivered": 0,
+    "byZone": {
+     "A": 0,
+     "B": 0
+    },
+    "byKind": {},
+    "loopsUsed": 2,
+    "untangles": 0,
+    "shipUntangles": 0,
+    "execCount": 12,
+    "swapCount": 2,
+    "completed": false,
+    "completedStats": null,
+    "hintTitle": "本回合結束"
+   },
+   "forecast": [
+    "本回合（第 6 回合）↓ 往下（南）",
+    "下一回合← 往左（西）",
+    "小船狀態⛵ 可以航行"
+   ],
+   "simCheck": {
+    "match": true
+   },
+   "settle": false
+  },
+  {
+   "action": {
+    "run": [
+     "forward",
+     "pickup",
+     "forward"
+    ]
+   },
+   "entered": [
+    "forward",
+    "pickup",
+    "forward"
+   ],
+   "answer": "H3",
+   "steps": [
+    [
+     "前進",
+     "ok"
+    ],
+    [
+     "拾取",
+     "warn"
+    ],
+    [
+     "前進",
+     "ok"
+    ]
+   ],
+   "prediction": {
+    "no": 4,
+    "kind": "wasteAfter",
+    "status": "unanswered",
+    "predicted": null,
+    "actual": "A2",
+    "match": null,
+    "targetId": 4
+   },
+   "outcome": {
+    "turn": 6,
+    "ship": "H6:down",
+    "shipSnagged": false,
+    "bottles": [
+     [
+      0,
+      "C3",
+      "plastic",
+      "clean",
+      false
+     ],
+     [
+      2,
+      "B4",
+      "bottle",
+      null,
+      false
+     ],
+     [
+      3,
+      "E4",
+      "bottle",
+      null,
+      false
+     ],
+     [
+      4,
+      "A2",
+      "bottle",
+      null,
+      false
+     ],
+     [
+      5,
+      "D2",
+      "cup",
+      null,
+      false
+     ]
+    ],
+    "cargo": [
+     "紙飲料杯",
+     "乾淨塑膠袋"
+    ],
+    "delivered": 0,
+    "byZone": {
+     "A": 0,
+     "B": 0
+    },
+    "byKind": {},
+    "loopsUsed": 2,
+    "untangles": 0,
+    "shipUntangles": 0,
+    "execCount": 15,
+    "swapCount": 2,
+    "completed": false,
+    "completedStats": null,
+    "hintTitle": "本回合結束"
+   },
+   "forecast": [
+    "本回合（第 7 回合）← 往左（西）",
+    "下一回合↑ 往上（北）",
+    "小船狀態⛵ 可以航行"
+   ],
+   "simCheck": {
+    "match": true
+   },
+   "settle": false
+  },
+  {
+   "action": {
+    "run": [
+     {
+      "loop": [
+       "backward"
+      ]
+     },
+     "backward",
+     "backward",
+     "backward",
+     "unload"
+    ]
+   },
+   "entered": [
+    {
+     "loop": [
+      "backward"
+     ]
+    },
+    "backward",
+    "backward",
+    "backward",
+    "unload"
+   ],
+   "answer": "H6",
+   "steps": [
+    [
+     "後退（迴圈第 1 次）",
+     "ok"
+    ],
+    [
+     "後退（迴圈第 2 次）",
+     "ok"
+    ],
+    [
+     "迴圈 ×2",
+     "ok"
+    ],
+    [
+     "後退",
+     "ok"
+    ],
+    [
+     "後退",
+     "ok"
+    ],
+    [
+     "後退",
+     "ok"
+    ],
+    [
+     "卸載",
+     "ok"
+    ]
+   ],
+   "prediction": {
+    "no": 5,
+    "kind": "wasteAfter",
+    "status": "answered",
+    "predicted": "H6",
+    "actual": "H1",
+    "match": false,
+    "targetId": "ship"
+   },
+   "outcome": {
+    "turn": 7,
+    "ship": "H1:down",
+    "shipSnagged": false,
+    "bottles": [
+     [
+      0,
+      "B3",
+      "plastic",
+      "clean",
+      false
+     ],
+     [
+      2,
+      "A4",
+      "bottle",
+      null,
+      false
+     ],
+     [
+      3,
+      "D4",
+      "bottle",
+      null,
+      false
+     ],
+     [
+      4,
+      "H2",
+      "bottle",
+      null,
+      false
+     ],
+     [
+      5,
+      "C2",
+      "cup",
+      null,
+      false
+     ]
+    ],
+    "cargo": [],
+    "delivered": 2,
+    "byZone": {
+     "A": 2,
+     "B": 0
+    },
+    "byKind": {
+     "cup": 1,
+     "plastic": 1
+    },
+    "loopsUsed": 3,
+    "untangles": 0,
+    "shipUntangles": 0,
+    "execCount": 21,
+    "swapCount": 2,
+    "completed": false,
+    "completedStats": null,
+    "hintTitle": "本回合結束"
+   },
+   "forecast": [
+    "本回合（第 8 回合）↑ 往上（北）",
+    "下一回合→ 往右（東）",
+    "小船狀態⛵ 可以航行"
+   ],
+   "simCheck": {
+    "match": true
+   },
+   "settle": false
+  },
+  {
+   "action": {
+    "run": [
+     "turnLeft",
+     "pickup"
+    ]
+   },
+   "entered": [
+    "turnLeft",
+    "pickup"
+   ],
+   "answer": "D4",
+   "steps": [
+    [
+     "左轉",
+     "ok"
+    ],
+    [
+     "拾取",
+     "ok"
+    ]
+   ],
+   "prediction": {
+    "no": 6,
+    "kind": "wasteAfter",
+    "status": "unanswered",
+    "predicted": null,
+    "actual": "H1",
+    "match": null,
+    "targetId": "ship"
+   },
+   "outcome": {
+    "turn": 8,
+    "ship": "H1:right",
+    "shipSnagged": false,
+    "bottles": [
+     [
+      0,
+      "B2",
+      "plastic",
+      "clean",
+      false
+     ],
+     [
+      2,
+      "A3",
+      "bottle",
+      null,
+      false
+     ],
+     [
+      3,
+      "D4",
+      "bottle",
+      null,
+      false
+     ],
+     [
+      5,
+      "C1",
+      "cup",
+      null,
+      false
+     ]
+    ],
+    "cargo": [
+     "寶特瓶"
+    ],
+    "delivered": 2,
+    "byZone": {
+     "A": 2,
+     "B": 0
+    },
+    "byKind": {
+     "cup": 1,
+     "plastic": 1
+    },
+    "loopsUsed": 3,
+    "untangles": 0,
+    "shipUntangles": 0,
+    "execCount": 23,
+    "swapCount": 2,
+    "completed": false,
+    "completedStats": null,
+    "hintTitle": "本回合結束"
+   },
+   "forecast": [
+    "本回合（第 9 回合）→ 往右（東）",
+    "下一回合→ 往右（東）",
+    "小船狀態⛵ 可以航行"
+   ],
+   "simCheck": {
+    "match": true
+   },
+   "settle": false
+  },
+  {
+   "action": {
+    "swap": [
+     0
+    ]
+   },
+   "outcome": {
+    "turn": 9,
+    "ship": "H1:right",
+    "shipSnagged": false,
+    "bottles": [
+     [
+      0,
+      "C2",
+      "plastic",
+      "clean",
+      false
+     ],
+     [
+      2,
+      "B3",
+      "bottle",
+      null,
+      false
+     ],
+     [
+      3,
+      "E4",
+      "bottle",
+      null,
+      false
+     ],
+     [
+      5,
+      "D1",
+      "cup",
+      null,
+      false
+     ]
+    ],
+    "cargo": [
+     "寶特瓶"
+    ],
+    "delivered": 2,
+    "byZone": {
+     "A": 2,
+     "B": 0
+    },
+    "byKind": {
+     "cup": 1,
+     "plastic": 1
+    },
+    "loopsUsed": 3,
+    "untangles": 0,
+    "shipUntangles": 0,
+    "execCount": 23,
+    "swapCount": 3,
+    "completed": false,
+    "completedStats": null,
+    "hintTitle": "本回合結束"
+   },
+   "forecast": [
+    "本回合（第 10 回合）→ 往右（東）",
+    "下一回合↑ 往上（北）",
+    "小船狀態⛵ 可以航行"
+   ],
+   "settle": false
+  },
+  {
+   "action": {
+    "run": [
+     "forward"
+    ]
+   },
+   "entered": [
+    "forward"
+   ],
+   "answer": "H1",
+   "steps": [
+    [
+     "前進",
+     "fatal"
+    ]
+   ],
+   "prediction": {
+    "no": 7,
+    "kind": "wasteAfter",
+    "status": "unanswered",
+    "predicted": null,
+    "actual": "E1",
+    "match": null,
+    "targetId": 5
+   },
+   "outcome": {
+    "turn": 10,
+    "ship": "H1:right",
+    "shipSnagged": false,
+    "bottles": [
+     [
+      0,
+      "D2",
+      "plastic",
+      "clean",
+      false
+     ],
+     [
+      2,
+      "C3",
+      "bottle",
+      null,
+      false
+     ],
+     [
+      3,
+      "F4",
+      "bottle",
+      null,
+      false
+     ],
+     [
+      5,
+      "E1",
+      "cup",
+      null,
+      false
+     ]
+    ],
+    "cargo": [
+     "寶特瓶"
+    ],
+    "delivered": 2,
+    "byZone": {
+     "A": 2,
+     "B": 0
+    },
+    "byKind": {
+     "cup": 1,
+     "plastic": 1
+    },
+    "loopsUsed": 3,
+    "untangles": 0,
+    "shipUntangles": 0,
+    "execCount": 24,
+    "swapCount": 3,
+    "completed": false,
+    "completedStats": null,
+    "hintTitle": "本回合結束"
+   },
+   "forecast": [
+    "本回合（第 11 回合）↑ 往上（北）",
+    "下一回合↓ 往下（南）",
+    "小船狀態⛵ 可以航行"
+   ],
+   "simCheck": {
+    "match": true
+   },
+   "settle": false
+  },
+  {
+   "action": {
+    "swap": [
+     0
+    ]
+   },
+   "outcome": {
+    "turn": 11,
+    "ship": "H1:right",
+    "shipSnagged": false,
+    "bottles": [
+     [
+      0,
+      "D1",
+      "plastic",
+      "clean",
+      false
+     ],
+     [
+      2,
+      "C2",
+      "bottle",
+      null,
+      false
+     ],
+     [
+      3,
+      "F4",
+      "bottle",
+      null,
+      false
+     ],
+     [
+      5,
+      "E8",
+      "cup",
+      null,
+      false
+     ]
+    ],
+    "cargo": [
+     "寶特瓶"
+    ],
+    "delivered": 2,
+    "byZone": {
+     "A": 2,
+     "B": 0
+    },
+    "byKind": {
+     "cup": 1,
+     "plastic": 1
+    },
+    "loopsUsed": 3,
+    "untangles": 0,
+    "shipUntangles": 0,
+    "execCount": 24,
+    "swapCount": 4,
+    "completed": false,
+    "completedStats": null,
+    "hintTitle": "本回合結束"
+   },
+   "forecast": [
+    "本回合（第 12 回合）↓ 往下（南）",
+    "下一回合← 往左（西）",
+    "小船狀態⛵ 可以航行"
+   ],
+   "settle": false
+  },
+  {
+   "action": {
+    "run": [
+     "forward"
+    ]
+   },
+   "entered": [
+    "forward"
+   ],
+   "answer": "H1",
+   "steps": [
+    [
+     "前進",
+     "fatal"
+    ]
+   ],
+   "prediction": {
+    "no": 8,
+    "kind": "wasteAfter",
+    "status": "answered",
+    "predicted": "H1",
+    "actual": "H2",
+    "match": false,
+    "targetId": "ship"
+   },
+   "outcome": {
+    "turn": 12,
+    "ship": "H2:right",
+    "shipSnagged": false,
+    "bottles": [
+     [
+      0,
+      "D2",
+      "plastic",
+      "clean",
+      false
+     ],
+     [
+      2,
+      "C3",
+      "bottle",
+      null,
+      false
+     ],
+     [
+      3,
+      "F5",
+      "bottle",
+      null,
+      false
+     ],
+     [
+      5,
+      "E1",
+      "cup",
+      null,
+      false
+     ]
+    ],
+    "cargo": [
+     "寶特瓶"
+    ],
+    "delivered": 2,
+    "byZone": {
+     "A": 2,
+     "B": 0
+    },
+    "byKind": {
+     "cup": 1,
+     "plastic": 1
+    },
+    "loopsUsed": 3,
+    "untangles": 0,
+    "shipUntangles": 0,
+    "execCount": 25,
+    "swapCount": 4,
+    "completed": false,
+    "completedStats": null,
+    "hintTitle": "本回合結束"
+   },
+   "forecast": [
+    "本回合（第 13 回合）← 往左（西）",
+    "下一回合↑ 往上（北）",
+    "小船狀態⛵ 可以航行"
+   ],
+   "simCheck": {
+    "match": true
+   },
+   "settle": false
+  },
+  {
+   "action": {
+    "run": [
+     {
+      "loop": [
+       "backward"
+      ]
+     },
+     "turnRight",
+     "backward",
+     "pickup"
+    ]
+   },
+   "entered": [
+    {
+     "loop": [
+      "backward"
+     ]
+    },
+    "turnRight",
+    "backward",
+    "pickup"
+   ],
+   "answer": "H2",
+   "steps": [
+    [
+     "後退（迴圈第 1 次）",
+     "ok"
+    ],
+    [
+     "後退（迴圈第 2 次）",
+     "ok"
+    ],
+    [
+     "迴圈 ×2",
+     "ok"
+    ],
+    [
+     "右轉",
+     "ok"
+    ],
+    [
+     "後退",
+     "ok"
+    ],
+    [
+     "拾取",
+     "ok"
+    ]
+   ],
+   "prediction": {
+    "no": 9,
+    "kind": "wasteAfter",
+    "status": "answered",
+    "predicted": "H2",
+    "actual": "E1",
+    "match": false,
+    "targetId": "ship"
+   },
+   "outcome": {
+    "turn": 13,
+    "ship": "E1:down",
+    "shipSnagged": false,
+    "bottles": [
+     [
+      0,
+      "C2",
+      "plastic",
+      "clean",
+      false
+     ],
+     [
+      2,
+      "B3",
+      "bottle",
+      null,
+      false
+     ],
+     [
+      3,
+      "E5",
+      "bottle",
+      null,
+      false
+     ]
+    ],
+    "cargo": [
+     "寶特瓶",
+     "紙飲料杯"
+    ],
+    "delivered": 2,
+    "byZone": {
+     "A": 2,
+     "B": 0
+    },
+    "byKind": {
+     "cup": 1,
+     "plastic": 1
+    },
+    "loopsUsed": 4,
+    "untangles": 0,
+    "shipUntangles": 0,
+    "execCount": 30,
+    "swapCount": 4,
+    "completed": false,
+    "completedStats": null,
+    "hintTitle": "本回合結束"
+   },
+   "forecast": [
+    "本回合（第 14 回合）↑ 往上（北）",
+    "下一回合→ 往右（東）",
+    "小船狀態⛵ 可以航行"
+   ],
+   "simCheck": {
+    "match": true
+   },
+   "settle": false
+  },
+  {
+   "action": {
+    "run": [
+     "turnLeft",
+     "forward",
+     "turnLeft",
+     "unload"
+    ]
+   },
+   "entered": [
+    "turnLeft",
+    "forward",
+    "turnLeft",
+    "unload"
+   ],
+   "answer": "E1",
+   "steps": [
+    [
+     "左轉",
+     "ok"
+    ],
+    [
+     "前進",
+     "ok"
+    ],
+    [
+     "左轉",
+     "ok"
+    ],
+    [
+     "卸載",
+     "ok"
+    ]
+   ],
+   "prediction": {
+    "no": 10,
+    "kind": "wasteAfter",
+    "status": "answered",
+    "predicted": "E1",
+    "actual": "F1",
+    "match": false,
+    "targetId": "ship"
+   },
+   "outcome": {
+    "turn": 14,
+    "ship": "F1:up",
+    "shipSnagged": false,
+    "bottles": [
+     [
+      0,
+      "C1",
+      "plastic",
+      "clean",
+      false
+     ],
+     [
+      2,
+      "B2",
+      "bottle",
+      null,
+      false
+     ],
+     [
+      3,
+      "E4",
+      "bottle",
+      null,
+      false
+     ]
+    ],
+    "cargo": [],
+    "delivered": 4,
+    "byZone": {
+     "A": 4,
+     "B": 0
+    },
+    "byKind": {
+     "cup": 2,
+     "plastic": 1,
+     "bottle": 1
+    },
+    "loopsUsed": 4,
+    "untangles": 0,
+    "shipUntangles": 0,
+    "execCount": 34,
+    "swapCount": 4,
+    "completed": false,
+    "completedStats": null,
+    "hintTitle": "本回合結束"
+   },
+   "forecast": [
+    "本回合（第 15 回合）→ 往右（東）",
+    "下一回合→ 往右（東）",
+    "小船狀態⛵ 可以航行"
+   ],
+   "simCheck": {
+    "match": true
+   },
+   "settle": false
+  }
+ ],
+ "opening": {
+  "hand": [
+   "turnLeft",
+   "forward",
+   "turnRight",
+   "loop",
+   "turnRight"
+  ],
+  "draw": 23,
+  "discard": 0
+ },
+ "errors": []
+}

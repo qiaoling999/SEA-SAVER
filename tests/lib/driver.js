@@ -20,7 +20,9 @@
 
   const T = {};
   const isObj = t => t && typeof t === "object";
-  const isCmd = t => typeof t === "string" && Object.prototype.hasOwnProperty.call(CMD_LABEL, t);
+  // Level 2（目前版本）的解纏是「卡牌」；Level 3 的解纏是常駐指令
+  const untangleIsCard = () => !!(LEVEL.deck && LEVEL.deck.untangle);
+  const isCmd = t => typeof t === "string" && Object.prototype.hasOwnProperty.call(CMD_LABEL, t) && !(t === "untangle" && untangleIsCard());
 
   /** 把抽象的指令序列（spec）輸入成遊戲的程式。目前是卡牌模式：把需要的卡放進手牌再依序點選 */
   T.buildProgram = spec => {
@@ -72,6 +74,11 @@
    * 之後執行引擎抽出來時，這裡改成直接呼叫引擎。
    */
   T.simulateFull = () => {
+    // 階段 1 起：預判模擬在 engine.js（simulateTurnCore），直接呼叫並取回模擬結束時的狀態
+    if (typeof simulateTurnCore === "function") {
+      const r = simulateTurnCore(program, id => findCard(id).type, state.turns + 1);
+      return { remaining: [...r.remaining].sort((a, b) => a - b), final: r.final };
+    }
     if (typeof simulateTurnRaw !== "function") return null;
     if (!T._probe) {
       const src = simulateTurnRaw.toString();
@@ -174,6 +181,7 @@
   /** 規則測試用：直接把船放到指定位置，或放到「右側正好是某個海廢」的空格 */
   T.setup = su => {
     if (su.ship) state.ship = { ...su.ship };
+    if (su.snag != null) state.shipSnagged = !!su.snag;
     if (su.faceWaste != null) {
       const w = state.bottles.find(b => b.id === su.faceWaste);
       if (!w) return { error: `找不到海廢 ${su.faceWaste}` };

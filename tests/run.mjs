@@ -25,12 +25,28 @@ const BASE_DIR = path.join(here, "baseline"), OUT_DIR = path.join(here, "results
 fs.mkdirSync(BASE_DIR, { recursive: true }); fs.mkdirSync(OUT_DIR, { recursive: true });
 
 // ---------- 情境 ----------
-const L1 = ["1-1", "1-2", "1-3", "1-4", "1-5"], L3 = ["3-1", "3-2", "3-3", "3-4", "3-5"];
+const L1 = ["1-1", "1-2", "1-3", "1-4", "1-5"], L2 = ["2-1", "2-2", "2-3", "2-4", "2-5"], L3 = ["3-1", "3-2", "3-3", "3-4", "3-5"];
 const SCENARIOS = [
   ...[...L1, ...L3].map((id, i) => ({ name: `${id}-play`, level: id, seed: 1000 + i * 17, turns: id.startsWith("3") ? 16 : 14, kind: "play" })),
   { name: "1-1-deck", level: "1-1", seed: 4242, turns: 12, kind: "deck" },
   { name: "1-4-deck", level: "1-4", seed: 777, turns: 10, kind: "deck" },
   { name: "3-2-deck", level: "3-2", seed: 31337, turns: 10, kind: "deck" },
+  // ── Level 2（目前版本：洋流預報、小船漂移、纏繞礁石、解纏卡）──
+  ...L2.map((id, i) => ({ name: `${id}-play`, level: id, seed: 2000 + i * 13, turns: 14, kind: "play" })),
+  { name: "2-2-deck", level: "2-2", seed: 2222, turns: 12, kind: "deck" },
+  { name: "2-2-snag-rules", level: "2-2", seed: 15, kind: "script", actions: [
+    { run: ["forward", "forward", "forward"] },                                   // D5，本回合洋流 ↑ → 推向 D4 纏繞礁石 → 纏住
+    { run: ["forward", "pickup", "turnLeft"] },                                   // 纏住：全部條件不成立；補牌保底
+    { run: ["untangle", "turnRight", "forward"] },                                // 解纏 → 同回合繼續移動
+    { run: ["untangle", "turnLeft"] },                                            // 沒被纏住 → 解纏不成立
+    { setup: { ship: { x: 4, y: 5, dir: "up" }, snag: false }, run: ["forward"] },             // 自己開進纏繞礁石 → 重大錯誤
+    { swap: [0] },                                                                // 換牌：洋流＋小船漂移
+    { setup: { ship: { x: 8, y: 8, dir: "up" }, snag: false }, run: ["turnRight"] },           // 邊緣：小船不跨邊界
+  ] },
+  { name: "2-1-forecast-rules", level: "2-1", seed: 16, kind: "script", actions: [
+    { run: ["turnLeft"] }, { run: ["turnRight"] }, { run: ["turnRight"] }, { run: ["turnLeft"] }, { run: ["turnLeft"] },   // 預報 → → ↑ ← 循環
+    { setup: { ship: { x: 6, y: 5, dir: "up" } }, run: ["turnLeft"] },            // 小船被礁石擋住
+  ] },
   { name: "opening-guarantee", level: "1-1", seed: 9, kind: "deal" },
   // ── 規則情境：固定操作，逐條檢查規則 ──
   { name: "1-1-rules", level: "1-1", seed: 11, kind: "script", actions: [
@@ -167,13 +183,15 @@ async function doAction(page, act, sc) {
     rec.timeout = !(await waitTurn(page)) || undefined;
   }
   rec.outcome = await page.evaluate(() => __T.outcome());
+  rec.forecast = await page.evaluate(() => LEVEL.currentSeq ? [document.getElementById("fc-now").textContent, document.getElementById("fc-next").textContent, document.getElementById("ship-status").textContent] : undefined);
   if (sc.kind === "deck") rec.cards = await page.evaluate(() => __T.cardsState());
   if (rec.sim && rec.sim.final) {
     const o = rec.outcome, f = rec.sim.final;
     const simBottles = f.bottles.map(([id, x, y, ent]) => `${id}@${x},${y}${ent ? "!" : ""}`).sort().join(" ");
     const realBottles = await page.evaluate(() => state.bottles.map(w => `${w.id}@${w[0]},${w[1]}${w.entangled ? "!" : ""}`).sort().join(" "));
     const simShip = `${f.ship.x},${f.ship.y},${f.ship.dir}`, realShip = await page.evaluate(() => `${state.ship.x},${state.ship.y},${state.ship.dir}`);
-    rec.simCheck = { match: simBottles === realBottles && simShip === realShip && JSON.stringify(f.cargo) === JSON.stringify(o.cargo) && f.delivered === o.delivered };
+    const realSnag = await page.evaluate(() => !!state.shipSnagged);
+    rec.simCheck = { match: simBottles === realBottles && simShip === realShip && !!f.snagged === realSnag && JSON.stringify(f.cargo) === JSON.stringify(o.cargo) && f.delivered === o.delivered };
     if (!rec.simCheck.match) rec.simCheck.diff = { simBottles, realBottles, simShip, realShip, simCargo: f.cargo, realCargo: o.cargo, simDelivered: f.delivered, realDelivered: o.delivered };
   }
   delete rec.sim;
@@ -193,7 +211,7 @@ async function runScenario(sc, baseline) {
       });
       return out;
     }
-    const info = await page.evaluate(() => ({ hasLoop: !!(LEVEL.deck && LEVEL.deck.loop), untangle: !!LEVEL.untangleTool }));
+    const info = await page.evaluate(() => ({ hasLoop: !!(LEVEL.deck && LEVEL.deck.loop), untangle: !!(LEVEL.untangleTool || (LEVEL.deck && LEVEL.deck.untangle)) }));
     out.opening = await page.evaluate(() => __T.cardsState());
     const r = rng(sc.seed * 7 + 3);
     const plan = baseline ? baseline.turns.map(t => t.action) : sc.actions || null;
