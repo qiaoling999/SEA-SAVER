@@ -113,6 +113,7 @@ completeText: "2 個可回收海廢、2 個一般垃圾都分類正確，而且�
     shipDrift: true, reefBlock: true, warnPauseOnce: true,   // Level 2：礁石是障礙物、出界不成立、條件不成立只暫停一次
     stackLimit: 2,
     inputMode: "buttons", noPrediction: true,   // 階段 3：指令卡按鈕輸入；不顯示獨立預判（保留引擎的預測模擬）
+    cmdLimit: 5,   // 階段 3.1：每回合最多 5 張指令
     rules: [
       "上方會同時顯示「本回合」和「下一回合」的洋流。",
       "每回合結束，海廢和小船被洋流同時推動 1 格。",
@@ -146,6 +147,7 @@ completeText: "2 個可回收海廢、2 個一般垃圾都分類正確，而且�
     currentSeq: [CURRENT_DIRS.up, CURRENT_DIRS.right, CURRENT_DIRS.up, CURRENT_DIRS.left],
     shipDrift: true, reefBlock: true, warnPauseOnce: true, stackLimit: 2, cargoCapacity: 3,
     inputMode: "buttons", noPrediction: true,   // 階段 3：指令卡按鈕輸入；不顯示獨立預判（保留引擎的預測模擬）
+    cmdLimit: 5,   // 階段 3.1：每回合最多 5 張指令
     rules: [
       "礁石會擋住小船，撞到時小船停在原格。",
       "被擋住的指令條件不成立，後面的指令照常執行。",
@@ -174,6 +176,7 @@ completeText: "2 個可回收海廢、2 個一般垃圾都分類正確，而且�
     currentSeq: [CURRENT_DIRS.right, CURRENT_DIRS.up, CURRENT_DIRS.up, CURRENT_DIRS.left, CURRENT_DIRS.down],   // 5 回合一循環
     shipDrift: true, reefBlock: true, warnPauseOnce: true, stackLimit: 2, cargoCapacity: 4,
     inputMode: "buttons", noPrediction: true,   // 階段 3：指令卡按鈕輸入；不顯示獨立預判（保留引擎的預測模擬）
+    cmdLimit: 5,   // 階段 3.1：每回合最多 5 張指令
     rules: [
       "洋流預報、聚集與礁石會一起出現。",
       "兩個海廢漂進同一格會聚集，拾取時一起撿。",
@@ -203,6 +206,7 @@ completeText: "2 個可回收海廢、2 個一般垃圾都分類正確，而且�
     currentSeq: [CURRENT_DIRS.left, CURRENT_DIRS.up, CURRENT_DIRS.right, CURRENT_DIRS.right, CURRENT_DIRS.up, CURRENT_DIRS.down],   // 6 回合一循環
     shipDrift: true, reefBlock: true, warnPauseOnce: true, stackLimit: 2, cargoCapacity: 4,
     inputMode: "buttons", noPrediction: true,   // 階段 3：指令卡按鈕輸入；不顯示獨立預判（保留引擎的預測模擬）
+    cmdLimit: 5,   // 階段 3.1：每回合最多 5 張指令
     rules: [
       "這關沒有新規則，重點是安排處理順序。",
       "「等待一回合」也算一回合，洋流一樣會更新。",
@@ -230,6 +234,7 @@ completeText: "2 個可回收海廢、2 個一般垃圾都分類正確，而且�
     currentSeq: [CURRENT_DIRS.right, CURRENT_DIRS.up, CURRENT_DIRS.left, CURRENT_DIRS.up, CURRENT_DIRS.right, CURRENT_DIRS.down],   // 6 回合一循環
     shipDrift: true, reefBlock: true, warnPauseOnce: true, stackLimit: 2, cargoCapacity: 4,
     inputMode: "buttons", noPrediction: true,   // 階段 3：指令卡按鈕輸入；不顯示獨立預判（保留引擎的預測模擬）
+    cmdLimit: 5,   // 階段 3.1：每回合最多 5 張指令
     rules: [
       "這是 Level 2 綜合任務。",
       "洋流預報、跨邊界、聚集與礁石都會出現。",

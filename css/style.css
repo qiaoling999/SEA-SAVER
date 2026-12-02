@@ -1663,3 +1663,14 @@ body[data-input="buttons"] .run-lock{display:none}
   body[data-input="buttons"] .b-guide{order:6}
   body[data-input="buttons"] .tier3{order:9}
 }
+/* Level 2（階段 3.1）：每回合指令額度 */
+body[data-input="buttons"] #prog-count{font-weight:700}
+body[data-input="buttons"] #prog-count.full{color:#b3261e}
+section.prog.cap-shake{animation:capShake .36s ease-in-out}
+@keyframes capShake{0%,100%{transform:translateX(0)}20%{transform:translateX(-6px)}40%{transform:translateX(5px)}60%{transform:translateX(-4px)}80%{transform:translateX(2px)}}
+@media (prefers-reduced-motion: reduce){section.prog.cap-shake{animation:none}}
+/* 已滿時的提示：疊在程式排列區下方空白處，不改變版面高度 */
+.cap-note{display:none}
+body[data-input="buttons"] section.prog > div{position:relative}
+body[data-input="buttons"] .cap-note:not([hidden]){display:block;position:absolute;left:10px;right:10px;bottom:8px;margin:0;padding:6px 10px;border-radius:10px;
+  background:#fff3c4;border:2px solid #e5a226;color:#7a4b00;font-size:13px;font-weight:700;line-height:1.4;z-index:2;pointer-events:none}

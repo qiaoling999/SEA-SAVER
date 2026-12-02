@@ -30,14 +30,18 @@
     // 迴圈（階段 4 才開放給學生）：只為了延續已驗收的引擎規則測試，直接放進程式，不經過畫面。
     if (typeof isBtnMode === "function" && isBtnMode()) {
       program = []; openLoop = null; selIdx = null; renderCards();
+      T.refused = 0;   // 階段 3.1：超過每回合上限而沒有加入的張數（和學生在畫面上點第 6 張的結果相同）
       for (const t of spec) {
         if (isObj(t)) {
+          if (typeof cardCount === "function" && cardCount(program) + 1 + t.loop.length > cmdLimit()) { T.refused += 1 + t.loop.length; continue; }
           const id = btnSeq++; btnCards.set(id, { id, type: "loop" });
           program.push({ kind: "loop", id, body: t.loop.map(x => makeBtnItem(x)) });
           continue;
         }
+        const n0 = program.length;
         const b = document.querySelector(`#btn-cards [data-btn="${t}"]`);
         if (b) b.click();
+        if (program.length === n0) T.refused++;
       }
       clearSimCache(); renderCards();
       return T.programSpec();
@@ -169,9 +173,11 @@
     while (q.length) {
       const n = q.shift();
       if (goal(n.x, n.y, n.d)) {
-        const moves = n.path.slice(0, state.shipSnagged ? 4 : 5);
+        const lim = typeof cmdLimit === "function" ? cmdLimit() : Infinity;   // Level 2（階段 3.1）：每回合上限內（移動卡＋最後的拾取／卸載）
+        const maxMoves = Math.min(state.shipSnagged ? 4 : 5, lim - 1);
+        const moves = n.path.slice(0, maxMoves);
         const spec = moves.slice();
-        if (n.path.length <= 5) {
+        if (n.path.length <= maxMoves) {   // 走得到才接拾取／卸載（Level 1、3：maxMoves = 5，和原本相同）
           if (finalCmd === "pickup") {
             const [rx, ry] = rightOf(n.x, n.y, n.d);
             needUntangle = state.bottles.some(w => w[0] === rx && w[1] === ry && w.entangled);

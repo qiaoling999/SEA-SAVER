@@ -1080,9 +1080,9 @@
      ]
     },
     "backward",
-    "backward",
-    "unload"
+    "backward"
    ],
+   "refused": 1,
    "answer": null,
    "pauses": 0,
    "steps": [
@@ -1108,10 +1108,6 @@
     ],
     [
      "後退",
-     "ok"
-    ],
-    [
-     "卸載",
      "ok"
     ]
    ],
@@ -1150,21 +1146,21 @@
       false
      ]
     ],
-    "cargo": [],
-    "delivered": 3,
+    "cargo": [
+     "紙飲料杯",
+     "乾淨塑膠袋",
+     "寶特瓶"
+    ],
+    "delivered": 0,
     "byZone": {
-     "A": 3,
+     "A": 0,
      "B": 0
     },
-    "byKind": {
-     "cup": 1,
-     "plastic": 1,
-     "bottle": 1
-    },
+    "byKind": {},
     "loopsUsed": 5,
     "untangles": 0,
     "shipUntangles": 0,
-    "execCount": 36,
+    "execCount": 35,
     "swapCount": 0,
     "completed": false,
     "completedStats": null,
@@ -1270,21 +1266,21 @@
       false
      ]
     ],
-    "cargo": [],
-    "delivered": 3,
+    "cargo": [
+     "紙飲料杯",
+     "乾淨塑膠袋",
+     "寶特瓶"
+    ],
+    "delivered": 0,
     "byZone": {
-     "A": 3,
+     "A": 0,
      "B": 0
     },
-    "byKind": {
-     "cup": 1,
-     "plastic": 1,
-     "bottle": 1
-    },
+    "byKind": {},
     "loopsUsed": 6,
     "untangles": 0,
     "shipUntangles": 0,
-    "execCount": 41,
+    "execCount": 40,
     "swapCount": 0,
     "completed": false,
     "completedStats": null,
@@ -1380,21 +1376,21 @@
       false
      ]
     ],
-    "cargo": [],
-    "delivered": 3,
+    "cargo": [
+     "紙飲料杯",
+     "乾淨塑膠袋",
+     "寶特瓶"
+    ],
+    "delivered": 0,
     "byZone": {
-     "A": 3,
+     "A": 0,
      "B": 0
     },
-    "byKind": {
-     "cup": 1,
-     "plastic": 1,
-     "bottle": 1
-    },
+    "byKind": {},
     "loopsUsed": 6,
     "untangles": 0,
     "shipUntangles": 0,
-    "execCount": 46,
+    "execCount": 45,
     "swapCount": 0,
     "completed": false,
     "completedStats": null,
@@ -1482,22 +1478,21 @@
      ]
     ],
     "cargo": [
+     "紙飲料杯",
+     "乾淨塑膠袋",
+     "寶特瓶",
      "寶特瓶"
     ],
-    "delivered": 3,
+    "delivered": 0,
     "byZone": {
-     "A": 3,
+     "A": 0,
      "B": 0
     },
-    "byKind": {
-     "cup": 1,
-     "plastic": 1,
-     "bottle": 1
-    },
+    "byKind": {},
     "loopsUsed": 7,
     "untangles": 0,
     "shipUntangles": 0,
-    "execCount": 49,
+    "execCount": 48,
     "swapCount": 0,
     "completed": false,
     "completedStats": null,

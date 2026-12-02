@@ -59,13 +59,14 @@ fs.mkdirSync(path.join(HERE, "results"), { recursive: true }); fs.writeFileSync(
 const verbose = process.env.VERBOSE;
 const rows = [];
 for (const [lv, { phases, preds }] of Object.entries(out)) {
-  const agg = { lv, turns: phases.length, kinds: new Set(), maxN: 0, startSpread: 0, endSpread: 0, durs: new Set(), jumps: 0, late: 0, visEndSpread: 0, lateObjs: [],
+  const agg = { pageJumps: [], lv, turns: phases.length, kinds: new Set(), maxN: 0, startSpread: 0, endSpread: 0, durs: new Set(), jumps: 0, late: 0, visEndSpread: 0, lateObjs: [],
     cov: { 分散漂移: 0, 聚集: 0, 堆疊一起漂: 0, 跟進空格: 0, 礁石阻擋: 0, 處理區阻擋: 0, 跨邊界: 0, 小船漂移: 0, 小船受阻: 0 }, pred: `${preds.filter(Boolean).length}/${preds.length}` };
   for (const ph of phases) {
     const f = ph.flow || {}; (f.kinds || "").split("、").filter(Boolean).forEach(k => agg.kinds.add(k)); agg.maxN = Math.max(agg.maxN, f.n || 0);
     if (f.moves > 1) agg.cov.分散漂移++; if (f.clusters) agg.cov.聚集++; if (f.stackMoves) agg.cov.堆疊一起漂++; if (f.follow) agg.cov.跟進空格++;
     if (/reef/.test(f.blocks || "")) agg.cov.礁石阻擋++; if (/zone/.test(f.blocks || "")) agg.cov.處理區阻擋++; if (f.wrap) agg.cov.跨邊界++;
     if (f.ship === "drift") agg.cov.小船漂移++; else if (f.ship) agg.cov.小船受阻++;
+    if (ph.pageJump > 1) agg.pageJumps.push(`回合${ph.turn} ${ph.pageJump}px`);
     const o = ph.objs.filter(x => x.callStart != null);
     const ss = o.map(x => x.callStart), ee = o.map(x => x.callEnd);
     agg.startSpread = Math.max(agg.startSpread, Math.max(...ss) - Math.min(...ss));
@@ -80,6 +81,7 @@ for (const [lv, { phases, preds }] of Object.entries(out)) {
 for (const a of rows) console.log(`\n#### ${a.lv}｜洋流階段 ${a.turns} 次｜海廢最多 ${a.maxN} 個（${[...a.kinds].join("、")}）｜預判＝實際 ${a.pred}
   動畫啟動時間差最大 ${a.startSpread}ms｜動畫結束時間差最大 ${a.endSpread}ms｜預定長度 ${[...a.durs].join("/")}ms
   看得見的瞬移 ${a.jumps} 次｜動畫結束後才移動 ${a.lateObjs.length ? a.lateObjs.slice(0, 6).join("；") + (a.lateObjs.length > 6 ? ` …共 ${a.lateObjs.length} 個` : "") : "無（≤1px）"}
+  地圖整體跳動（頁面捲動，不算物件不同步）：${a.pageJumps.length ? a.pageJumps.join("；") : "無"}
   涵蓋：${Object.entries(a.cov).map(([k, v]) => `${k}${v}`).join("、")}`);
 
 // ── 判定（容許瀏覽器影格誤差：60fps 一格約 16.7ms）──

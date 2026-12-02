@@ -19,11 +19,11 @@
     "turnLeft",
     "turnLeft",
     "forward",
-    "turnRight",
-    "unload"
+    "turnRight"
    ],
+   "refused": 1,
    "answer": null,
-   "pauses": 1,
+   "pauses": 0,
    "steps": [
     [
      "右轉",
@@ -44,10 +44,6 @@
     [
      "右轉",
      "ok"
-    ],
-    [
-     "卸載",
-     "warn"
     ]
    ],
    "prediction": null,
@@ -116,7 +112,7 @@
     "loopsUsed": 0,
     "untangles": 0,
     "shipUntangles": 0,
-    "execCount": 6,
+    "execCount": 5,
     "swapCount": 0,
     "completed": false,
     "completedStats": null,
@@ -124,7 +120,7 @@
     "waitCount": 0,
     "reefHits": 0,
     "currentReefBlocks": 0,
-    "warnCount": 1,
+    "warnCount": 0,
     "loopsIncomplete": 0
    },
    "forecast": [
@@ -208,7 +204,7 @@
     "loopsUsed": 0,
     "untangles": 0,
     "shipUntangles": 0,
-    "execCount": 6,
+    "execCount": 5,
     "swapCount": 0,
     "completed": false,
     "completedStats": null,
@@ -216,7 +212,7 @@
     "waitCount": 1,
     "reefHits": 0,
     "currentReefBlocks": 0,
-    "warnCount": 1,
+    "warnCount": 0,
     "loopsIncomplete": 0
    },
    "forecast": [
@@ -331,7 +327,7 @@
     "loopsUsed": 1,
     "untangles": 0,
     "shipUntangles": 0,
-    "execCount": 11,
+    "execCount": 10,
     "swapCount": 0,
     "completed": false,
     "completedStats": null,
@@ -339,7 +335,7 @@
     "waitCount": 1,
     "reefHits": 0,
     "currentReefBlocks": 0,
-    "warnCount": 1,
+    "warnCount": 0,
     "loopsIncomplete": 0
    },
    "forecast": [
@@ -451,7 +447,7 @@
     "loopsUsed": 2,
     "untangles": 0,
     "shipUntangles": 0,
-    "execCount": 16,
+    "execCount": 15,
     "swapCount": 0,
     "completed": false,
     "completedStats": null,
@@ -459,7 +455,7 @@
     "waitCount": 1,
     "reefHits": 0,
     "currentReefBlocks": 0,
-    "warnCount": 1,
+    "warnCount": 0,
     "loopsIncomplete": 0
    },
    "forecast": [
@@ -549,7 +545,7 @@
     "loopsUsed": 2,
     "untangles": 0,
     "shipUntangles": 0,
-    "execCount": 20,
+    "execCount": 19,
     "swapCount": 0,
     "completed": false,
     "completedStats": null,
@@ -557,7 +553,7 @@
     "waitCount": 1,
     "reefHits": 0,
     "currentReefBlocks": 0,
-    "warnCount": 1,
+    "warnCount": 0,
     "loopsIncomplete": 0
    },
    "forecast": [
@@ -663,7 +659,7 @@
     "loopsUsed": 3,
     "untangles": 0,
     "shipUntangles": 0,
-    "execCount": 25,
+    "execCount": 24,
     "swapCount": 0,
     "completed": false,
     "completedStats": null,
@@ -671,7 +667,7 @@
     "waitCount": 1,
     "reefHits": 0,
     "currentReefBlocks": 0,
-    "warnCount": 1,
+    "warnCount": 0,
     "loopsIncomplete": 0
    },
    "forecast": [
@@ -767,7 +763,7 @@
     "loopsUsed": 3,
     "untangles": 0,
     "shipUntangles": 0,
-    "execCount": 30,
+    "execCount": 29,
     "swapCount": 0,
     "completed": false,
     "completedStats": null,
@@ -775,7 +771,7 @@
     "waitCount": 1,
     "reefHits": 0,
     "currentReefBlocks": 1,
-    "warnCount": 1,
+    "warnCount": 0,
     "loopsIncomplete": 0
    },
    "forecast": [
@@ -869,7 +865,7 @@
     "loopsUsed": 3,
     "untangles": 0,
     "shipUntangles": 0,
-    "execCount": 35,
+    "execCount": 34,
     "swapCount": 0,
     "completed": false,
     "completedStats": null,
@@ -877,7 +873,7 @@
     "waitCount": 1,
     "reefHits": 0,
     "currentReefBlocks": 1,
-    "warnCount": 1,
+    "warnCount": 0,
     "loopsIncomplete": 0
    },
    "forecast": [
@@ -981,7 +977,7 @@
     "loopsUsed": 4,
     "untangles": 0,
     "shipUntangles": 0,
-    "execCount": 40,
+    "execCount": 39,
     "swapCount": 0,
     "completed": false,
     "completedStats": null,
@@ -989,7 +985,7 @@
     "waitCount": 1,
     "reefHits": 0,
     "currentReefBlocks": 2,
-    "warnCount": 1,
+    "warnCount": 0,
     "loopsIncomplete": 0
    },
    "forecast": [
@@ -1066,7 +1062,7 @@
     "loopsUsed": 4,
     "untangles": 0,
     "shipUntangles": 0,
-    "execCount": 43,
+    "execCount": 42,
     "swapCount": 0,
     "completed": false,
     "completedStats": null,
@@ -1074,7 +1070,7 @@
     "waitCount": 1,
     "reefHits": 0,
     "currentReefBlocks": 2,
-    "warnCount": 1,
+    "warnCount": 0,
     "loopsIncomplete": 0
    },
    "forecast": [
@@ -1173,7 +1169,7 @@
     "loopsUsed": 5,
     "untangles": 0,
     "shipUntangles": 0,
-    "execCount": 48,
+    "execCount": 47,
     "swapCount": 0,
     "completed": false,
     "completedStats": null,
@@ -1181,7 +1177,7 @@
     "waitCount": 1,
     "reefHits": 0,
     "currentReefBlocks": 2,
-    "warnCount": 1,
+    "warnCount": 0,
     "loopsIncomplete": 0
    },
    "forecast": [
@@ -1264,7 +1260,7 @@
     "loopsUsed": 5,
     "untangles": 0,
     "shipUntangles": 0,
-    "execCount": 52,
+    "execCount": 51,
     "swapCount": 0,
     "completed": false,
     "completedStats": null,
@@ -1272,7 +1268,7 @@
     "waitCount": 1,
     "reefHits": 0,
     "currentReefBlocks": 2,
-    "warnCount": 5,
+    "warnCount": 4,
     "loopsIncomplete": 0
    },
    "forecast": [
@@ -1365,7 +1361,7 @@
     "loopsUsed": 6,
     "untangles": 0,
     "shipUntangles": 0,
-    "execCount": 57,
+    "execCount": 56,
     "swapCount": 0,
     "completed": false,
     "completedStats": null,
@@ -1373,7 +1369,7 @@
     "waitCount": 1,
     "reefHits": 0,
     "currentReefBlocks": 2,
-    "warnCount": 5,
+    "warnCount": 4,
     "loopsIncomplete": 0
    },
    "forecast": [
@@ -1459,7 +1455,7 @@
     "loopsUsed": 7,
     "untangles": 0,
     "shipUntangles": 0,
-    "execCount": 62,
+    "execCount": 61,
     "swapCount": 0,
     "completed": false,
     "completedStats": null,
@@ -1467,7 +1463,7 @@
     "waitCount": 1,
     "reefHits": 0,
     "currentReefBlocks": 2,
-    "warnCount": 5,
+    "warnCount": 4,
     "loopsIncomplete": 0
    },
    "forecast": [

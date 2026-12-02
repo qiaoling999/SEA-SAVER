@@ -1,0 +1,633 @@
+{
+ "name": "l2cap5-path-2-2",
+ "level": "2-2",
+ "seed": 50,
+ "turns": [
+  {
+   "action": {
+    "run": [
+     "forward",
+     "forward",
+     "turnLeft",
+     "forward",
+     "forward"
+    ],
+    "expect": {
+     "ship": "B5:left",
+     "wastes": [
+      "E3",
+      "A5",
+      "B4",
+      "H5",
+      "C4",
+      "D1"
+     ],
+     "completed": false,
+     "statuses": [
+      "ok",
+      "ok",
+      "ok",
+      "ok",
+      "ok"
+     ],
+     "refused": 0,
+     "pauses": 0
+    }
+   },
+   "entered": [
+    "forward",
+    "forward",
+    "turnLeft",
+    "forward",
+    "forward"
+   ],
+   "answer": null,
+   "pauses": 0,
+   "steps": [
+    [
+     "前進",
+     "ok"
+    ],
+    [
+     "前進",
+     "ok"
+    ],
+    [
+     "左轉",
+     "ok"
+    ],
+    [
+     "前進",
+     "ok"
+    ],
+    [
+     "前進",
+     "ok"
+    ]
+   ],
+   "prediction": null,
+   "outcome": {
+    "turn": 1,
+    "ship": "B5:left",
+    "shipSnagged": false,
+    "bottles": [
+     [
+      0,
+      "E3",
+      "plastic",
+      "clean",
+      false
+     ],
+     [
+      1,
+      "A5",
+      "plastic",
+      "clean",
+      false
+     ],
+     [
+      2,
+      "B4",
+      "bottle",
+      null,
+      false
+     ],
+     [
+      3,
+      "H5",
+      "bottle",
+      null,
+      false
+     ],
+     [
+      4,
+      "C4",
+      "cup",
+      null,
+      false
+     ],
+     [
+      5,
+      "D1",
+      "cup",
+      null,
+      false
+     ]
+    ],
+    "cargo": [],
+    "delivered": 0,
+    "byZone": {
+     "A": 0,
+     "B": 0
+    },
+    "byKind": {},
+    "loopsUsed": 0,
+    "untangles": 0,
+    "shipUntangles": 0,
+    "execCount": 5,
+    "swapCount": 0,
+    "completed": false,
+    "completedStats": null,
+    "hintTitle": "本回合結束",
+    "waitCount": 0,
+    "reefHits": 0,
+    "currentReefBlocks": 0,
+    "warnCount": 0,
+    "loopsIncomplete": 0
+   },
+   "forecast": [
+    "本回合（第 2 回合）→ 往右（東）",
+    "下一回合↑ 往上（北）"
+   ],
+   "simCheck": {
+    "match": true
+   },
+   "settle": false
+  },
+  {
+   "action": {
+    "run": [
+     "pickup",
+     "backward",
+     "pickup",
+     "backward",
+     "turnLeft"
+    ],
+    "expect": {
+     "ship": "E5:down",
+     "wastes": [
+      "F3",
+      "B5",
+      "A5",
+      "E1"
+     ],
+     "completed": false,
+     "statuses": [
+      "ok",
+      "ok",
+      "ok",
+      "ok",
+      "ok"
+     ],
+     "refused": 0,
+     "pauses": 0
+    }
+   },
+   "entered": [
+    "pickup",
+    "backward",
+    "pickup",
+    "backward",
+    "turnLeft"
+   ],
+   "answer": null,
+   "pauses": 0,
+   "steps": [
+    [
+     "拾取",
+     "ok"
+    ],
+    [
+     "後退",
+     "ok"
+    ],
+    [
+     "拾取",
+     "ok"
+    ],
+    [
+     "後退",
+     "ok"
+    ],
+    [
+     "左轉",
+     "ok"
+    ]
+   ],
+   "prediction": null,
+   "outcome": {
+    "turn": 2,
+    "ship": "E5:down",
+    "shipSnagged": false,
+    "bottles": [
+     [
+      0,
+      "F3",
+      "plastic",
+      "clean",
+      false
+     ],
+     [
+      1,
+      "B5",
+      "plastic",
+      "clean",
+      false
+     ],
+     [
+      3,
+      "A5",
+      "bottle",
+      null,
+      false
+     ],
+     [
+      5,
+      "E1",
+      "cup",
+      null,
+      false
+     ]
+    ],
+    "cargo": [
+     "寶特瓶",
+     "紙飲料杯"
+    ],
+    "delivered": 0,
+    "byZone": {
+     "A": 0,
+     "B": 0
+    },
+    "byKind": {},
+    "loopsUsed": 0,
+    "untangles": 0,
+    "shipUntangles": 0,
+    "execCount": 10,
+    "swapCount": 0,
+    "completed": false,
+    "completedStats": null,
+    "hintTitle": "本回合結束",
+    "waitCount": 0,
+    "reefHits": 0,
+    "currentReefBlocks": 0,
+    "warnCount": 0,
+    "loopsIncomplete": 0
+   },
+   "forecast": [
+    "本回合（第 3 回合）↑ 往上（北）",
+    "下一回合← 往左（西）"
+   ],
+   "simCheck": {
+    "match": true
+   },
+   "settle": false
+  },
+  {
+   "action": {
+    "run": [
+     "backward",
+     "backward",
+     "backward",
+     "turnRight",
+     "pickup"
+    ],
+    "expect": {
+     "ship": "E1:left",
+     "wastes": [
+      "F2",
+      "B4",
+      "A4"
+     ],
+     "completed": false,
+     "statuses": [
+      "ok",
+      "ok",
+      "ok",
+      "ok",
+      "ok"
+     ],
+     "refused": 0,
+     "pauses": 0
+    }
+   },
+   "entered": [
+    "backward",
+    "backward",
+    "backward",
+    "turnRight",
+    "pickup"
+   ],
+   "answer": null,
+   "pauses": 0,
+   "steps": [
+    [
+     "後退",
+     "ok"
+    ],
+    [
+     "後退",
+     "ok"
+    ],
+    [
+     "後退",
+     "ok"
+    ],
+    [
+     "右轉",
+     "ok"
+    ],
+    [
+     "拾取",
+     "ok"
+    ]
+   ],
+   "prediction": null,
+   "outcome": {
+    "turn": 3,
+    "ship": "E1:left",
+    "shipSnagged": false,
+    "bottles": [
+     [
+      0,
+      "F2",
+      "plastic",
+      "clean",
+      false
+     ],
+     [
+      1,
+      "B4",
+      "plastic",
+      "clean",
+      false
+     ],
+     [
+      3,
+      "A4",
+      "bottle",
+      null,
+      false
+     ]
+    ],
+    "cargo": [
+     "寶特瓶",
+     "紙飲料杯",
+     "紙飲料杯"
+    ],
+    "delivered": 0,
+    "byZone": {
+     "A": 0,
+     "B": 0
+    },
+    "byKind": {},
+    "loopsUsed": 0,
+    "untangles": 0,
+    "shipUntangles": 0,
+    "execCount": 15,
+    "swapCount": 0,
+    "completed": false,
+    "completedStats": null,
+    "hintTitle": "本回合結束",
+    "waitCount": 0,
+    "reefHits": 0,
+    "currentReefBlocks": 0,
+    "warnCount": 0,
+    "loopsIncomplete": 0
+   },
+   "forecast": [
+    "本回合（第 4 回合）← 往左（西）",
+    "下一回合↑ 往上（北）"
+   ],
+   "simCheck": {
+    "match": true
+   },
+   "settle": false
+  },
+  {
+   "action": {
+    "run": [
+     "backward",
+     "turnRight",
+     "unload"
+    ],
+    "expect": {
+     "ship": "E1:up",
+     "wastes": [
+      "E2",
+      "A4",
+      "H4"
+     ],
+     "completed": false,
+     "statuses": [
+      "ok",
+      "ok",
+      "ok"
+     ],
+     "refused": 0,
+     "pauses": 0
+    }
+   },
+   "entered": [
+    "backward",
+    "turnRight",
+    "unload"
+   ],
+   "answer": null,
+   "pauses": 0,
+   "steps": [
+    [
+     "後退",
+     "ok"
+    ],
+    [
+     "右轉",
+     "ok"
+    ],
+    [
+     "卸載",
+     "ok"
+    ]
+   ],
+   "prediction": null,
+   "outcome": {
+    "turn": 4,
+    "ship": "E1:up",
+    "shipSnagged": false,
+    "bottles": [
+     [
+      0,
+      "E2",
+      "plastic",
+      "clean",
+      false
+     ],
+     [
+      1,
+      "A4",
+      "plastic",
+      "clean",
+      false
+     ],
+     [
+      3,
+      "H4",
+      "bottle",
+      null,
+      false
+     ]
+    ],
+    "cargo": [],
+    "delivered": 3,
+    "byZone": {
+     "A": 3,
+     "B": 0
+    },
+    "byKind": {
+     "bottle": 1,
+     "cup": 2
+    },
+    "loopsUsed": 0,
+    "untangles": 0,
+    "shipUntangles": 0,
+    "execCount": 18,
+    "swapCount": 0,
+    "completed": false,
+    "completedStats": null,
+    "hintTitle": "本回合結束",
+    "waitCount": 0,
+    "reefHits": 0,
+    "currentReefBlocks": 0,
+    "warnCount": 0,
+    "loopsIncomplete": 0
+   },
+   "forecast": [
+    "本回合（第 5 回合）↑ 往上（北）",
+    "下一回合→ 往右（東）"
+   ],
+   "simCheck": {
+    "match": true
+   },
+   "settle": false
+  },
+  {
+   "action": {
+    "run": [
+     "turnRight",
+     "pickup",
+     "forward",
+     "turnLeft",
+     "unload"
+    ],
+    "expect": {
+     "ship": "F1:up",
+     "wastes": [
+      "A3",
+      "H4"
+     ],
+     "completed": true,
+     "statuses": [
+      "ok",
+      "ok",
+      "ok",
+      "ok",
+      "ok"
+     ],
+     "refused": 0,
+     "pauses": 0
+    }
+   },
+   "entered": [
+    "turnRight",
+    "pickup",
+    "forward",
+    "turnLeft",
+    "unload"
+   ],
+   "answer": null,
+   "pauses": 0,
+   "steps": [
+    [
+     "右轉",
+     "ok"
+    ],
+    [
+     "拾取",
+     "ok"
+    ],
+    [
+     "前進",
+     "ok"
+    ],
+    [
+     "左轉",
+     "ok"
+    ],
+    [
+     "卸載",
+     "ok"
+    ]
+   ],
+   "prediction": null,
+   "outcome": {
+    "turn": 5,
+    "ship": "F1:up",
+    "shipSnagged": false,
+    "bottles": [
+     [
+      1,
+      "A3",
+      "plastic",
+      "clean",
+      false
+     ],
+     [
+      3,
+      "H4",
+      "bottle",
+      null,
+      false
+     ]
+    ],
+    "cargo": [],
+    "delivered": 4,
+    "byZone": {
+     "A": 4,
+     "B": 0
+    },
+    "byKind": {
+     "bottle": 1,
+     "cup": 2,
+     "plastic": 1
+    },
+    "loopsUsed": 0,
+    "untangles": 0,
+    "shipUntangles": 0,
+    "execCount": 23,
+    "swapCount": 0,
+    "completed": true,
+    "completedStats": {
+     "turns": 5,
+     "swaps": 0,
+     "execs": 23,
+     "runs": 5,
+     "waits": 0,
+     "warnCount": 0,
+     "reefHits": 0,
+     "currentReefBlocks": 0,
+     "loopsUsed": 0,
+     "loopsIncomplete": 0
+    },
+    "hintTitle": "本回合結束",
+    "waitCount": 0,
+    "reefHits": 0,
+    "currentReefBlocks": 0,
+    "warnCount": 0,
+    "loopsIncomplete": 0
+   },
+   "forecast": [
+    "本回合（第 6 回合）→ 往右（東）",
+    "下一回合↑ 往上（北）"
+   ],
+   "simCheck": {
+    "match": true
+   },
+   "settle": true
+  }
+ ],
+ "opening": {
+  "hand": [],
+  "draw": 0,
+  "discard": 0
+ },
+ "errors": []
+}

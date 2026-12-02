@@ -13,10 +13,12 @@
   const snap = () => {
     const board = document.getElementById("board"); if (!board) return null;
     const m = {};
+    const br = board.getBoundingClientRect();   // 以地圖為基準：頁面捲動不算物件移動（另外記錄在 __page）
     board.querySelectorAll("[data-wid], .ship-img").forEach(el => {
       const r = el.getBoundingClientRect(); const id = el.dataset.wid ? "w" + el.dataset.wid : "ship";
-      m[id] = { x: r.left + r.width / 2, y: r.top + r.height / 2, op: +getComputedStyle(el).opacity, kind: el.dataset.wid ? (el.getAttribute("alt") || "") : "小船" };
+      m[id] = { x: r.left + r.width / 2 - br.left, y: r.top + r.height / 2 - br.top, op: +getComputedStyle(el).opacity, kind: el.dataset.wid ? (el.getAttribute("alt") || "") : "小船" };
     });
+    m.__page = { x: br.left, y: br.top };   // 地圖本身在畫面上的位置（頁面捲動或版面高度改變時會跳）
     return m;
   };
   const loop = () => {
@@ -49,7 +51,10 @@
   });
   P.report = () => P.phases.map(ph => {
     const T0 = ph.calls.length ? Math.min(...ph.calls.map(c => c.t)) : ph.t0;
-    const ids = new Set(); ph.frames.forEach(f => f.m && Object.keys(f.m).forEach(k => ids.add(k)));
+    const ids = new Set(); ph.frames.forEach(f => f.m && Object.keys(f.m).forEach(k => k !== "__page" && ids.add(k)));
+    // 地圖整體在畫面上的跳動（頁面捲動／版面高度改變），和物件同步與否分開記錄
+    const pg = ph.frames.filter(f => f.m && f.m.__page).map(f => f.m.__page);
+    let pageJump = 0; for (let i = 1; i < pg.length; i++) pageJump = Math.max(pageJump, Math.round(Math.hypot(pg[i].x - pg[i - 1].x, pg[i].y - pg[i - 1].y)));
     const cell = (() => { const c = document.querySelectorAll("#board .cell"); return c.length > 1 ? c[1].getBoundingClientRect().left - c[0].getBoundingClientRect().left : 60; })();
     const objs = [...ids].map(id => {
       const fr = ph.frames.filter(f => f.m && f.m[id]).map(f => ({ t: f.t, ...f.m[id] }));
@@ -71,7 +76,7 @@
         late, note: `結束後再位移 ${late}px 動畫呼叫[${calls.join(",")}] 位移 ${Math.round(Math.hypot(final.x - p0.x, final.y - p0.y))}px ${jumps.join(" ")}` };
     });
     const cs = ph.calls.filter(c => c.who !== "?").map(c => c.t);
-    return { turn: ph.turn, dir: ph.dir, flow: ph.flow, tag: ph.tag, batchSpread: cs.length ? Math.round(Math.max(...cs) - Math.min(...cs)) : null, cell: Math.round(cell), objs };
+    return { turn: ph.turn, dir: ph.dir, flow: ph.flow, tag: ph.tag, batchSpread: cs.length ? Math.round(Math.max(...cs) - Math.min(...cs)) : null, cell: Math.round(cell), pageJump, objs };
   });
 })();
 // 依本回合洋流方向擺放測試情境（只在測試中使用，不影響遊戲）
