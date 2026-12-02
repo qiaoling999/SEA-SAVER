@@ -1,0 +1,13 @@
+{
+  "name": "sea-saver-tests",
+  "private": true,
+  "type": "module",
+  "description": "SEA SAVER 回歸測試（只供開發使用，不影響遊戲）",
+  "scripts": {
+    "test": "node run.mjs",
+    "test:update": "node run.mjs --update"
+  },
+  "devDependencies": {
+    "playwright": "^1.48.0"
+  }
+}

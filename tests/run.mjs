@@ -1,0 +1,288 @@
+#!/usr/bin/env node
+// SEA SAVER 回歸測試
+//   node run.mjs            依基準檔重播每一回合，逐回合比對遊戲結果
+//   node run.mjs --update   重新產生基準檔（只在確認行為「應該改變」時使用）
+//   node run.mjs --only 1-4 只跑名稱包含 1-4 的情境
+// 環境變數：CHROME_PATH（指定瀏覽器）、TEST_SPEED（計時器加速倍數，預設 20）
+import http from "node:http";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { createRequire } from "node:module";
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const root = path.resolve(here, "..");
+const require = createRequire(import.meta.url);
+let playwright;
+try { playwright = require("playwright"); }
+catch { playwright = require(process.env.PLAYWRIGHT_PATH || "playwright"); }
+
+const args = process.argv.slice(2);
+const UPDATE = args.includes("--update");
+const ONLY = args.includes("--only") ? args[args.indexOf("--only") + 1] : null;
+const SPEED = Number(process.env.TEST_SPEED || 20);
+const BASE_DIR = path.join(here, "baseline"), OUT_DIR = path.join(here, "results");
+fs.mkdirSync(BASE_DIR, { recursive: true }); fs.mkdirSync(OUT_DIR, { recursive: true });
+
+// ---------- 情境 ----------
+const L1 = ["1-1", "1-2", "1-3", "1-4", "1-5"], L3 = ["3-1", "3-2", "3-3", "3-4", "3-5"];
+const SCENARIOS = [
+  ...[...L1, ...L3].map((id, i) => ({ name: `${id}-play`, level: id, seed: 1000 + i * 17, turns: id.startsWith("3") ? 16 : 14, kind: "play" })),
+  { name: "1-1-deck", level: "1-1", seed: 4242, turns: 12, kind: "deck" },
+  { name: "1-4-deck", level: "1-4", seed: 777, turns: 10, kind: "deck" },
+  { name: "3-2-deck", level: "3-2", seed: 31337, turns: 10, kind: "deck" },
+  { name: "opening-guarantee", level: "1-1", seed: 9, kind: "deal" },
+  // ── 規則情境：固定操作，逐條檢查規則 ──
+  { name: "1-1-rules", level: "1-1", seed: 11, kind: "script", actions: [
+    { run: ["forward", "forward"] },                                              // E7，再前進 E6 有海廢 → 條件不成立
+    { setup: { ship: { x: 5, y: 7, dir: "left" } }, run: ["forward", "turnRight", "forward", "forward"] },   // D7 → 朝上撞 D6 礁石 → 重大錯誤，後面未執行
+    { setup: { ship: { x: 1, y: 8, dir: "left" } }, run: ["forward", "turnRight"] },                        // A8 往左出界 → 重大錯誤
+    { setup: { faceWaste: 0 }, run: ["pickup", "pickup", "turnLeft", "turnRight"] },                       // 撿 E6 寶特瓶；再撿一次右側沒東西
+    { setup: { faceWaste: 1 }, run: ["pickup", "turnLeft", "turnRight"] },                                 // 撿 F4，貨艙 2/2
+    { setup: { faceWaste: 2 }, run: ["pickup", "turnLeft", "turnRight"] },                                 // 貨艙已滿
+    { setup: { ship: { x: 2, y: 2, dir: "left" } }, run: ["unload", "turnLeft", "turnRight"] },            // B 區卸寶特瓶 → 卸錯區
+    { setup: { ship: { x: 7, y: 2, dir: "left" } }, run: ["unload", "unload", "turnLeft", "turnRight"] },  // A 區卸載成功；再卸一次貨艙空
+    { setup: { faceWaste: 2 }, run: ["pickup", "turnLeft", "turnLeft"] },
+    { setup: { ship: { x: 7, y: 2, dir: "left" } }, run: ["unload", "turnLeft", "turnRight"] },            // 三個都送到 → 過關
+  ] },
+  { name: "1-4-loop-rules", level: "1-4", seed: 12, kind: "script", actions: [
+    { run: [{ loop: ["forward"] }, "turnLeft"] },                                 // G8 → G6，左轉
+    { setup: { ship: { x: 6, y: 8, dir: "up" } }, run: [{ loop: ["forward"] }, "turnRight"] },   // F7 → 第 2 次撞 F6 礁石，迴圈中斷
+    { setup: { ship: { x: 1, y: 8, dir: "up" } }, run: [{ loop: ["forward", "turnRight"] }, "forward"] },   // 迴圈包 2 張
+    { setup: { ship: { x: 8, y: 8, dir: "up" } }, run: [{ loop: ["forward", "forward"] }, "pickup"] },
+    { run: [{ loop: ["turnLeft"] }, { loop: ["turnLeft"] }, "unload"] },          // 兩個迴圈
+  ] },
+  { name: "3-1-env-rules", level: "3-1", seed: 13, kind: "script", actions: [
+    { run: ["turnLeft"] },                                                        // 原地：看洋流＋風
+    { setup: { ship: { x: 8, y: 8, dir: "right" } }, run: ["forward", "turnLeft"] },   // 出界重大錯誤，環境仍更新
+    { setup: { ship: { x: 6, y: 7, dir: "up" } }, run: ["forward", "forward", "turnLeft"] },   // F6 → 撞 F5 礁石：重大錯誤，環境仍更新
+    { swap: [0] },                                                                // 換牌也會更新環境
+    { setup: { faceWaste: 5 }, run: ["pickup", "turnLeft", "turnRight"] },
+    { run: ["turnLeft", "turnLeft"] },
+  ] },
+  { name: "3-4-entangle-rules", level: "3-4", seed: 14, kind: "script", actions: [
+    { run: ["turnLeft"] },                                                        // F6 塑膠袋被洋流推向 G6 礁石
+    { run: ["turnRight"] },
+    { setup: { faceWaste: 1 }, run: ["pickup", "turnLeft", "turnRight"] },                                 // 纏住的塑膠袋不能直接拾取
+    { setup: { faceWaste: 1 }, run: ["untangle", "pickup", "turnLeft", "turnRight"] },                     // 解纏後拾取
+    { setup: { ship: { x: 1, y: 8, dir: "up" } }, run: ["untangle", "turnLeft", "turnRight"] },            // 右側沒有纏住的海廢 → 解纏不成立
+    { setup: { faceWaste: 0 }, run: ["pickup", "turnLeft"] },
+  ] },
+];
+
+// ---------- 小工具 ----------
+function rng(seed) { let s = seed >>> 0; return () => { s = (s + 0x6D2B79F5) >>> 0; let t = s; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+const MOVES = ["forward", "forward", "forward", "backward", "turnLeft", "turnRight"];
+const pick = (r, a) => a[Math.floor(r() * a.length)];
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+function randomSpec(r, info) {
+  const spec = [];
+  let cardsLeft = 1 + Math.floor(r() * 5);
+  if (info.hasLoop && r() < 0.35 && cardsLeft >= 2) {
+    const body = Array.from({ length: Math.min(cardsLeft - 1, 1 + Math.floor(r() * 2)) }, () => pick(r, MOVES));
+    spec.push({ loop: body }); cardsLeft -= 1 + body.length;
+  }
+  while (cardsLeft-- > 0) spec.splice(Math.floor(r() * (spec.length + 1)), 0, pick(r, MOVES));
+  if (r() < 0.35) spec.splice(Math.floor(r() * (spec.length + 1)), 0, "pickup");
+  if (r() < 0.25) spec.push("unload");
+  if (info.untangle && r() < 0.25) spec.splice(Math.floor(r() * (spec.length + 1)), 0, "untangle");
+  return spec;
+}
+/** 有迴圈卡的關卡：把開頭兩個相同的移動改成「迴圈×2 包一張」，讓自動玩家也會用到迴圈 */
+function loopify(spec, info) {
+  if (!info.hasLoop) return spec;
+  const i = spec.findIndex((t, k) => typeof t === "string" && MOVES.includes(t) && spec[k + 1] === t);
+  return i < 0 ? spec : [...spec.slice(0, i), { loop: [spec[i]] }, ...spec.slice(i + 2)];
+}
+
+// ---------- 靜態伺服器 ----------
+const MIME = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".png": "image/png", ".svg": "image/svg+xml", ".json": "application/json" };
+const server = http.createServer((req, res) => {
+  const p = path.join(root, decodeURIComponent(new URL(req.url, "http://x").pathname));
+  if (!p.startsWith(root) || !fs.existsSync(p) || fs.statSync(p).isDirectory()) { res.writeHead(404); return res.end(); }
+  res.writeHead(200, { "content-type": MIME[path.extname(p)] || "application/octet-stream" });
+  fs.createReadStream(p).pipe(res);
+});
+await new Promise(r => server.listen(0, "127.0.0.1", r));
+const URL0 = `http://127.0.0.1:${server.address().port}/index.html`;
+
+const browser = await playwright.chromium.launch(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {});
+const driverSrc = fs.readFileSync(path.join(here, "lib/driver.js"), "utf8");
+
+async function openLevel(sc) {
+  const ctx = await browser.newContext({ reducedMotion: "reduce", viewport: { width: 1400, height: 1000 } });
+  await ctx.addInitScript({ content: `window.__TEST_CONFIG=${JSON.stringify({ seed: sc.seed, speed: SPEED })};` });
+  await ctx.addInitScript({ content: driverSrc });
+  const page = await ctx.newPage();
+  const errors = [];
+  page.on("pageerror", e => errors.push(String(e.message)));
+  page.on("console", m => { if (m.type() === "error" && !/Failed to load resource|fonts\.g/.test(m.text())) errors.push("console: " + m.text()); });
+  await page.route(/fonts\.(googleapis|gstatic)\.com/, r => r.abort());
+  await page.goto(URL0);
+  await page.evaluate(id => { enterTeacherMode(); enterSelectedLevel(id); }, sc.level);
+  await sleep(150);
+  await closeOverlays(page);
+  return { ctx, page, errors };
+}
+async function closeOverlays(page) {
+  for (let k = 0; k < 4; k++) {
+    if (await page.isVisible("#tour-skip").catch(() => false)) { await page.click("#tour-skip"); await sleep(40); continue; }
+    break;
+  }
+}
+async function waitTurn(page) {
+  const t0 = Date.now();
+  while (Date.now() - t0 < 30000) {
+    await sleep(25);
+    if (await page.isVisible("#btn-continue").catch(() => false)) await page.click("#btn-continue").catch(() => {});
+    if (!(await page.evaluate(() => running))) return true;
+  }
+  return false;
+}
+
+async function doAction(page, act, sc) {
+  const rec = { action: act };
+  if (act.setup) rec.setupAt = await page.evaluate(su => __T.setup(su), act.setup);
+  if (act.run || act.handRun) {
+    if (act.run) rec.entered = await page.evaluate(spec => __T.buildProgram(spec), act.run);
+    else rec.entered = await page.evaluate(({ idx, cmds }) => {
+      program = []; openLoop = null;
+      const ids = idx.map(i => cards.hand[i].id);
+      for (const id of ids) { addToProgram(id); if (openLoop && findCard(id).type !== "loop") closeLoop(); }
+      for (const c of cmds || []) addCommandToProgram(c);
+      return __T.programSpec();
+    }, { idx: act.handRun, cmds: act.cmds });
+    rec.answer = await page.evaluate(() => __T.answerPrediction());
+    rec.sim = await page.evaluate(() => LEVEL.current ? __T.simulateFull() : null);
+    const can = await page.evaluate(() => canRun());
+    if (!can) { rec.skipped = "canRun=false"; rec.outcome = await page.evaluate(() => __T.outcome()); return rec; }
+    await page.click("#btn-run");
+    rec.timeout = !(await waitTurn(page)) || undefined;
+    rec.steps = await page.evaluate(() => __T.lastSteps());
+    rec.prediction = await page.evaluate(() => __T.lastPrediction());
+  } else if (act.swap) {
+    await page.evaluate(idx => { toggleSwap(); idx.forEach(i => swapSel.add(cards.hand[i].id)); renderCards(); }, act.swap);
+    await page.click("#btn-swap");
+    rec.timeout = !(await waitTurn(page)) || undefined;
+  }
+  rec.outcome = await page.evaluate(() => __T.outcome());
+  if (sc.kind === "deck") rec.cards = await page.evaluate(() => __T.cardsState());
+  if (rec.sim && rec.sim.final) {
+    const o = rec.outcome, f = rec.sim.final;
+    const simBottles = f.bottles.map(([id, x, y, ent]) => `${id}@${x},${y}${ent ? "!" : ""}`).sort().join(" ");
+    const realBottles = await page.evaluate(() => state.bottles.map(w => `${w.id}@${w[0]},${w[1]}${w.entangled ? "!" : ""}`).sort().join(" "));
+    const simShip = `${f.ship.x},${f.ship.y},${f.ship.dir}`, realShip = await page.evaluate(() => `${state.ship.x},${state.ship.y},${state.ship.dir}`);
+    rec.simCheck = { match: simBottles === realBottles && simShip === realShip && JSON.stringify(f.cargo) === JSON.stringify(o.cargo) && f.delivered === o.delivered };
+    if (!rec.simCheck.match) rec.simCheck.diff = { simBottles, realBottles, simShip, realShip, simCargo: f.cargo, realCargo: o.cargo, simDelivered: f.delivered, realDelivered: o.delivered };
+  }
+  delete rec.sim;
+  rec.settle = await page.isVisible("#settle-dlg").catch(() => false);
+  return rec;
+}
+
+async function runScenario(sc, baseline) {
+  const { ctx, page, errors } = await openLevel(sc);
+  const out = { name: sc.name, level: sc.level, seed: sc.seed, turns: [] };
+  try {
+    if (sc.kind === "deal") {
+      out.deal = await page.evaluate(() => {
+        let bad = 0, n = 300;
+        for (let i = 0; i < n; i++) { dealOpeningHand(); if (!isValidOpeningHand(cards.hand)) bad++; }
+        return { n, bad };
+      });
+      return out;
+    }
+    const info = await page.evaluate(() => ({ hasLoop: !!(LEVEL.deck && LEVEL.deck.loop), untangle: !!LEVEL.untangleTool }));
+    out.opening = await page.evaluate(() => __T.cardsState());
+    const r = rng(sc.seed * 7 + 3);
+    const plan = baseline ? baseline.turns.map(t => t.action) : sc.actions || null;
+    const total = plan ? plan.length : sc.turns;
+    for (let t = 0; t < total; t++) {
+      let act = plan ? plan[t] : null;
+      if (!act) {
+        const x = r();
+        if (sc.kind === "deck") {
+          const hand = await page.evaluate(() => cards.hand.length);
+          if (x < 0.25) act = { swap: [...new Set([Math.floor(r() * hand), Math.floor(r() * hand)])].sort() };
+          else act = { handRun: [...new Set(Array.from({ length: 1 + Math.floor(r() * hand) }, () => Math.floor(r() * hand)))], cmds: r() < 0.4 ? ["pickup"] : [] };
+        } else if (x < 0.1) act = { swap: [0] };
+        else if (x < 0.75) {
+          const b = await page.evaluate(v => __T.botSpec(v), r());
+          act = { run: b ? loopify(b, info) : randomSpec(r, info) };
+        } else act = { run: randomSpec(r, info) };
+      }
+      const rec = await doAction(page, act, sc);
+      out.turns.push(rec);
+      if (rec.settle || rec.timeout) break;
+    }
+  } finally {
+    out.errors = errors;
+    await ctx.close();
+  }
+  return out;
+}
+
+// ---------- 比對 ----------
+function firstDiff(a, b, p = "") {
+  if (JSON.stringify(a) === JSON.stringify(b)) return null;
+  if (a && b && typeof a === "object" && typeof b === "object") {
+    for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) { const d = firstDiff(a[k], b[k], p ? `${p}.${k}` : k); if (d) return d; }
+  }
+  return { path: p, expected: a, actual: b };
+}
+
+const report = [];
+const coverage = { runs: 0, swaps: 0, steps: {}, fatal: 0, warn: 0, pickups: 0, unloadsOk: 0, loops: 0, untangles: 0, completed: [], predictions: 0, predMatch: 0, simChecks: 0, simMismatch: [] };
+const scenarios = SCENARIOS.filter(s => !ONLY || s.name.includes(ONLY));
+let failed = 0;
+for (const sc of scenarios) {
+  const file = path.join(BASE_DIR, `${sc.name}.json`);
+  const base = !UPDATE && fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, "utf8")) : null;
+  const t0 = Date.now();
+  const res = await runScenario(sc, base);
+  fs.writeFileSync(path.join(OUT_DIR, `${sc.name}.json`), JSON.stringify(res, null, 1));
+  let status = "ok", detail = "";
+  if (res.errors.length) { status = "FAIL"; detail = "頁面錯誤：" + res.errors.slice(0, 3).join(" / "); }
+  if (sc.kind === "deal" && res.deal.bad) { status = "FAIL"; detail = `開局保證失敗 ${res.deal.bad}/${res.deal.n}`; }
+  if (res.turns.some(t => t.timeout)) { status = "FAIL"; detail = "回合逾時（可能卡住）"; }
+  if (UPDATE) { if (status === "ok") fs.writeFileSync(file, JSON.stringify(res, null, 1)); status = status === "ok" ? "基準已更新" : status; }
+  else if (!base) { status = "FAIL"; detail = "沒有基準檔，請先執行 --update"; }
+  else if (status === "ok") {
+    const strip = x => JSON.parse(JSON.stringify({ ...x, errors: undefined }));
+    const d = firstDiff(strip(base), strip(res));
+    if (d) { status = "FAIL"; const m = d.path.match(/^turns\.(\d+)/); detail = `${m ? `第 ${+m[1] + 1} 回合 ` : ""}${d.path}\n      基準：${JSON.stringify(d.expected)}\n      實際：${JSON.stringify(d.actual)}`; }
+  }
+  if (status === "FAIL") failed++;
+  // 覆蓋率統計
+  for (const t of res.turns || []) {
+    if (t.action.swap) coverage.swaps++; else if (!t.skipped) coverage.runs++;
+    for (const [label, st] of t.steps || []) {
+      coverage.steps[st] = (coverage.steps[st] || 0) + 1;
+      if (st === "ok" && label === "拾取") coverage.pickups++;
+      if (st === "ok" && label === "卸載") coverage.unloadsOk++;
+      if (st === "ok" && /^迴圈/.test(label)) coverage.loops++;
+      if (st === "ok" && label === "解纏") coverage.untangles++;
+    }
+    if (t.prediction && t.prediction.status === "answered") { coverage.predictions++; if (t.prediction.match) coverage.predMatch++; }
+    if (t.simCheck) { coverage.simChecks++; if (!t.simCheck.match) coverage.simMismatch.push(`${sc.name} 第 ${res.turns.indexOf(t) + 1} 回合`); }
+    if (t.settle) coverage.completed.push(sc.name);
+  }
+  const line = `${status === "FAIL" ? "✗" : "✓"} ${sc.name.padEnd(18)} ${String(res.turns?.length ?? "-").padStart(2)} 回合  ${((Date.now() - t0) / 1000).toFixed(1)}s  ${status}${detail ? "\n    " + detail : ""}`;
+  console.log(line); report.push(line);
+}
+await browser.close(); server.close();
+
+const cov = [
+  "", "── 覆蓋情形 ──",
+  `RUN ${coverage.runs} 次、換牌 ${coverage.swaps} 次`,
+  `步驟狀態：${Object.entries(coverage.steps).map(([k, v]) => `${k} ${v}`).join("、")}`,
+  `成功拾取 ${coverage.pickups}、成功卸載 ${coverage.unloadsOk}、完整迴圈 ${coverage.loops}、解纏 ${coverage.untangles}`,
+  `預判作答 ${coverage.predictions}（命中 ${coverage.predMatch}）`,
+  `預判模擬 vs 實際執行：比對 ${coverage.simChecks} 回合，不一致 ${coverage.simMismatch.length}${coverage.simMismatch.length ? "：" + coverage.simMismatch.join("、") : ""}`,
+  `過關：${coverage.completed.length ? coverage.completed.join("、") : "無"}`,
+  "", failed ? `結果：${failed} 個情境失敗` : "結果：全部通過",
+];
+console.log(cov.join("\n"));
+fs.writeFileSync(path.join(OUT_DIR, "report.txt"), [...report, ...cov].join("\n"));
+process.exit(failed ? 1 : 0);
