@@ -97,10 +97,17 @@ CHROME_PATH=/usr/bin/google-chrome node anim-sync.mjs --levels 2-2 --turns 4    
 
 ## 每個開發階段都要執行
 
-推送前依序執行，兩個都要通過：
+推送前依序執行，三個都要通過：
 
 ```
 cd tests
 CHROME_PATH=/usr/bin/google-chrome node run.mjs          # 規則、基準、介面操作（約 3 分鐘）
 CHROME_PATH=/usr/bin/google-chrome node anim-sync.mjs    # Level 2 洋流動畫同步（約 6～8 分鐘）
+CHROME_PATH=/usr/bin/google-chrome node layout-check.mjs # Level 2 版面（五種尺寸，約 1 分鐘）
 ```
+
+## Level 2 版面回歸測試（階段 3.2）
+
+`layout-check.mjs` 在 1440×900、1366×768、1024×768、820×1180、390×844（學生與教師模式）檢查：沒有水平溢出；欄字母、列號與格子中心偏差 ≤ 2px；小船與海廢在格子中心；預報的回合數與方向完整、沒有被截斷；1366 寬以上地圖 ≥ 420px，且地圖、指令卡、程式區、RUN 不用捲動就看得到；第六張提示出現且不遮住指令卡、程式裡的卡片、工具列、RUN、等待一回合；拾取失敗暫停時「繼續執行」「停止執行」與原因都看得到、標題顯示「暫停中・」、桌機不捲動，按繼續之後到回合結束地圖完全不移動；切回 Level 1-1 版面還原。截圖存在 `results/layout-*.png`。
+
+階段 3.2 把 Level 2 的預報文字改短（「往右（東）」→「→ 東」），所以 Level 2 基準裡的預報文字一起更新；已確認基準的其他內容（船、海廢、貨艙、每一步、統計）完全沒有變動。

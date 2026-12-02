@@ -122,13 +122,13 @@ const L2V3 = [
       expect: { ship: "F7:up", statuses: ["warn"], pauses: 1, reefHits: 2 } },
     // 7. 撞礁後下一次 RUN 直接移動；3. 洋流（↑）推向 F4 礁石 → 停在 F5；4. 預報正常更新到第 4 回合
     { run: ["forward", "forward"],
-      expect: { ship: "F5:up", statuses: ["ok", "ok"], pauses: 0, reefHits: 2, currentReefBlocks: 1, forecastNow: ["第 4 回合", "往左"], forecastNext: ["往上"] } },
+      expect: { ship: "F5:up", statuses: ["ok", "ok"], pauses: 0, reefHits: 2, currentReefBlocks: 1, forecastNow: ["第 4 回合", "← 西"], forecastNext: ["↑ 北"] } },
     // 5. 多個條件不成立（撞礁、撞礁、右側沒有海廢）只暫停一次，之後轉向前進正常（第 4 回合 ←：E5 漂到 D5）
     { run: ["forward", "forward", "pickup", "turnLeft", "forward"],
-      expect: { ship: "D5:left", statuses: ["warn", "warn", "warn", "ok", "ok"], pauses: 1, reefHits: 4, forecastNow: ["第 5 回合", "往上"] } },
+      expect: { ship: "D5:left", statuses: ["warn", "warn", "warn", "ok", "ok"], pauses: 1, reefHits: 4, forecastNow: ["第 5 回合", "↑ 北"] } },
     // 3. 洋流（↑）推向 D4 礁石 → 停在 D5；預測模擬與實際一致（階段 3 起不顯示預判，改由 simCheck 核對）
     { run: ["turnRight"],
-      expect: { ship: "D5:up", statuses: ["ok"], pauses: 0, currentReefBlocks: 2, forecastNow: ["第 6 回合", "往右"] } },
+      expect: { ship: "D5:up", statuses: ["ok"], pauses: 0, currentReefBlocks: 2, forecastNow: ["第 6 回合", "→ 東"] } },
     // 8. 出界停在原格，後續指令正常（第 6 回合 →：A4 漂到 B4）
     { setup: { ship: { x: 1, y: 5, dir: "left" } }, run: ["forward", "turnRight", "forward"],
       expect: { ship: "B4:up", statuses: ["warn", "ok", "ok"], pauses: 1 } },

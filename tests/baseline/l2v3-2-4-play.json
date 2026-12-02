@@ -87,8 +87,8 @@
     "loopsIncomplete": 0
    },
    "forecast": [
-    "本回合（第 2 回合）↑ 往上（北）",
-    "下一回合→ 往右（東）"
+    "第 2 回合・本回合↑ 北",
+    "下回合→ 東"
    ],
    "settle": false
   },
@@ -194,8 +194,8 @@
     "loopsIncomplete": 0
    },
    "forecast": [
-    "本回合（第 3 回合）→ 往右（東）",
-    "下一回合→ 往右（東）"
+    "第 3 回合・本回合→ 東",
+    "下回合→ 東"
    ],
    "simCheck": {
     "match": true
@@ -314,8 +314,8 @@
     "loopsIncomplete": 0
    },
    "forecast": [
-    "本回合（第 4 回合）→ 往右（東）",
-    "下一回合↑ 往上（北）"
+    "第 4 回合・本回合→ 東",
+    "下回合↑ 北"
    ],
    "simCheck": {
     "match": true
@@ -440,8 +440,8 @@
     "loopsIncomplete": 0
    },
    "forecast": [
-    "本回合（第 5 回合）↑ 往上（北）",
-    "下一回合↓ 往下（南）"
+    "第 5 回合・本回合↑ 北",
+    "下回合↓ 南"
    ],
    "simCheck": {
     "match": true
@@ -521,8 +521,8 @@
     "loopsIncomplete": 0
    },
    "forecast": [
-    "本回合（第 6 回合）↓ 往下（南）",
-    "下一回合← 往左（西）"
+    "第 6 回合・本回合↓ 南",
+    "下回合← 西"
    ],
    "settle": false
   },
@@ -644,8 +644,8 @@
     "loopsIncomplete": 0
    },
    "forecast": [
-    "本回合（第 7 回合）← 往左（西）",
-    "下一回合↑ 往上（北）"
+    "第 7 回合・本回合← 西",
+    "下回合↑ 北"
    ],
    "simCheck": {
     "match": true
@@ -760,8 +760,8 @@
     "loopsIncomplete": 0
    },
    "forecast": [
-    "本回合（第 8 回合）↑ 往上（北）",
-    "下一回合→ 往右（東）"
+    "第 8 回合・本回合↑ 北",
+    "下回合→ 東"
    ],
    "simCheck": {
     "match": true
@@ -868,8 +868,8 @@
     "loopsIncomplete": 0
    },
    "forecast": [
-    "本回合（第 9 回合）→ 往右（東）",
-    "下一回合→ 往右（東）"
+    "第 9 回合・本回合→ 東",
+    "下回合→ 東"
    ],
    "simCheck": {
     "match": true
@@ -943,8 +943,8 @@
     "loopsIncomplete": 0
    },
    "forecast": [
-    "本回合（第 10 回合）→ 往右（東）",
-    "下一回合↑ 往上（北）"
+    "第 10 回合・本回合→ 東",
+    "下回合↑ 北"
    ],
    "settle": false
   },
@@ -1050,8 +1050,8 @@
     "loopsIncomplete": 0
    },
    "forecast": [
-    "本回合（第 11 回合）↑ 往上（北）",
-    "下一回合↓ 往下（南）"
+    "第 11 回合・本回合↑ 北",
+    "下回合↓ 南"
    ],
    "simCheck": {
     "match": true
@@ -1172,8 +1172,8 @@
     "loopsIncomplete": 0
    },
    "forecast": [
-    "本回合（第 12 回合）↓ 往下（南）",
-    "下一回合← 往左（西）"
+    "第 12 回合・本回合↓ 南",
+    "下回合← 西"
    ],
    "simCheck": {
     "match": true
@@ -1292,8 +1292,8 @@
     "loopsIncomplete": 0
    },
    "forecast": [
-    "本回合（第 13 回合）← 往左（西）",
-    "下一回合↑ 往上（北）"
+    "第 13 回合・本回合← 西",
+    "下回合↑ 北"
    ],
    "simCheck": {
     "match": true
@@ -1402,8 +1402,8 @@
     "loopsIncomplete": 0
    },
    "forecast": [
-    "本回合（第 14 回合）↑ 往上（北）",
-    "下一回合→ 往右（東）"
+    "第 14 回合・本回合↑ 北",
+    "下回合→ 東"
    ],
    "simCheck": {
     "match": true
@@ -1504,8 +1504,8 @@
     "loopsIncomplete": 0
    },
    "forecast": [
-    "本回合（第 15 回合）→ 往右（東）",
-    "下一回合→ 往右（東）"
+    "第 15 回合・本回合→ 東",
+    "下回合→ 東"
    ],
    "simCheck": {
     "match": true

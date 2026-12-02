@@ -1,0 +1,101 @@
+// Level 2 版面回歸測試（階段 3.2 split 版面）：真實瀏覽器、五種尺寸
+// 檢查：沒有水平溢出、座標字母／列號與格子對齊、小船與海廢在格子中心、預報完整顯示、
+//       桌機主要操作同時可見、第六張提示不遮住卡牌／工具列／RUN、錯誤暫停前後地圖不跳動、切回 Level 1 版面還原
+// 用法：cd tests && CHROME_PATH=/usr/bin/google-chrome node layout-check.mjs
+import { createRequire } from "node:module"; const require = createRequire(import.meta.url);
+const { chromium } = require("playwright"); import fs from "node:fs"; import http from "node:http"; import path from "node:path";
+const HERE = path.dirname(new URL(import.meta.url).pathname), ROOT = path.resolve(HERE, "..");
+const srv = http.createServer((q, r) => { const p = path.join(ROOT, decodeURIComponent(new URL(q.url, "http://x").pathname)); if (!fs.existsSync(p) || fs.statSync(p).isDirectory()) { r.writeHead(404); return r.end(); } r.writeHead(200, { "content-type": { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".png": "image/png", ".webp": "image/webp", ".svg": "image/svg+xml" }[path.extname(p)] || "application/octet-stream" }); fs.createReadStream(p).pipe(r); });
+await new Promise(r => srv.listen(0, r));
+const b = await chromium.launch({ executablePath: process.env.CHROME_PATH || undefined });
+const SIZES = [[1440, 900], [1366, 768], [1024, 768], [820, 1180], [390, 844]];
+const fails = [], rows = [];
+const bad = (w, h, msg) => fails.push(`${w}×${h}：${msg}`);
+async function open(w, h, lv, teacher) {
+  const ctx = await b.newContext({ viewport: { width: w, height: h }, ...(w < 500 ? { isMobile: true, hasTouch: true } : {}) });
+  await ctx.addInitScript({ content: "window.__TEST_CONFIG={seed:3,speed:1};" });
+  await ctx.addInitScript({ path: path.join(HERE, "lib/driver.js") });
+  const pg = await ctx.newPage(); await pg.route(/fonts\./, r => r.abort());
+  await pg.goto(`http://127.0.0.1:${srv.address().port}/index.html`);
+  await pg.evaluate(([l, t]) => { if (t) enterTeacherMode(); else LEVEL_ORDER.forEach(x => unlockedLevelIds.add(x)); enterSelectedLevel(l); }, [lv, teacher]);
+  await pg.waitForTimeout(700); while (await pg.isVisible("#tour-skip")) await pg.click("#tour-skip");
+  await pg.evaluate(() => window.scrollTo(0, 0));
+  return { ctx, pg };
+}
+const rectOf = (pg, s) => pg.evaluate(s => { const e = document.querySelector(s); if (!e) return null; const r = e.getBoundingClientRect(); return { l: r.left, t: r.top, r: r.right, b: r.bottom, w: r.width, h: r.height }; }, s);
+const overlap = (a, c) => a && c && a.l < c.r - 1 && c.l < a.r - 1 && a.t < c.b - 1 && c.t < a.b - 1;
+for (const [w, h] of SIZES) for (const teacher of [false, true]) {
+  const { ctx, pg } = await open(w, h, "2-2", teacher);
+  const tag = teacher ? "教師" : "學生";
+  // 1. 水平溢出
+  const ov = await pg.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+  if (ov > 0) bad(w, h, `${tag} 水平溢出 ${ov}px`);
+  // 2. 對齊：欄字母、列號、小船、海廢
+  const al = await pg.evaluate(() => {
+    const c = (x, y) => document.querySelector(`#board .cell[aria-label="${"ABCDEFGH"[x - 1]}${y}"]`).getBoundingClientRect();
+    const mid = r => [(r.left + r.right) / 2, (r.top + r.bottom) / 2];
+    const cols = [...document.querySelectorAll("#board-cols .ax")].map((e, i) => Math.abs(mid(e.getBoundingClientRect())[0] - mid(c(i + 1, 1))[0]));
+    const rowsAx = [...document.querySelectorAll("#board-rows .ax")].map((e, i) => Math.abs(mid(e.getBoundingClientRect())[1] - mid(c(1, i + 1))[1]));
+    const objs = [...document.querySelectorAll("#board .cell")].flatMap(cell => { const im = cell.querySelectorAll(".ship-img, .waste-img:not(.w2)"); const cm = mid(cell.getBoundingClientRect()); return [...im].map(e => Math.hypot(mid(e.getBoundingClientRect())[0] - cm[0], mid(e.getBoundingClientRect())[1] - cm[1])); });
+    return { cols: Math.max(...cols), rows: Math.max(...rowsAx), nCols: cols.length, nRows: rowsAx.length, objs: Math.max(...objs), nObjs: objs.length, board: document.getElementById("board").getBoundingClientRect().width };
+  });
+  if (al.nCols !== 8 || al.cols > 2) bad(w, h, `${tag} 欄字母與格子沒有對齊（最大偏差 ${al.cols.toFixed(1)}px）`);
+  if (al.nRows !== 8 || al.rows > 2) bad(w, h, `${tag} 列號與格子沒有對齊（最大偏差 ${al.rows.toFixed(1)}px）`);
+  if (al.objs > 2) bad(w, h, `${tag} 小船或海廢不在格子中心（最大偏差 ${al.objs.toFixed(1)}px）`);
+  if (w > 860 && al.board < 419) bad(w, h, `${tag} 地圖小於 420px（${al.board}px）`);
+  // 3. 預報：回合數與方向完整顯示（沒有被截斷）
+  const fc = await pg.evaluate(() => ["fc-now", "fc-next"].map(id => { const e = document.getElementById(id); return { t: e.textContent, cut: e.scrollWidth > e.clientWidth + 1 || [...e.children].some(k => k.scrollWidth > k.clientWidth + 1) }; }));
+  if (!/第 1 回合/.test(fc[0].t) || !/[↑→↓←] [北東南西]/.test(fc[0].t) || !/[↑→↓←] [北東南西]/.test(fc[1].t)) bad(w, h, `${tag} 預報內容不完整：${fc.map(x => x.t).join("｜")}`);
+  if (fc.some(x => x.cut)) bad(w, h, `${tag} 預報文字被截斷`);
+  // 4. 桌機：地圖、指令卡、程式區、RUN 同時可見（不用捲動）
+  const R = {}; for (const [k, s] of [["board", "#board"], ["cards", ".b-btncards"], ["prog", "section.prog"], ["run", "#btn-run"], ["hint", "#hint"]]) R[k] = await rectOf(pg, s);
+  if (w >= 1366) for (const k of ["board", "cards", "prog", "run"]) if (R[k].b > h + 0.5 || R[k].t < 0) bad(w, h, `${tag} ${k} 沒有完整出現在畫面內`);
+  // 5. 第六張提示：出現、不遮住卡牌、工具列、RUN
+  for (const t of ["forward", "forward", "turnLeft", "forward", "pickup", "backward"]) await pg.evaluate(t => document.querySelector(`#btn-cards [data-btn="${t}"]`).click(), t);
+  await pg.waitForTimeout(450);
+  const note = await rectOf(pg, "#cap-note"), noteOn = await pg.evaluate(() => !document.getElementById("cap-note").hidden && document.getElementById("prog-count").textContent === "本回合指令 5/5 已滿" && __T.programSpec().length === 5);
+  if (!noteOn) bad(w, h, `${tag} 第六張提示沒有出現或上限失效`);
+  const slots = await pg.evaluate(() => [...document.querySelectorAll("#program .bslot")].map(e => { const r = e.getBoundingClientRect(); return { l: r.left, t: r.top, r: r.right, b: r.bottom }; }));
+  for (const [k, s] of [["指令卡", ".b-btncards"], ["工具列", "#prog-tools"], ["RUN", "#btn-run"], ["等待一回合", "#btn-wait"]]) if (overlap(note, await rectOf(pg, s))) bad(w, h, `${tag} 第六張提示遮住${k}`);
+  if (slots.some(sl => overlap(note, sl))) bad(w, h, `${tag} 第六張提示遮住程式裡的卡片`);
+  if (!teacher) await pg.screenshot({ path: path.join(HERE, "results", `layout-${w}x${h}-6th.png`) });
+  rows.push(`${w}×${h} ${tag}：地圖 ${Math.round(al.board)}px、欄偏差 ${al.cols.toFixed(1)}px、列偏差 ${al.rows.toFixed(1)}px、物件偏差 ${al.objs.toFixed(1)}px、預報「${fc.map(x => x.t).join("｜")}」、RUN 底 ${Math.round(R.run.b)}`);
+  await ctx.close();
+}
+// 6. 錯誤暫停：暫停前、暫停中、按繼續、洋流結束 → 地圖穩定（桌機完全不捲動；其他尺寸只在暫停時平順捲到剛好看到原因）
+for (const [w, h] of SIZES) {
+  const { ctx, pg } = await open(w, h, "2-2", false);
+  await pg.evaluate(() => __T.buildProgram(["pickup", "turnLeft", "turnRight"]));
+  await pg.$eval("#btn-run", e => e.scrollIntoView({ block: "nearest" })); await pg.waitForTimeout(150);
+  await pg.evaluate(() => { window.__tops = []; let prev = null; const loop = () => { const t = Math.round(document.getElementById("board").getBoundingClientRect().top); if (t !== prev) window.__tops.push({ t, ph: window.__ph || "前" }); prev = t; if (!window.__stop) requestAnimationFrame(loop); }; loop(); });
+  const y0 = await pg.evaluate(() => scrollY);
+  await pg.click("#btn-run");
+  await pg.waitForSelector("#btn-continue:not([hidden])", { timeout: 20000 }); await pg.waitForTimeout(500);
+  const p = await pg.evaluate(() => { const v = s => { const r = document.querySelector(s).getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; };
+    return { scrolled: Math.round(scrollY), cont: v("#btn-continue"), stop: v("#btn-stop"), hint: v("#hint"), title: document.getElementById("hint-title").textContent, paused: document.body.classList.contains("l2-paused") }; });
+  if (!p.cont || !p.stop || !p.hint) bad(w, h, `暫停時「繼續執行」${p.cont ? "" : "不可見 "}「停止執行」${p.stop ? "" : "不可見 "}原因${p.hint ? "" : "不可見"}`);
+  if (!/^暫停中・/.test(p.title) || !p.paused) bad(w, h, `暫停狀態沒有清楚顯示（${p.title}）`);
+  if (w >= 1366 && p.scrolled !== y0) bad(w, h, `桌機暫停時不應捲動（捲動 ${p.scrolled - y0}px）`);
+  await pg.screenshot({ path: path.join(HERE, "results", `layout-${w}x${h}-pause.png`) });
+  await pg.evaluate(() => { window.__ph = "後"; });
+  await pg.click("#btn-continue");
+  await pg.waitForFunction(() => !running, null, { timeout: 30000 }); await pg.waitForTimeout(300);
+  const tops = await pg.evaluate(() => { window.__stop = true; return window.__tops; });
+  const after = tops.filter(x => x.ph === "後");
+  if (after.length) bad(w, h, `按「繼續執行」之後地圖移動了 ${after.length} 次（${after.map(x => x.t).join("→")}）`);
+  rows.push(`${w}×${h} 錯誤暫停：暫停時捲動 ${p.scrolled - y0}px，按繼續後地圖移動 ${after.length} 次`);
+  await ctx.close();
+}
+// 7. 切回 Level 1：版面還原（程式區回到地圖下方、手牌、圖例不收合、任務在右欄）
+{
+  const { ctx, pg } = await open(1440, 900, "2-2", true);
+  await pg.evaluate(() => enterSelectedLevel("1-1")); await pg.waitForTimeout(500); while (await pg.isVisible("#tour-skip")) await pg.click("#tour-skip");
+  const s = await pg.evaluate(() => ({ prog: !!document.querySelector(".main-col section.prog"), hand: getComputedStyle(document.querySelector(".b-hand")).display !== "none", legendOut: !document.querySelector("#legend-fold .legend") && !!document.querySelector(".mapcard > .legend"), mission: !!document.querySelector("aside.side .b-mission"), cargo: !!document.querySelector("aside.side .b-cargo"), cont: !!document.querySelector("#hint #btn-continue"), bar: document.getElementById("map-bar").hidden }));
+  for (const [k, v] of Object.entries(s)) if (!v) fails.push(`Level 1 版面沒有還原：${k}`);
+  rows.push(`切回 Level 1-1：${JSON.stringify(s)}`);
+  await ctx.close();
+}
+await b.close(); srv.close();
+console.log(rows.join("\n"));
+console.log(fails.length ? "\n結果：失敗\n- " + fails.join("\n- ") : "\n結果：全部通過");
+process.exit(fails.length ? 1 : 0);

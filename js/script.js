@@ -239,8 +239,14 @@ function renderEnvironmentBanner() {
     const n = playingTurn(), now = currentForTurn(n), next = currentForTurn(n + 1);
     el.textContent = "🌊 洋流預報";
     fc.hidden = false;
-    document.getElementById("fc-now").innerHTML = `<small>本回合（第 ${n} 回合）</small><b>${now.label}</b>`;
-    document.getElementById("fc-next").innerHTML = `<small>下一回合</small><b>${next.label}</b>`;
+    const short = c => `${DIR_ARROW[c.dir]} ${({ up: "北", right: "東", down: "南", left: "西" })[c.dir]}`;
+    if (isBtnMode()) {   // Level 2 split 版面：精簡文字，方向與回合數一定完整顯示（不會被截斷）
+      document.getElementById("fc-now").innerHTML = `<small>第 ${n} 回合・本回合</small><b>${short(now)}</b>`;
+      document.getElementById("fc-next").innerHTML = `<small>下回合</small><b>${short(next)}</b>`;
+    } else {
+      document.getElementById("fc-now").innerHTML = `<small>本回合（第 ${n} 回合）</small><b>${now.label}</b>`;
+      document.getElementById("fc-next").innerHTML = `<small>下一回合</small><b>${next.label}</b>`;
+    }
     const bd = document.getElementById("board");
     if (bd) bd.dataset.flow = now.dir;
     return;
@@ -264,7 +270,7 @@ async function applyCurrentUpdate(ph) {
   const flow = computePhase(ph);
   const banner = document.getElementById("current-banner"), board = document.getElementById("board");
   banner.classList.add("updating");
-  document.getElementById("current-text").textContent = LEVEL.currentSeq ? `🌊 洋流更新：${cur.label}` : "🌊 洋流更新";
+  document.getElementById("current-text").textContent = isBtnMode() ? "🌊 洋流更新" : LEVEL.currentSeq ? `🌊 洋流更新：${cur.label}` : "🌊 洋流更新";   // Level 2：方向已顯示在預報裡，這裡保持短字，預報列高度不變
   board.classList.add("flowing");
   await sleep(animDur(350));
   const cellRect = (x, y) => board.querySelector(`.cell[aria-label="${cellName(x, y)}"]`).getBoundingClientRect();
@@ -928,10 +934,23 @@ async function waitOneTurn() {
 function applyInputLayout() {
   const btn = isBtnMode();
   document.body.dataset.input = btn ? "buttons" : "cards";
-  const prog = document.querySelector("section.prog"), hint = document.getElementById("hint");
-  if (btn) { document.getElementById("prog-side-slot").after(prog); document.getElementById("hint-side-slot").after(hint); }
-  else { document.getElementById("prog-home").after(prog); document.getElementById("hint-home").after(hint); }
+  const $ = id => document.getElementById(id);
+  const prog = document.querySelector("section.prog"), hint = $("hint"), mission = document.querySelector(".b-mission");
+  const cargo = document.querySelector(".b-cargo"), legend = document.querySelector(".mapcard .legend, #legend-fold .legend"), cont = $("btn-continue");
+  if (btn) {
+    // Level 2（階段 3.2）split 版面：左＝任務與預報、地圖、地圖下方資訊列（貨艙＋收合的圖例）；右＝指令卡、程式排列區、操作列、執行結果
+    $("prog-side-slot").after(prog); $("hint-side-slot").after(hint);
+    document.querySelector(".main-col").prepend(mission);
+    $("map-bar").hidden = false; $("map-bar").prepend(cargo); $("legend-fold").appendChild(legend);
+    document.querySelector("section.prog .actions").appendChild(cont);   // 「繼續執行」在操作列（等待一回合的位置）
+  } else {
+    $("prog-home").after(prog); $("hint-home").after(hint);
+    $("mission-home").after(mission); $("cargo-home").after(cargo); $("legend-home").after(legend); $("map-bar").hidden = true;
+    $("continue-home").after(cont);
+  }
   document.getElementById("stat-swaps-label").textContent = btn ? "等待次數" : "換牌次數";
+  hint.setAttribute("data-empty", "按 RUN 後，這裡會顯示本回合的結果。");   // Level 2：結果欄固定顯示，空白時的說明
+  document.body.classList.remove("l2-paused");
 }
 function resetBtnEditor() {
   btnCards.clear(); undoStack.length = 0; selIdx = null; longNoticeShown = false; stopRequested = false;
@@ -945,9 +964,18 @@ function waitForContinue() {
   return new Promise(resolve => {
     const btn = document.getElementById("btn-continue");
     btn.hidden = false;
-    continueResolver = () => { btn.hidden = true; continueResolver = null; resolve(); };
-    const r = btn.getBoundingClientRect();
-    if (r.top < 0 || r.bottom > innerHeight) btn.scrollIntoView({ block: "center", behavior: reduceMotion ? "auto" : "smooth" });
+    continueResolver = () => { btn.hidden = true; continueResolver = null; document.body.classList.remove("l2-paused"); resolve(); };
+    if (isBtnMode()) {
+      // Level 2：「繼續執行」在操作列，原因在下方固定高度的結果欄。兩者都看得到就不捲動；看不到時只平順捲到剛好看得到
+      document.body.classList.add("l2-paused");
+      const a = btn.getBoundingClientRect(), h = hintBox.getBoundingClientRect();
+      const top = Math.min(a.top, h.top), bottom = Math.max(a.bottom, h.bottom);
+      if (top < 0) window.scrollBy({ top: top - 12, behavior: reduceMotion ? "auto" : "smooth" });
+      else if (bottom > innerHeight) window.scrollBy({ top: Math.min(bottom - innerHeight + 12, Math.max(0, top - 12)), behavior: reduceMotion ? "auto" : "smooth" });
+    } else {
+      const r = btn.getBoundingClientRect();
+      if (r.top < 0 || r.bottom > innerHeight) btn.scrollIntoView({ block: "center", behavior: reduceMotion ? "auto" : "smooth" });
+    }
     btn.focus({ preventScroll: true });
   });
 }
@@ -1018,7 +1046,7 @@ async function runProgram() {
   async function warnStop(title, html) {
     if (LEVEL.warnPauseOnce && warnPaused) { await sleep(ms(STEP_MS.after)); return; }
     warnPaused = true;
-    showHint("error", title, html + (LEVEL.warnPauseOnce ? "<br><small>這次 RUN 之後再遇到條件不成立，只會標記在程式列，不會再暫停。</small>" : ""));
+    showHint("error", isBtnMode() ? `暫停中・${title}` : title, html + (isBtnMode() ? "<br><small>按「繼續執行」讀取下一個指令，或按「停止執行」結束這一回合（洋流仍會作用一次）。</small>" : "") + (LEVEL.warnPauseOnce ? "<br><small>這次 RUN 之後再遇到條件不成立，只會標記在程式列，不會再暫停。</small>" : ""));
     await pause();
   }
   /** 重大錯誤後：後面還沒執行的項目全部標成未執行 */

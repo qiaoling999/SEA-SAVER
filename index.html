@@ -4,7 +4,7 @@
 
 
 
-  <link rel="stylesheet" href="css/style.css?v=b5c3ae5639">
+  <link rel="stylesheet" href="css/style.css?v=9d9249a8a8">
 </head><body>
 <title>SEA SAVER｜海洋思考與問題解決挑戰</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -91,6 +91,10 @@
         <div class="board-rows" id="board-rows" aria-hidden="true"></div>
         <div class="board" id="board"></div>
       </div>
+      <span id="legend-home" hidden></span>
+      <div class="map-bar" id="map-bar" hidden>
+        <details class="legend-fold" id="legend-fold"><summary>圖例</summary></details>
+      </div>
       <div class="legend">
 
   <span>
@@ -170,6 +174,10 @@
               <small class="turn-tip">試試看能不能用更少回合完成！</small>
             </div>
           </div>
+          <div class="track-wrap">
+            <div class="track" id="program"></div>
+            <p class="cap-note" id="cap-note" role="status" aria-live="polite" hidden></p>
+          </div>
           <div class="prog-tools" id="prog-tools" role="toolbar" aria-label="程式編輯">
             <button type="button" id="pt-up" data-pt="up" aria-label="選取的指令往前移">◀ 往前</button>
             <button type="button" id="pt-down" data-pt="down" aria-label="選取的指令往後移">往後 ▶</button>
@@ -177,8 +185,6 @@
             <button type="button" id="pt-undo" data-pt="undo" aria-label="復原上一步">↶ 復原</button>
             <button type="button" id="pt-clear" data-pt="clear" aria-label="清除全部指令">清除全部</button>
           </div>
-          <div class="track" id="program"></div>
-          <p class="cap-note" id="cap-note" role="status" aria-live="polite" hidden></p>
           <div id="pred-slot"></div>
         </div>
         <div class="actions">
@@ -193,6 +199,7 @@
 
     <!-- 右：操作區 -->
     <aside class="side">
+      <span id="mission-home" hidden></span>
       <div class="box mission b-mission">
         <h2>任務 <small id="mission-status">Level 1-1</small></h2>
         <p class="student-only" id="mission-student"></p>
@@ -280,6 +287,7 @@
       <span id="prog-side-slot" hidden></span>
       <span id="hint-side-slot" hidden></span>
 
+      <span id="cargo-home" hidden></span>
       <div class="box b-cargo">
         <h2>貨艙</h2>
         <div class="cargo">
@@ -299,6 +307,7 @@
       <div class="box hint" id="hint" aria-live="polite" hidden>
         <h2 id="hint-title">提示</h2>
         <p id="hint-msg">小船只能撿<b>右邊格子</b>的寶特瓶喔！</p>
+        <span id="continue-home" hidden></span>
         <button class="btn continue" id="btn-continue" type="button" hidden>繼續執行</button>
         <div class="tutorial" id="hint-tutorial" hidden>
           <b>第一個任務提示</b>
@@ -466,7 +475,7 @@
 
 
 
-  <script src="js/levels.js?v=b5c3ae5639"></script>
-  <script src="js/engine.js?v=b5c3ae5639"></script>
-  <script src="js/script.js?v=b5c3ae5639"></script>
+  <script src="js/levels.js?v=9d9249a8a8"></script>
+  <script src="js/engine.js?v=9d9249a8a8"></script>
+  <script src="js/script.js?v=9d9249a8a8"></script>
 </body></html>

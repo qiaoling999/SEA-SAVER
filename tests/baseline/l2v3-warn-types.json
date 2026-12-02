@@ -100,8 +100,8 @@
     "loopsIncomplete": 0
    },
    "forecast": [
-    "本回合（第 2 回合）→ 往右（東）",
-    "下一回合↑ 往上（北）"
+    "第 2 回合・本回合→ 東",
+    "下回合↑ 北"
    ],
    "simCheck": {
     "match": true
@@ -191,8 +191,8 @@
     "loopsIncomplete": 0
    },
    "forecast": [
-    "本回合（第 3 回合）↑ 往上（北）",
-    "下一回合← 往左（西）"
+    "第 3 回合・本回合↑ 北",
+    "下回合← 西"
    ],
    "simCheck": {
     "match": true
