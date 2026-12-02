@@ -271,6 +271,8 @@ async function applyCurrentUpdate(ph) {
   const cw = b.left - a.left, ch = c2.top - a.top, v = DIR_VEC[cur.dir];
   const els = ids => ids.map(id => board.querySelector(`[data-wid="${id}"]`)).filter(Boolean);
   const anims = [];
+  // Level 2（小船同步漂移）：本段所有動畫（漂移、被擋彈回、跨邊界淡出）共用同一長度，確保同時開始、同時結束
+  const SYNC = LEVEL.shipDrift ? 700 : 0;
   flow.moves.forEach(m => els(m.ids).forEach(el => {
     if (!m.wrapped) {
       const dx = (m.to[0] - m.from[0]) * cw, dy = (m.to[1] - m.from[1]) * ch;
@@ -278,15 +280,28 @@ async function applyCurrentUpdate(ph) {
         { duration: animDur(700), easing: "ease-in-out", fill: "forwards" }).finished);
     } else {   // 跨邊界：右側淡出
       anims.push(el.animate([{ transform: "translate(0,0)", opacity: 1 }, { transform: `translate(${v.dx * cw * .55}px,${v.dy * ch * .55}px)`, opacity: 0 }],
-        { duration: animDur(400), easing: "ease-in", fill: "forwards" }).finished);
+        { duration: animDur(SYNC || 400), easing: "ease-in", fill: "forwards" }).finished);
     }
   }));
   flow.blocks.forEach(bk => els(bk.ids).forEach(el => {   // 被擋住：往前推一點 → 碰撞 → 彈回
     // 只往前推一小段（不進到前方格子裡，避免看起來像 3 個擠在同一格）
     anims.push(el.animate([{ transform: "translate(0,0)" }, { transform: `translate(${v.dx * cw * .14}px,${v.dy * ch * .14}px)`, offset: .45 },
       { transform: `translate(${v.dx * cw * .09}px,${v.dy * ch * .09}px)`, offset: .6 }, { transform: "translate(0,0)" }],
-      { duration: animDur(450), easing: "ease-out" }).finished);
+      { duration: animDur(SYNC || 450), easing: "ease-out" }).finished);
   }));
+  // Level 2：小船和海廢在同一段動畫中同步漂移（漂移、被擋彈回皆為 700ms，與海廢一致）
+  const shipEl = flow.ship ? board.querySelector(".ship-img") : null;
+  if (shipEl) {
+    const base = shipEl.style.transform || "translate(-50%,-50%)";
+    if (flow.ship.event === "drift") {
+      anims.push(shipEl.animate([{ transform: base }, { transform: `translate(${v.dx * cw}px,${v.dy * ch}px) ${base}` }],
+        { duration: animDur(700), easing: "ease-in-out", fill: "forwards" }).finished);
+    } else {
+      anims.push(shipEl.animate([{ transform: base }, { transform: `translate(${v.dx * cw * .14}px,${v.dy * ch * .14}px) ${base}`, offset: .45 },
+        { transform: `translate(${v.dx * cw * .09}px,${v.dy * ch * .09}px) ${base}`, offset: .6 }, { transform: base }],
+        { duration: animDur(SYNC || 450), easing: "ease-out" }).finished);
+    }
+  }
   await Promise.all(anims);
   // 同步套用新位置
   commitPhase(ph, flow);
@@ -314,42 +329,24 @@ async function applyCurrentUpdate(ph) {
   if (!lv2.tips.entangle && flow.entangles.length) { lv2.tips.entangle = true; notes.push("🪢 塑膠袋碰到礁石纏住了！它不會再漂移，要先用「解纏」才能拾取。"); }
   if (!lv2.tips.split && flow.splits.length) { lv2.tips.split = true; notes.push("🫧 聚集撞上礁石後拆開了：塑膠袋纏在礁石上，另一個海廢留在原格。"); }
   perfMark("applyCurrentUpdate（含動畫）", perfT0);
-  return { flow, notes };
+  return { flow, notes, shipNotes: flow.ship ? shipDriftNotes(flow.ship, cur) : [], shipEvent: flow.ship ? flow.ship.event : null };
 }
 
 
 // ===== Level 2：小船漂移（只有設定 LEVEL.shipDrift 的關卡才會用到） =====
 const SHIP_STOP_TEXT = { edge: "已到地圖邊緣", reef: "前方是礁石", waste: "前方有海廢", zone: "前方是處理區" };
-/** 回合結束：海廢漂完 → 小船漂移／纏住（動畫＋更新狀態）。回傳提示文字 */
-async function applyShipDrift(ph) {
-  const cur = ph;
-  const d = computePhase(ph);
-  if (!d) return { drift: null, notes: [] };
+/** Level 2：小船漂移結果的提示文字（漂移已在 applyCurrentUpdate 中與海廢同步完成） */
+function shipDriftNotes(d, cur) {
   const notes = [];
-  const img = board.querySelector(".ship-img");
-  if (img && d.event !== "anchored") {
-    const cell = board.querySelector(".cell");
-    const a = board.querySelector(`.cell[aria-label="A1"]`).getBoundingClientRect(), b = board.querySelector(`.cell[aria-label="B1"]`).getBoundingClientRect();
-    const step = cell ? b.left - a.left : 40, v = DIR_VEC[cur.dir];
-    const base = img.style.transform || "translate(-50%,-50%)";
-    const k = d.event === "drift" ? 1 : .22;
-    const frames = d.event === "drift"
-      ? [{ transform: base }, { transform: `translate(${v.dx * step}px,${v.dy * step}px) ${base}` }]
-      : [{ transform: base }, { transform: `translate(${v.dx * step * k}px,${v.dy * step * k}px) ${base}`, offset: .5 }, { transform: base }];
-    await img.animate(frames, { duration: animDur(d.event === "drift" ? 650 : 450), easing: "ease-in-out", fill: d.event === "drift" ? "forwards" : "none" }).finished;
-  }
-  commitPhase(ph, d);
-  clearSimCache();
-  renderBoard();
   if (d.event === "drift") {
     notes.push(`⛵ 小船被洋流推到 ${cellName(state.ship.x, state.ship.y)}。`);
-    if (!lv2.tips.ship) { lv2.tips.ship = true; notes.push("⛵ 小船也會受到洋流影響：每回合結束漂 1 格，RUN 前記得先看「本回合」的洋流。"); }
+    if (!lv2.tips.ship) { lv2.tips.ship = true; notes.push("⛵ 小船也會受到洋流影響：回合結束時和海廢一起漂 1 格，RUN 前記得先看「本回合」的洋流。"); }
   } else {
     notes.push(d.event === "reef"
       ? `🪨 洋流受礁石阻擋：洋流想把小船往${DIR_ARROW[cur.dir]}推，但前方 ${cellName(...d.toward)} 是礁石，小船留在原地。`
       : `⛵ 洋流想把小船往${DIR_ARROW[cur.dir]}推，但${SHIP_STOP_TEXT[d.event]}，小船留在原地。`);
   }
-  return { drift: d, notes };
+  return notes;
 }
 
 /** Level 3：洋流之後再執行風。強風採逐格移動，每一步都重新判斷阻擋／纏繞。 */
@@ -391,8 +388,11 @@ async function playEndOfTurn(hooks = {}) {
   const out = { current: [], ship: [], wind: [] };
   let windStarted = false;
   for (const ph of endOfTurnPhases(state.turns)) {
-    if (ph.type === "current") { out.current.push(...(await applyCurrentUpdate(ph)).notes); if (hooks.afterCurrent) hooks.afterCurrent(); }
-    else if (ph.type === "ship") { const r = await applyShipDrift(ph); out.ship.push(...r.notes); out.shipEvent = r.drift ? r.drift.event : null; }
+    if (ph.type === "current") {
+      if (hooks.beforeCurrent) hooks.beforeCurrent();
+      const r = await applyCurrentUpdate(ph);   // Level 2：海廢與小船同步漂移
+      out.current.push(...r.notes); out.ship.push(...r.shipNotes); out.shipEvent = r.shipEvent;
+    }
     else {
       if (!windStarted) { windStarted = true; if (hooks.beforeWind) hooks.beforeWind(); }
       out.wind.push(...(await applyWindStep(ph)));
@@ -951,7 +951,7 @@ async function runProgram() {
     if (fatal) { fatalHtml = document.getElementById("hint-msg").innerHTML; await sleep(900); }   // 先讓學生看清楚重大錯誤
     showHint("", "🌊 洋流更新", "程式執行完了，海廢正在受到洋流影響漂移…");
     const eot = await playEndOfTurn({
-      afterCurrent: () => { if (pred && pred.targetId === "ship") predFrom = cellName(state.ship.x, state.ship.y); },   // 小船預判：比較「洋流前（程式跑完）」與「洋流後」
+      beforeCurrent: () => { if (pred && pred.targetId === "ship") predFrom = cellName(state.ship.x, state.ship.y); },   // 小船預判：比較「洋流前（程式跑完）」與「洋流後」
       beforeWind: () => showHint("", "💨 風影響", "洋流更新完成，現在依本回合風向與風力移動海廢…"),
     });
     runNotes.push(...eot.current, ...eot.ship, ...eot.wind);
@@ -1669,7 +1669,7 @@ function renderLevelTexts() {
     ["牌庫", Object.entries(LEVEL.deck || DECK_RECIPE).map(([k, n]) => `${ACTION_LABEL[k]}×${n}`).join("、") + `，共 ${Object.values(LEVEL.deck || DECK_RECIPE).reduce((a, b) => a + b, 0)} 張；${LEVEL.openingGuarantee === false ? "不做第一手保底" : "第一手保底"}`],
     ...(LEVEL.deck && LEVEL.deck.loop ? [["迴圈規則", `只能包前進／後退／左轉／右轉，不可放拾取、卸載或另一個迴圈；包住的序列重複 ${LOOP_TIMES} 次`]] : []),
     ...(LEVEL.currentSeq ? [["洋流預報", `依序循環：${LEVEL.currentSeq.map((c, i) => `第 ${i + 1} 回合 ${c.label}`).join("→")}；畫面同時顯示本回合與下一回合`]] : []),
-    ...(LEVEL.shipDrift ? [["小船漂移", "海廢漂完後，小船也被本回合洋流推 1 格；不跨邊界，遇到邊緣、礁石、海廢、處理區就停住"]] : []),
+    ...(LEVEL.shipDrift ? [["小船漂移", "回合結束時，小船和海廢被同一股洋流同時推 1 格（都依回合開始前的位置計算）；小船不跨邊界，遇到邊緣、礁石、處理區或沒有移走的海廢就停在原格；小船移走後，後面的海廢可以跟進空出的格子"]] : []),
     ...(LEVEL.current ? [["洋流", `${LEVEL.currentSeq ? "每回合方向依預報" : LEVEL.current.label}；每回合結束（RUN 或換牌）海上的海廢同步漂 1 格，超出邊界從另一側出現`],
       ["阻擋", "礁石、船、處理區、已滿的聚集 → 留在原格"], ["聚集上限", `${LEVEL.stackLimit || 2} 個（拾取時整個聚集一起撿）`]] : []),
     ...((LEVEL.wind || LEVEL.weatherSeq) ? [["風／天氣", "回合開始前顯示預報；回合結束固定先洋流、再風；霧只影響能見度，不改變實際位置規則"]] : []),

@@ -154,6 +154,42 @@ const L2V3 = [
       expect: { ship: "G6:left", pauses: 0, loopsUsed: 1, loopsIncomplete: 3,
         steps: [["前進（迴圈第 1 次）", "ok"], ["前進（迴圈第 2 次）", "ok"], ["迴圈 ×2", "ok"], ["左轉", "ok"]] } },
   ] },
+  // 洋流同步漂移：小船與海廢依回合開始前的位置一起計算、一起更新（程式只轉向，不移動小船）
+  { name: "l2v3-sync-rules", level: "2-2", seed: 34, kind: "script", trackPauses: true, actions: [
+    // 第 1 回合 ↑：同方向同步漂移（船 A7→A6，海廢 C7→C6）
+    { setup: { ship: { x: 1, y: 7, dir: "up" }, wastes: [[3, 7, "bottle"]] }, run: ["turnLeft", "turnRight"],
+      expect: { ship: "A6:up", wastes: ["C6"], statuses: ["ok", "ok"], currentReefBlocks: 0 } },
+    // 第 2 回合 →：小船受礁石阻擋（F5 前方 G5 礁石），海廢正常漂移（B8→C8）
+    { setup: { ship: { x: 6, y: 5, dir: "right" }, wastes: [[2, 8, "bottle"]] }, run: ["turnLeft", "turnRight"],
+      expect: { ship: "F5:right", wastes: ["C8"], currentReefBlocks: 1 } },
+    // 第 3 回合 ↑：海廢受礁石阻擋（E7 前方 E6 礁石），小船正常漂移（A8→A7）
+    { setup: { ship: { x: 1, y: 8, dir: "up" }, wastes: [[5, 7, "bottle"]] }, run: ["turnLeft", "turnRight"],
+      expect: { ship: "A7:up", wastes: ["E7"], currentReefBlocks: 1 } },
+    // 第 4 回合 ←：多個海廢同時漂移與聚集（F6 被 E6 礁石擋住；G6→F6 形成聚集；H6→G6 跟進）；小船在左邊緣停住
+    { setup: { ship: { x: 1, y: 8, dir: "left" }, wastes: [[6, 6, "bottle"], [7, 6, "cup"], [8, 6, "bottle"]] }, run: ["turnLeft", "turnRight"],
+      expect: { ship: "A8:left", wastes: ["F6", "F6", "G6"], currentReefBlocks: 1 } },
+    // 第 5 回合 ↑：海廢邊界循環（C1→C8），小船同時漂移（E2→E1）
+    { setup: { ship: { x: 5, y: 2, dir: "up" }, wastes: [[3, 1, "bottle"]] }, run: ["turnLeft", "turnRight"],
+      expect: { ship: "E1:up", wastes: ["C8"] } },
+    // 第 6 回合 →：海廢跟在小船後面 → 進入小船空出的格子（船 B5→C5，海廢 A5→B5）
+    { setup: { ship: { x: 2, y: 5, dir: "right" }, wastes: [[1, 5, "bottle"]] }, run: ["turnLeft", "turnRight"],
+      expect: { ship: "C5:right", wastes: ["B5"] } },
+    // 第 7 回合 ↑：海廢跨邊界回到小船空出的格子（船 C8→C7，海廢 C1→C8）
+    { setup: { ship: { x: 3, y: 8, dir: "up" }, wastes: [[3, 1, "bottle"]] }, run: ["turnLeft", "turnRight"],
+      expect: { ship: "C7:up", wastes: ["C8"] } },
+    // 第 8 回合 ←：小船在邊緣沒移走 → 後面的海廢被小船擋住（船 A5，海廢 B5）
+    { setup: { ship: { x: 1, y: 5, dir: "left" }, wastes: [[2, 5, "bottle"]] }, run: ["turnLeft", "turnRight"],
+      expect: { ship: "A5:left", wastes: ["B5"] } },
+    // 第 9 回合 ↑：海廢在前、小船在後 → 兩者一起前進（海廢 B5→B4，船 B6→B5）
+    { setup: { ship: { x: 2, y: 6, dir: "up" }, wastes: [[2, 5, "bottle"]] }, run: ["turnLeft", "turnRight"],
+      expect: { ship: "B5:up", wastes: ["B4"] } },
+    // 第 10 回合 →：海廢在前但被礁石擋住 → 小船也被海廢擋住（海廢 F7 前方 G7 礁石；船 E7）
+    { setup: { ship: { x: 5, y: 7, dir: "up" }, wastes: [[6, 7, "bottle"]] }, run: ["turnLeft", "turnRight"],
+      expect: { ship: "E7:up", wastes: ["F7"] } },
+    // 第 11 回合 ↑：小船被礁石擋住沒移走 → 後面的海廢也被小船擋住（船 E7 前方 E6 礁石；海廢 E8）
+    { setup: { ship: { x: 5, y: 7, dir: "up" }, wastes: [[5, 8, "bottle"]] }, run: ["turnLeft", "turnRight"],
+      expect: { ship: "E7:up", wastes: ["E8"] } },
+  ] },
   { name: "l2v3-warn-types", level: "2-2", seed: 33, kind: "script", trackPauses: true, actions: [
     // 海廢擋住、出界、右側沒有海廢：各自記錄，只暫停 1 次。回合結束 E7 寶特瓶被 E6 礁石擋住、小船被寶特瓶擋住
     { setup: { ship: { x: 5, y: 8, dir: "up" }, wastes: [[5, 7, "bottle"]] }, run: ["forward", "backward", "pickup", "turnLeft"],
@@ -321,6 +357,9 @@ async function doAction(page, act, sc) {
     if (!rec.simCheck.match) rec.simCheck.diff = { simBottles, realBottles, simShip, realShip, simCargo: f.cargo, realCargo: o.cargo, simDelivered: f.delivered, realDelivered: o.delivered };
   }
   delete rec.sim;
+  // 規則不變量：小船永遠不會和海廢在同一格（Level 2 每回合都檢查）
+  const overlap = await page.evaluate(() => LEVEL.shipDrift && state.bottles.some(w => w[0] === state.ship.x && w[1] === state.ship.y));
+  if (overlap) rec.overlap = true;
   if (act.expect) {
     const ex = act.expect, o = rec.outcome, bad = [];
     const chk = (k, want, got) => { if (JSON.stringify(want) !== JSON.stringify(got)) bad.push(`${k}：規格 ${JSON.stringify(want)}，實際 ${JSON.stringify(got)}`); };
@@ -330,6 +369,7 @@ async function doAction(page, act, sc) {
     if (ex.steps) chk("每一步", ex.steps, rec.steps);
     if (ex.pauses != null) chk("暫停次數", ex.pauses, rec.pauses);
     if (ex.reefHits != null) chk("撞礁次數", ex.reefHits, o.reefHits);
+    if (ex.wastes) { const got = (o.bottles || []).map(b => b[1]).sort(); chk("海廢位置", ex.wastes.slice().sort(), got); }
     if (ex.currentReefBlocks != null) chk("洋流受礁石阻擋次數", ex.currentReefBlocks, o.currentReefBlocks);
     if (ex.forecastNow) for (const w of ex.forecastNow) if (!(rec.forecast || [])[0]?.includes(w)) bad.push(`本回合預報應包含「${w}」，實際「${(rec.forecast || [])[0]}」`);
     if (ex.forecastNext) for (const w of ex.forecastNext) if (!(rec.forecast || [])[1]?.includes(w)) bad.push(`下一回合預報應包含「${w}」，實際「${(rec.forecast || [])[1]}」`);
@@ -411,11 +451,12 @@ for (const sc of scenarios) {
   if (res.errors.length) { status = "FAIL"; detail = "頁面錯誤：" + res.errors.slice(0, 3).join(" / "); }
   if (sc.kind === "deal" && res.deal.bad) { status = "FAIL"; detail = `開局保證失敗 ${res.deal.bad}/${res.deal.n}`; }
   if (res.turns.some(t => t.timeout)) { status = "FAIL"; detail = "回合逾時（可能卡住）"; }
+  if ((res.turns || []).some(t => t.overlap)) { status = "FAIL"; detail = "小船與海廢出現在同一格"; }
   const exFail = (res.turns || []).map((t, k) => t.expectFail ? `第 ${k + 1} 回合 ${t.expectFail.join("；")}` : null).filter(Boolean);
   if (exFail.length) { status = "FAIL"; detail = "不符合規格：\n      " + exFail.join("\n      "); }
   if ((res.turns || []).some(t => t.simCheck && !t.simCheck.match) && sc.name.startsWith("l2v3")) { status = "FAIL"; detail = (detail ? detail + "\n    " : "") + "預判模擬與實際執行不一致"; }
   if (UPDATE) { if (status === "ok") fs.writeFileSync(file, JSON.stringify(res, null, 1)); status = status === "ok" ? "基準已更新" : status; }
-  else if (!base) { status = "FAIL"; detail = "沒有基準檔，請先執行 --update"; }
+  else if (!base) { status = "FAIL"; detail = detail ? detail + "\n    （另外：沒有基準檔，請先執行 --update）" : "沒有基準檔，請先執行 --update"; }
   else if (status === "ok") {
     // 比對遊戲結果；turns[].sim 是測試工具的內部暫存（舊基準在無法 RUN 的回合誤存），不參與比對
     const strip = x => { const c = JSON.parse(JSON.stringify({ ...x, errors: undefined })); (c.turns || []).forEach(t => { delete t.sim; }); return c; };

@@ -209,8 +209,17 @@ function currentForTurn(turnNo) {
  * 再一起判斷阻擋／聚集，最後才得到所有海廢的新位置（不是一個移完再換下一個）。
  * 回傳 { moves, blocks, clusters, pos }，pos：id → [x, y]
  */
-function computeCurrent(bottles, ship, dirOverride = null) {
+function computeCurrent(bottles, ship, dirOverride = null, opts = {}) {
   const v = DIR_VEC[dirOverride || currentForTurn(playingTurn()).dir], limit = LEVEL.stackLimit || 2;
+  // Level 2（opts.withShip）：小船和海廢被同一股洋流同時推動，全部從回合開始前的位置一起計算。
+  //   小船不跨邊界；目標格是地圖外、礁石、處理區就停住；目標格最後仍有海廢（海廢被擋住沒移走）也停住。
+  //   海廢可以進入小船空出來的格子；小船沒移走時，海廢被小船擋住。
+  const withShip = !!opts.withShip;
+  const sh = withShip ? (() => {
+    const tx = ship.x + v.dx, ty = ship.y + v.dy;
+    const reason = !isInsideMap(tx, ty) ? "edge" : isReef(tx, ty) ? "reef" : getZoneAt(tx, ty) ? "zone" : null;
+    return { tx, ty, reason, moving: !reason };
+  })() : null;
   const byId = new Map(bottles.map(w => [w.id, w]));
   const groups = new Map();
   bottles.forEach(w => {
@@ -237,7 +246,9 @@ function computeCurrent(bottles, ship, dirOverride = null) {
         splits.push({plasticIds,otherIds,from:[g.x,g.y],to:[g.tx,g.ty]}); return;
       }
     }
-    g.reason = targetReef ? "reef" : (ship.x===g.tx && ship.y===g.ty) ? "ship" : getZoneAt(g.tx,g.ty) ? "zone" : null;
+    const intoShipCell = ship.x===g.tx && ship.y===g.ty;
+    if (withShip && intoShipCell && !targetReef && sh.moving) g.afterShip = true;   // 小船預計移走：先讓海廢跟進，若小船之後被擋住再改回擋住
+    g.reason = targetReef ? "reef" : (intoShipCell && !g.afterShip) ? "ship" : (withShip && sh.moving && g.tx===sh.tx && g.ty===sh.ty) ? "ship" : getZoneAt(g.tx,g.ty) ? "zone" : null;
     g.moving=!g.reason;
   });
   for (let changed=true,guard=0; changed && guard<100; guard++) {
@@ -250,6 +261,11 @@ function computeCurrent(bottles, ship, dirOverride = null) {
       const come=arrivals.reduce((n,g)=>n+g.ids.length,0);
       if(stay+come>limit){arrivals.forEach(g=>{g.moving=false;g.reason="full";});changed=true;}
     });
+    if (withShip && sh.moving && G.some(g => !g.moving && g.x===sh.tx && g.y===sh.ty)) {
+      // 小船目標格的海廢沒有移走 → 小船被擋住；跟在小船後面的海廢也改成被小船擋住
+      sh.moving = false; sh.reason = "waste"; changed = true;
+      G.forEach(g => { if (g.afterShip && g.moving) { g.moving = false; g.reason = "ship"; } });
+    }
   }
   const pos={}, count=new Map(), arrivedCells=new Set();
   G.forEach(g=>{
@@ -275,25 +291,18 @@ function computeCurrent(bottles, ship, dirOverride = null) {
   });
   splits.forEach(sp=>moves.push({ids:sp.plasticIds,from:sp.from,to:sp.to,wrapped:false,special:"entangle"}));
   const blocks=G.filter(g=>!g.moving && !["split","entangled"].includes(g.reason)).map(g=>({ids:g.ids,from:[g.x,g.y],toward:[g.tx,g.ty],reason:g.reason}));
-  return {moves,blocks,clusters,pos,entangles,splits};
+  const result = {moves,blocks,clusters,pos,entangles,splits};
+  if (withShip) {
+    const from = [ship.x, ship.y], toward = [sh.tx, sh.ty];
+    result.ship = sh.moving
+      ? { ship: { ...ship, x: sh.tx, y: sh.ty }, event: "drift", from, to: toward, toward }
+      : { ship, event: sh.reason, from, to: from, toward };
+  }
+  return result;
 }
 
 // ===== Level 2：小船漂移 =====
-/**
- * 小船受洋流漂 1 格（在海廢漂完之後計算）。不跨邊界：到地圖邊緣就停住。
- * event：drift 漂移成功／reef 被礁石阻擋（洋流受礁石阻擋）／edge、waste、zone 被擋住。被擋住時小船都留在原格
- */
-function computeShipDrift(ship, bottles, dir) {
-  if (!LEVEL.shipDrift) return null;
-  const from = [ship.x, ship.y];
-  const v = DIR_VEC[dir], tx = ship.x + v.dx, ty = ship.y + v.dy, toward = [tx, ty];
-  const stop = event => ({ ship, event, from, to: from, toward });
-  if (!isInsideMap(tx, ty)) return stop("edge");
-  if (isReef(tx, ty)) return stop("reef");
-  if (bottles.some(w => w[0] === tx && w[1] === ty)) return stop("waste");
-  if (getZoneAt(tx, ty)) return stop("zone");
-  return { ship: { ...ship, x: tx, y: ty }, event: "drift", from, to: toward, toward };
-}
+// 小船不再單獨計算：和海廢一起在 computeCurrent(…, { withShip: true }) 中同步計算（見上方）。
 
 // ===== 執行器：依序執行一段程式（實際 RUN 與預判模擬共用） =====
 const LOOP_TIMES = 2;
@@ -391,14 +400,13 @@ function executeProgramSync(items, typeOf) {
 // ===== 回合結束：環境更新（實際 RUN／換牌與預判模擬共用） =====
 /**
  * 第 turnNo 回合結束時，依序發生的環境變化：
- *   洋流（海廢漂 1 格）→ 小船漂移（Level 2）→ 風（Level 3，強風拆成 2 步）
+ *   洋流（海廢漂 1 格；Level 2 小船同時漂 1 格）→ 風（Level 3，強風拆成 2 步）
  */
 function endOfTurnPhases(turnNo) {
   const phases = [];
   if (!LEVEL.current) return phases;
   const cur = currentForTurn(turnNo);
-  phases.push({ type: "current", dir: cur.dir, label: cur.label });
-  if (LEVEL.shipDrift) phases.push({ type: "ship", dir: cur.dir });
+  phases.push({ type: "current", dir: cur.dir, label: cur.label, withShip: !!LEVEL.shipDrift });   // Level 2：海廢與小船同一階段同步漂移
   const env = environmentForTurn(Math.max(1, turnNo));
   if (env.wind) {
     const of = env.wind.strength || 1;
@@ -408,16 +416,14 @@ function endOfTurnPhases(turnNo) {
 }
 /** 計算一個環境階段的結果（不改 state） */
 function computePhase(ph) {
-  if (ph.type === "ship") return computeShipDrift(state.ship, state.bottles, ph.dir);
-  return computeCurrent(state.bottles, state.ship, ph.dir);
+  return computeCurrent(state.bottles, state.ship, ph.dir, { withShip: !!ph.withShip });
 }
 /** 把環境階段的結果寫入 state */
 function commitPhase(ph, res) {
-  if (ph.type === "ship") {
-    if (!res) return;
-    if (res.event === "drift") state.ship = res.ship;
-    if (res.event === "reef") state.currentReefBlocks++;   // 洋流受礁石阻擋（和主動撞礁分開統計）
-    return;
+  // 同一階段的結果一次寫入：海廢與小船都依回合開始前的位置算好，這裡才統一更新
+  if (res.ship) {
+    if (res.ship.event === "drift") state.ship = res.ship.ship;
+    if (res.ship.event === "reef") state.currentReefBlocks++;   // 洋流受礁石阻擋（和主動撞礁分開統計）
   }
   state.bottles.forEach(w => { const p = res.pos[w.id]; if (p) { w[0] = p[0]; w[1] = p[1]; } });
   res.entangles.forEach(e => e.ids.forEach(id => { const w = state.bottles.find(x => x.id === id); if (w) w.entangled = true; }));
@@ -452,11 +458,6 @@ function simulateTurnCore(items, typeOf, turnNo) {
     let ship = null;
     for (const ph of endOfTurnPhases(turnNo)) {
       const res = computePhase(ph);
-      if (ph.type === "ship") {
-        commitPhase(ph, res);
-        if (res) ship = { event: res.event, from: cellName(...res.from), cell: cellName(state.ship.x, state.ship.y) };
-        continue;
-      }
       const w = ph.type === "wind" ? { wind: true } : {};
       res.moves.forEach(m => m.ids.forEach(id => mark(id, { ...(m.wrapped ? { wrap: true } : {}), ...(m.special === "entangle" ? { entangle: true } : {}), ...w })));
       res.entangles.forEach(e => e.ids.forEach(id => mark(id, { entangle: true, ...w })));
@@ -464,6 +465,7 @@ function simulateTurnCore(items, typeOf, turnNo) {
       res.blocks.forEach(bk => bk.ids.forEach(id => mark(id, { block: true, reason: bk.reason, ...w })));
       res.clusters.forEach(([x, y]) => Object.entries(res.pos).forEach(([id, p]) => { if (p[0] === x && p[1] === y) mark(id, { cluster: true, ...w }); }));
       commitPhase(ph, res);
+      if (res.ship) ship = { event: res.ship.event, from: cellName(...res.ship.from), cell: cellName(state.ship.x, state.ship.y) };
     }
     const env = environmentForTurn(turnNo);
     const final = {
