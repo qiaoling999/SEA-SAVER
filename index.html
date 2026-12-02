@@ -4,7 +4,7 @@
 
 
 
-  <link rel="stylesheet" href="css/style.css?v=f06b3af62f">
+  <link rel="stylesheet" href="css/style.css?v=944c9a6bce">
 </head><body>
 <title>SEA SAVER｜海洋思考與問題解決挑戰</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -160,20 +160,30 @@
     </section>
 
       <!-- 地圖正下方：程式編排 + RUN -->
+      <span id="prog-home" hidden></span>
       <section class="prog" aria-label="程式編排區">
         <div style="min-width:0">
           <div class="prog-head">
-            <h2>程式編排區 <small>點手牌加入；點這裡的牌可拿回</small></h2>
+            <h2><span class="cards-only">程式編排區 <small>點手牌加入；點這裡的牌可拿回</small></span><span class="btn-only">程式排列區 <small id="prog-count">點指令卡加入</small></span></h2>
             <div class="turn-wrap">
               <span class="turn-badge" id="turn-badge" role="status" aria-live="polite">🕒 已使用 <b id="turn-n">0</b> 回合</span>
               <small class="turn-tip">試試看能不能用更少回合完成！</small>
             </div>
+          </div>
+          <div class="prog-tools" id="prog-tools" role="toolbar" aria-label="程式編輯">
+            <button type="button" id="pt-up" data-pt="up" aria-label="選取的指令往前移">◀ 往前</button>
+            <button type="button" id="pt-down" data-pt="down" aria-label="選取的指令往後移">往後 ▶</button>
+            <button type="button" id="pt-del" data-pt="del" class="danger" aria-label="刪除選取的指令">✕ 刪除</button>
+            <button type="button" id="pt-undo" data-pt="undo" aria-label="復原上一步">↶ 復原</button>
+            <button type="button" id="pt-clear" data-pt="clear" aria-label="清除全部指令">清除全部</button>
           </div>
           <div class="track" id="program"></div>
           <div id="pred-slot"></div>
         </div>
         <div class="actions">
           <button class="btn run" id="btn-run" type="button">RUN</button>
+          <button class="btn stop" id="btn-stop" type="button" hidden>⏹ 停止執行</button>
+          <button class="btn wait" id="btn-wait" type="button">⏳ 等待一回合</button>
           <small class="run-cost">執行＝1 回合</small>
           <small class="run-lock" id="run-lock" hidden>請先完成下方的『出航前預判』，或選擇『略過』，才能出航。</small>
         </div>
@@ -249,6 +259,26 @@
         </div>
       </div>
 
+      <!-- Level 2（階段 3）：指令卡按鈕。可重複點選，不抽牌、不換牌 -->
+      <div class="box b-btncards" id="btn-cards-box">
+        <h2>指令卡 <small>點一下加入程式・可重複使用</small></h2>
+        <div class="btn-cards" id="btn-cards">
+          <div class="bc-group bc-move" role="group" aria-label="移動">
+            <button type="button" class="bcard" data-btn="forward"><img src="assets/cards/SEA_SAVER_forward_poster_button.webp" alt="前進" width="400" height="460" draggable="false"></button>
+            <button type="button" class="bcard" data-btn="backward"><img src="assets/cards/SEA_SAVER_backward_poster_button.webp" alt="後退" width="400" height="460" draggable="false"></button>
+            <button type="button" class="bcard" data-btn="turnLeft"><img src="assets/cards/SEA_SAVER_turn_left_poster_button.webp" alt="左轉 90°" width="400" height="460" draggable="false"></button>
+            <button type="button" class="bcard" data-btn="turnRight"><img src="assets/cards/SEA_SAVER_turn_right_poster_button.webp" alt="右轉 90°" width="400" height="460" draggable="false"></button>
+          </div>
+          <div class="bc-group bc-work" role="group" aria-label="作業">
+            <button type="button" class="bcard" data-btn="pickup"><img src="assets/cards/SEA_SAVER_pickup_poster_button.webp" alt="拾取" width="400" height="460" draggable="false"></button>
+            <button type="button" class="bcard" data-btn="unload"><img src="assets/cards/SEA_SAVER_unload_poster_button.webp" alt="卸載" width="400" height="460" draggable="false"></button>
+          </div>
+        </div>
+        <p class="bc-note">小船的<b>右側</b>是作業側：拾取、卸載的目標要在船的右邊相鄰格。</p>
+      </div>
+      <span id="prog-side-slot" hidden></span>
+      <span id="hint-side-slot" hidden></span>
+
       <div class="box b-cargo">
         <h2>貨艙</h2>
         <div class="cargo">
@@ -264,6 +294,7 @@
         <ul class="pred-log teacher-only" id="pred-log"></ul>
       </div>
 
+      <span id="hint-home" hidden></span>
       <div class="box hint" id="hint" aria-live="polite" hidden>
         <h2 id="hint-title">提示</h2>
         <p id="hint-msg">小船只能撿<b>右邊格子</b>的寶特瓶喔！</p>
@@ -327,7 +358,7 @@
     <p class="unlock-msg" id="settle-unlock" hidden></p>
     <dl class="settle-stats">
       <div><dt>完成回合</dt><dd id="stat-turns">0</dd></div>
-      <div><dt>換牌次數</dt><dd id="stat-swaps">0</dd></div>
+      <div><dt id="stat-swaps-label">換牌次數</dt><dd id="stat-swaps">0</dd></div>
       <div><dt>執行指令</dt><dd id="stat-execs">0</dd></div>
     </dl>
     <p class="muted" id="settle-l2" hidden style="margin:0 0 12px;line-height:1.6"></p>
@@ -335,6 +366,18 @@
       <button type="button" class="dlg-cancel" id="settle-levels">回到關卡選擇</button>
       <button type="button" class="dlg-cancel" id="settle-free">繼續自由操作</button>
       <button type="button" class="dlg-ok" id="settle-retry">再挑戰一次</button>
+    </div>
+  </div>
+</div>
+
+<!-- Level 2：等待一回合：確認視窗 -->
+<div class="dlg-back" id="wait-dlg" hidden>
+  <div class="dlg" role="dialog" aria-modal="true" aria-labelledby="wait-title" aria-describedby="wait-desc">
+    <h2 id="wait-title">等待一回合</h2>
+    <p id="wait-desc">目前的程式會保留，不會執行。<br>這一回合只有洋流會推動小船和海廢，算 1 回合。</p>
+    <div class="dlg-actions">
+      <button type="button" class="dlg-cancel" id="wait-cancel">取消</button>
+      <button type="button" class="dlg-ok" id="wait-ok">等待一回合</button>
     </div>
   </div>
 </div>
@@ -422,7 +465,7 @@
 
 
 
-  <script src="js/levels.js?v=f06b3af62f"></script>
-  <script src="js/engine.js?v=f06b3af62f"></script>
-  <script src="js/script.js?v=f06b3af62f"></script>
+  <script src="js/levels.js?v=944c9a6bce"></script>
+  <script src="js/engine.js?v=944c9a6bce"></script>
+  <script src="js/script.js?v=944c9a6bce"></script>
 </body></html>

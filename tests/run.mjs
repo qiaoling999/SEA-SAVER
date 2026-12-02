@@ -112,7 +112,6 @@ const LEGACY_V2 = [
 // 2-2 地圖：礁石 C3 F4 G5 E6 H3 D4 G7；處理區 G1、B1；洋流第 1 回合 ↑、2 →、3 ↑、4 ←，之後循環。
 const L2V3 = [
   ...L2.map((id, i) => ({ name: `l2v3-${id}-play`, level: id, seed: 7000 + i * 29, turns: 14, kind: "play", trackPauses: true })),
-  { name: "l2v3-2-2-deck", level: "2-2", seed: 7222, turns: 12, kind: "deck", trackPauses: true },
   { name: "l2v3-reef-rules", level: "2-2", seed: 31, kind: "script", trackPauses: true, actions: [
     // 1. 主動撞礁停在原格；2. 撞礁後仍可轉向、移動（第 1 回合 ↑：F7 漂到 F6）
     { setup: { ship: { x: 5, y: 8, dir: "up" }, wastes: NO_WASTE }, run: ["forward", "forward", "turnRight", "forward"],
@@ -126,9 +125,9 @@ const L2V3 = [
     // 5. 多個條件不成立（撞礁、撞礁、右側沒有海廢）只暫停一次，之後轉向前進正常（第 4 回合 ←：E5 漂到 D5）
     { run: ["forward", "forward", "pickup", "turnLeft", "forward"],
       expect: { ship: "D5:left", statuses: ["warn", "warn", "warn", "ok", "ok"], pauses: 1, reefHits: 4, forecastNow: ["第 5 回合", "往上"] } },
-    // 3. 洋流（↑）推向 D4 礁石 → 停在 D5；預判問小船且與實際一致
+    // 3. 洋流（↑）推向 D4 礁石 → 停在 D5；預測模擬與實際一致（階段 3 起不顯示預判，改由 simCheck 核對）
     { run: ["turnRight"],
-      expect: { ship: "D5:up", statuses: ["ok"], pauses: 0, currentReefBlocks: 2, predTarget: "ship", predMatch: true, forecastNow: ["第 6 回合", "往右"] } },
+      expect: { ship: "D5:up", statuses: ["ok"], pauses: 0, currentReefBlocks: 2, forecastNow: ["第 6 回合", "往右"] } },
     // 8. 出界停在原格，後續指令正常（第 6 回合 →：A4 漂到 B4）
     { setup: { ship: { x: 1, y: 5, dir: "left" } }, run: ["forward", "turnRight", "forward"],
       expect: { ship: "B4:up", statuses: ["warn", "ok", "ok"], pauses: 1 } },
@@ -190,6 +189,9 @@ const L2V3 = [
     { setup: { ship: { x: 5, y: 7, dir: "up" }, wastes: [[5, 8, "bottle"]] }, run: ["turnLeft", "turnRight"],
       expect: { ship: "E7:up", wastes: ["E8"] } },
   ] },
+  // 階段 3：指令卡按鈕操作（全部透過真的點擊畫面）：RUN、等待一回合、指令編輯、預判移除、大量指令、停止執行、L1 版面不受影響
+  { name: "l2s3-ui-2-2", level: "2-2", seed: 41, kind: "ui" },
+  { name: "l2s3-ui-2-1", level: "2-1", seed: 42, kind: "ui" },
   { name: "l2v3-warn-types", level: "2-2", seed: 33, kind: "script", trackPauses: true, actions: [
     // 海廢擋住、出界、右側沒有海廢：各自記錄，只暫停 1 次。回合結束 E7 寶特瓶被 E6 礁石擋住、小船被寶特瓶擋住
     { setup: { ship: { x: 5, y: 8, dir: "up" }, wastes: [[5, 7, "bottle"]] }, run: ["forward", "backward", "pickup", "turnLeft"],
@@ -339,6 +341,12 @@ async function doAction(page, act, sc) {
     if (sc.trackPauses) rec.pauses = pauseCount;
     rec.steps = await page.evaluate(() => __T.lastSteps());
     rec.prediction = await page.evaluate(() => __T.lastPrediction());
+  } else if (act.wait || (act.swap && await page.evaluate(() => isBtnMode()))) {
+    // Level 2（階段 3 起）：「等待一回合」（舊基準裡的換牌回合也改成等待）→ 確認視窗 → 只有洋流推動
+    await page.click("#btn-wait");
+    await page.click("#wait-ok");
+    rec.timeout = !(await waitTurn(page)) || undefined;
+    rec.waited = true;
   } else if (act.swap) {
     await page.evaluate(idx => { toggleSwap(); idx.forEach(i => swapSel.add(cards.hand[i].id)); renderCards(); }, act.swap);
     await page.click("#btn-swap");
@@ -386,6 +394,82 @@ async function doAction(page, act, sc) {
   return rec;
 }
 
+// ---------- 階段 3：Level 2 指令卡介面操作測試（真的點擊；每一步依規格檢查） ----------
+async function uiScenario(page) {
+  const recs = [];
+  const st = () => page.evaluate(() => ({
+    program: __T.programSpec(), sel: selIdx, runEnabled: !document.getElementById("btn-run").disabled,
+    waitEnabled: !document.getElementById("btn-wait").disabled, turn: state.turns, waits: state.waitCount, runs: records.runCount,
+    predHidden: document.getElementById("pred-card").hidden, runLockHidden: document.getElementById("run-lock").hidden,
+    picking: document.getElementById("board").classList.contains("picking"),
+    handVisible: getComputedStyle(document.querySelector(".b-hand")).display !== "none",
+    cardsVisible: getComputedStyle(document.querySelector(".b-btncards")).display !== "none",
+    swapVisible: !!document.getElementById("btn-swap").offsetParent,
+    progInSide: !!document.querySelector("aside.side section.prog"),
+    tools: Object.fromEntries(["up", "down", "del", "undo", "clear"].map(k => [k, !document.getElementById("pt-" + k).disabled])),
+    hintTitle: document.getElementById("hint-title").textContent, forecast: document.getElementById("fc-now").textContent,
+    ship: `${cellName(state.ship.x, state.ship.y)}:${state.ship.dir}`, slots: document.querySelectorAll("#program .bslot[data-path]").length,
+    imgs: [...document.querySelectorAll("#btn-cards img")].map(i => i.complete && i.naturalWidth === 400 && i.naturalHeight === 460).every(Boolean),
+  }));
+  const card = t => page.click(`#btn-cards [data-btn="${t}"]`);
+  const tool = k => page.click(`#pt-${k}`);
+  const slot = i => page.click(`#program [data-path="${i}"]`);
+  page.setDefaultTimeout(8000);
+  async function step(name, fn, expect) {
+    const bad = [];
+    if (fn) { try { await fn(); } catch (e) { bad.push(`操作失敗：${String(e.message).split("\n")[0]}`); } }
+    const got = await st();
+    for (const [k, v] of Object.entries(expect || {})) {
+      const g = k.split(".").reduce((o, x) => o == null ? o : o[x], got);
+      if (JSON.stringify(g) !== JSON.stringify(v)) bad.push(`${k}：規格 ${JSON.stringify(v)}，實際 ${JSON.stringify(g)}`);
+    }
+    recs.push({ action: { ui: name }, state: got, expectFail: bad.length ? bad : undefined });
+  }
+  const lv = await page.evaluate(() => LEVEL.id);
+  await step("進入關卡：指令卡、沒有手牌與預判", null, { program: [], runEnabled: false, waitEnabled: true, predHidden: true, runLockHidden: true, picking: false,
+    handVisible: false, cardsVisible: true, swapVisible: false, progInSide: true, imgs: true, "tools.undo": false, "tools.clear": false, "tools.del": false });
+  await step("只放 1 個拾取也可以 RUN", () => card("pickup"), { program: ["pickup"], runEnabled: true });
+  await step("清除全部 → 不能 RUN", () => tool("clear"), { program: [], runEnabled: false, "tools.undo": true });
+  await step("復原 → 拾取回來", () => tool("undo"), { program: ["pickup"], runEnabled: true });
+  await step("同一張卡可以重複點", async () => { await tool("clear"); for (const t of ["forward", "forward", "turnRight", "forward", "unload"]) await card(t); },
+    { program: ["forward", "forward", "turnRight", "forward", "unload"], slots: 5 });
+  await step("選取第 3 個（右轉）", () => slot(2), { sel: 2, "tools.up": true, "tools.down": true, "tools.del": true });
+  await step("往前移", () => tool("up"), { program: ["forward", "turnRight", "forward", "forward", "unload"], sel: 1 });
+  await step("往前移到第 1 個 → 不能再往前", () => tool("up"), { program: ["turnRight", "forward", "forward", "forward", "unload"], sel: 0, "tools.up": false });
+  await step("往後移", () => tool("down"), { program: ["forward", "turnRight", "forward", "forward", "unload"], sel: 1 });
+  await step("刪除", () => tool("del"), { program: ["forward", "forward", "forward", "unload"], sel: 1 });
+  await step("復原刪除", () => tool("undo"), { program: ["forward", "turnRight", "forward", "forward", "unload"], sel: 1 });
+  await step("再點一次取消選取", () => slot(1), { sel: null, "tools.del": false, "tools.up": false });
+  await step("改成要測的程式", async () => { await tool("clear"); for (const t of ["turnLeft", "turnRight"]) await card(t); }, { program: ["turnLeft", "turnRight"] });
+  // 等待一回合：取消 → 沒變；確認 → 回合 +1、程式保留、預報換下一回合
+  const before = await st();
+  await step("等待一回合 → 取消", async () => { await page.click("#btn-wait"); await page.click("#wait-cancel"); }, { turn: before.turn, waits: 0, program: ["turnLeft", "turnRight"] });
+  await step("等待一回合 → 確認（程式保留、不執行）", async () => { await page.click("#btn-wait"); await page.click("#wait-ok"); await waitTurn(page); },
+    { turn: before.turn + 1, waits: 1, runs: 0, program: ["turnLeft", "turnRight"], hintTitle: "本回合結束（等待）", runEnabled: true });
+  // 第一次 RUN：不需要預判
+  await step("第一次 RUN（不需要預判）→ 執行完程式清空", async () => { await page.click("#btn-run"); await waitTurn(page); },
+    { turn: before.turn + 2, runs: 1, waits: 1, program: [], runEnabled: false, predHidden: true, "tools.undo": true });
+  await step("復原 → 找回剛剛執行的程式", () => tool("undo"), { program: ["turnLeft", "turnRight"], runEnabled: true });
+  // 大量指令：超過 30 個 → 提醒一次（不禁止）；RUN 中可以停止
+  await step("加到 31 個指令 → 出現提醒、仍可 RUN", async () => { await tool("clear"); for (let i = 0; i < 31; i++) await card(i % 2 ? "turnRight" : "turnLeft"); },
+    { slots: 31, hintTitle: "程式變長了", runEnabled: true });
+  await step("提醒只出現一次（再加一張不會再跳出）", async () => { await page.evaluate(() => showHint("", "提示", DEFAULT_HINT)); await card("turnLeft"); }, { slots: 32, hintTitle: "提示" });
+  await step("RUN 後按停止執行 → 後面不執行、回合照常結束", async () => {
+    await page.click("#btn-run");
+    await page.waitForFunction(() => document.querySelectorAll("#program .bslot.done").length >= 3, null, { timeout: 20000 });
+    await page.click("#btn-stop"); await waitTurn(page);
+  }, { runs: 2, turn: before.turn + 3, program: [] });
+  const last = await page.evaluate(() => (records.runHistory[0] && records.runHistory[0].steps || []).map(s => s.status));
+  recs.push({ action: { ui: "停止後的執行紀錄" }, state: { executed: last.filter(x => x === "ok").length, skipped: last.filter(x => x === "skipped").length },
+    expectFail: last.length === 32 && last.filter(x => x === "skipped").length >= 1 && last.filter(x => x === "ok").length >= 3 ? undefined : [`停止後應有已執行與未執行的指令，實際 ${JSON.stringify(last)}`] });
+  // Level 1 版面不受影響，切回來仍是指令卡版面
+  await step("切到 Level 1-1：手牌版面、程式區回到地圖下方", () => page.evaluate(() => switchLevel("1-1")),
+    { handVisible: true, cardsVisible: false, swapVisible: true, progInSide: false });
+  await step(`切回 ${lv}：指令卡版面`, async () => { await page.evaluate(l => switchLevel(l), lv); await closeOverlays(page); },
+    { handVisible: false, cardsVisible: true, progInSide: true, program: [], predHidden: true, turn: 0 });
+  return recs;
+}
+
 async function runScenario(sc, baseline) {
   const { ctx, page, errors } = await openLevel(sc);
   const out = { name: sc.name, level: sc.level, seed: sc.seed, turns: [] };
@@ -398,6 +482,7 @@ async function runScenario(sc, baseline) {
       });
       return out;
     }
+    if (sc.kind === "ui") { out.turns = await uiScenario(page); return out; }
     const info = await page.evaluate(() => ({ hasLoop: !!(LEVEL.deck && LEVEL.deck.loop), untangle: !!(LEVEL.untangleTool || (LEVEL.deck && LEVEL.deck.untangle)) }));
     out.opening = await page.evaluate(() => __T.cardsState());
     const r = rng(sc.seed * 7 + 3);
@@ -411,7 +496,7 @@ async function runScenario(sc, baseline) {
           const hand = await page.evaluate(() => cards.hand.length);
           if (x < 0.25) act = { swap: [...new Set([Math.floor(r() * hand), Math.floor(r() * hand)])].sort() };
           else act = { handRun: [...new Set(Array.from({ length: 1 + Math.floor(r() * hand) }, () => Math.floor(r() * hand)))], cmds: r() < 0.4 ? ["pickup"] : [] };
-        } else if (x < 0.1) act = { swap: [0] };
+        } else if (x < 0.1) act = (await page.evaluate(() => isBtnMode())) ? { wait: true } : { swap: [0] };
         else if (x < 0.75) {
           const b = await page.evaluate(v => __T.botSpec(v), r());
           act = { run: b ? loopify(b, info) : randomSpec(r, info) };
@@ -455,7 +540,8 @@ for (const sc of scenarios) {
   const exFail = (res.turns || []).map((t, k) => t.expectFail ? `第 ${k + 1} 回合 ${t.expectFail.join("；")}` : null).filter(Boolean);
   if (exFail.length) { status = "FAIL"; detail = "不符合規格：\n      " + exFail.join("\n      "); }
   if ((res.turns || []).some(t => t.simCheck && !t.simCheck.match) && sc.name.startsWith("l2v3")) { status = "FAIL"; detail = (detail ? detail + "\n    " : "") + "預判模擬與實際執行不一致"; }
-  if (UPDATE) { if (status === "ok") fs.writeFileSync(file, JSON.stringify(res, null, 1)); status = status === "ok" ? "基準已更新" : status; }
+  if (sc.kind === "ui") { /* 介面操作測試：每一步依規格檢查（expectFail），不需要基準檔 */ }
+  else if (UPDATE) { if (status === "ok") fs.writeFileSync(file, JSON.stringify(res, null, 1)); status = status === "ok" ? "基準已更新" : status; }
   else if (!base) { status = "FAIL"; detail = detail ? detail + "\n    （另外：沒有基準檔，請先執行 --update）" : "沒有基準檔，請先執行 --update"; }
   else if (status === "ok") {
     // 比對遊戲結果；turns[].sim 是測試工具的內部暫存（舊基準在無法 RUN 的回合誤存），不參與比對
@@ -466,7 +552,8 @@ for (const sc of scenarios) {
   if (status === "FAIL") failed++;
   // 覆蓋率統計
   for (const t of res.turns || []) {
-    if (t.action.swap) coverage.swaps++; else if (!t.skipped) coverage.runs++;
+    if (t.action.ui) continue;
+    if (t.action.swap || t.waited) coverage.swaps++; else if (!t.skipped) coverage.runs++;
     for (const [label, st] of t.steps || []) {
       coverage.steps[st] = (coverage.steps[st] || 0) + 1;
       if (st === "ok" && label === "拾取") coverage.pickups++;
@@ -485,7 +572,7 @@ await browser.close(); server.close();
 
 const cov = [
   "", "── 覆蓋情形 ──",
-  `RUN ${coverage.runs} 次、換牌 ${coverage.swaps} 次`,
+  `RUN ${coverage.runs} 次、換牌／等待一回合 ${coverage.swaps} 次`,
   `步驟狀態：${Object.entries(coverage.steps).map(([k, v]) => `${k} ${v}`).join("、")}`,
   `成功拾取 ${coverage.pickups}、成功卸載 ${coverage.unloadsOk}、完整迴圈 ${coverage.loops}、解纏 ${coverage.untangles}`,
   `預判作答 ${coverage.predictions}（命中 ${coverage.predMatch}）`,

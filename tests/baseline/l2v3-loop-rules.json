@@ -62,7 +62,7 @@
     "turnRight",
     "forward"
    ],
-   "answer": "E7",
+   "answer": null,
    "pauses": 1,
    "steps": [
     [
@@ -86,15 +86,7 @@
      "ok"
     ]
    ],
-   "prediction": {
-    "no": 1,
-    "kind": "wasteAfter",
-    "status": "answered",
-    "predicted": "E7",
-    "actual": "F6",
-    "match": false,
-    "targetId": "ship"
-   },
+   "prediction": null,
    "outcome": {
     "turn": 1,
     "ship": "F6:right",
@@ -115,6 +107,7 @@
     "completed": false,
     "completedStats": null,
     "hintTitle": "本回合結束",
+    "waitCount": 0,
     "reefHits": 2,
     "currentReefBlocks": 0,
     "warnCount": 2,
@@ -193,7 +186,7 @@
     "turnRight",
     "forward"
    ],
-   "answer": "B8",
+   "answer": null,
    "pauses": 1,
    "steps": [
     [
@@ -217,15 +210,7 @@
      "ok"
     ]
    ],
-   "prediction": {
-    "no": 2,
-    "kind": "wasteAfter",
-    "status": "answered",
-    "predicted": "B8",
-    "actual": "D7",
-    "match": false,
-    "targetId": "ship"
-   },
+   "prediction": null,
    "outcome": {
     "turn": 2,
     "ship": "D7:right",
@@ -254,6 +239,7 @@
     "completed": false,
     "completedStats": null,
     "hintTitle": "本回合結束",
+    "waitCount": 0,
     "reefHits": 2,
     "currentReefBlocks": 0,
     "warnCount": 3,
@@ -330,7 +316,7 @@
     },
     "forward"
    ],
-   "answer": "A8",
+   "answer": null,
    "pauses": 1,
    "steps": [
     [
@@ -358,15 +344,7 @@
      "ok"
     ]
    ],
-   "prediction": {
-    "no": 3,
-    "kind": "wasteAfter",
-    "status": "answered",
-    "predicted": "A8",
-    "actual": "B6",
-    "match": false,
-    "targetId": "ship"
-   },
+   "prediction": null,
    "outcome": {
     "turn": 3,
     "ship": "B6:right",
@@ -387,6 +365,7 @@
     "completed": false,
     "completedStats": null,
     "hintTitle": "本回合結束",
+    "waitCount": 0,
     "reefHits": 2,
     "currentReefBlocks": 0,
     "warnCount": 4,
@@ -452,7 +431,7 @@
     },
     "turnLeft"
    ],
-   "answer": "H8",
+   "answer": null,
    "pauses": 0,
    "steps": [
     [
@@ -472,15 +451,7 @@
      "ok"
     ]
    ],
-   "prediction": {
-    "no": 4,
-    "kind": "wasteAfter",
-    "status": "answered",
-    "predicted": "H8",
-    "actual": "G6",
-    "match": false,
-    "targetId": "ship"
-   },
+   "prediction": null,
    "outcome": {
     "turn": 4,
     "ship": "G6:left",
@@ -501,6 +472,7 @@
     "completed": false,
     "completedStats": null,
     "hintTitle": "本回合結束",
+    "waitCount": 0,
     "reefHits": 2,
     "currentReefBlocks": 0,
     "warnCount": 4,
@@ -517,14 +489,8 @@
   }
  ],
  "opening": {
-  "hand": [
-   "forward",
-   "turnRight",
-   "turnRight",
-   "forward",
-   "turnLeft"
-  ],
-  "draw": 20,
+  "hand": [],
+  "draw": 0,
   "discard": 0
  },
  "errors": []

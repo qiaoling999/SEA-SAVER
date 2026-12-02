@@ -9,6 +9,7 @@
      0
     ]
    },
+   "waited": true,
    "outcome": {
     "turn": 1,
     "ship": "E8:up",
@@ -82,10 +83,11 @@
     "untangles": 0,
     "shipUntangles": 0,
     "execCount": 0,
-    "swapCount": 1,
+    "swapCount": 0,
     "completed": false,
     "completedStats": null,
-    "hintTitle": "本回合結束",
+    "hintTitle": "本回合結束（等待）",
+    "waitCount": 1,
     "reefHits": 0,
     "currentReefBlocks": 0,
     "warnCount": 0,
@@ -108,7 +110,7 @@
     "backward",
     "turnLeft"
    ],
-   "answer": "E8",
+   "answer": null,
    "pauses": 1,
    "steps": [
     [
@@ -120,15 +122,7 @@
      "ok"
     ]
    ],
-   "prediction": {
-    "no": 1,
-    "kind": "wasteAfter",
-    "status": "answered",
-    "predicted": "E8",
-    "actual": "E8",
-    "match": true,
-    "targetId": "ship"
-   },
+   "prediction": null,
    "outcome": {
     "turn": 2,
     "ship": "E8:left",
@@ -202,10 +196,11 @@
     "untangles": 0,
     "shipUntangles": 0,
     "execCount": 2,
-    "swapCount": 1,
+    "swapCount": 0,
     "completed": false,
     "completedStats": null,
     "hintTitle": "本回合結束",
+    "waitCount": 1,
     "reefHits": 0,
     "currentReefBlocks": 1,
     "warnCount": 1,
@@ -245,7 +240,7 @@
     "forward",
     "pickup"
    ],
-   "answer": "A2",
+   "answer": null,
    "pauses": 0,
    "steps": [
     [
@@ -277,15 +272,7 @@
      "ok"
     ]
    ],
-   "prediction": {
-    "no": 2,
-    "kind": "wasteAfter",
-    "status": "unanswered",
-    "predicted": null,
-    "actual": "C4",
-    "match": null,
-    "targetId": 0
-   },
+   "prediction": null,
    "outcome": {
     "turn": 3,
     "ship": "C5:up",
@@ -354,10 +341,11 @@
     "untangles": 0,
     "shipUntangles": 0,
     "execCount": 8,
-    "swapCount": 1,
+    "swapCount": 0,
     "completed": false,
     "completedStats": null,
     "hintTitle": "本回合結束",
+    "waitCount": 1,
     "reefHits": 0,
     "currentReefBlocks": 1,
     "warnCount": 1,
@@ -383,7 +371,7 @@
     "turnLeft",
     "pickup"
    ],
-   "answer": "C5",
+   "answer": null,
    "pauses": 0,
    "steps": [
     [
@@ -395,15 +383,7 @@
      "ok"
     ]
    ],
-   "prediction": {
-    "no": 3,
-    "kind": "wasteAfter",
-    "status": "answered",
-    "predicted": "C5",
-    "actual": "C4",
-    "match": false,
-    "targetId": "ship"
-   },
+   "prediction": null,
    "outcome": {
     "turn": 4,
     "ship": "C4:left",
@@ -466,10 +446,11 @@
     "untangles": 0,
     "shipUntangles": 0,
     "execCount": 10,
-    "swapCount": 1,
+    "swapCount": 0,
     "completed": false,
     "completedStats": null,
     "hintTitle": "本回合結束",
+    "waitCount": 1,
     "reefHits": 0,
     "currentReefBlocks": 1,
     "warnCount": 1,
@@ -507,7 +488,7 @@
     "backward",
     "turnLeft"
    ],
-   "answer": "H1",
+   "answer": null,
    "pauses": 0,
    "steps": [
     [
@@ -535,15 +516,7 @@
      "ok"
     ]
    ],
-   "prediction": {
-    "no": 4,
-    "kind": "wasteAfter",
-    "status": "answered",
-    "predicted": "H1",
-    "actual": "A1",
-    "match": false,
-    "targetId": 2
-   },
+   "prediction": null,
    "outcome": {
     "turn": 5,
     "ship": "D1:right",
@@ -606,10 +579,11 @@
     "untangles": 0,
     "shipUntangles": 0,
     "execCount": 15,
-    "swapCount": 1,
+    "swapCount": 0,
     "completed": false,
     "completedStats": null,
     "hintTitle": "本回合結束",
+    "waitCount": 1,
     "reefHits": 0,
     "currentReefBlocks": 1,
     "warnCount": 1,
@@ -630,6 +604,7 @@
      0
     ]
    },
+   "waited": true,
    "outcome": {
     "turn": 6,
     "ship": "D2:right",
@@ -692,10 +667,11 @@
     "untangles": 0,
     "shipUntangles": 0,
     "execCount": 15,
-    "swapCount": 2,
+    "swapCount": 0,
     "completed": false,
     "completedStats": null,
-    "hintTitle": "本回合結束",
+    "hintTitle": "本回合結束（等待）",
+    "waitCount": 2,
     "reefHits": 0,
     "currentReefBlocks": 1,
     "warnCount": 1,
@@ -728,7 +704,7 @@
     "turnRight",
     "pickup"
    ],
-   "answer": "D2",
+   "answer": null,
    "pauses": 0,
    "steps": [
     [
@@ -752,15 +728,7 @@
      "ok"
     ]
    ],
-   "prediction": {
-    "no": 5,
-    "kind": "wasteAfter",
-    "status": "answered",
-    "predicted": "D2",
-    "actual": "C2",
-    "match": false,
-    "targetId": "ship"
-   },
+   "prediction": null,
    "outcome": {
     "turn": 7,
     "ship": "C2:down",
@@ -811,10 +779,11 @@
     "untangles": 0,
     "shipUntangles": 0,
     "execCount": 19,
-    "swapCount": 2,
+    "swapCount": 0,
     "completed": false,
     "completedStats": null,
     "hintTitle": "本回合結束",
+    "waitCount": 2,
     "reefHits": 0,
     "currentReefBlocks": 1,
     "warnCount": 1,
@@ -852,7 +821,7 @@
     },
     "forward"
    ],
-   "answer": "G5",
+   "answer": null,
    "pauses": 0,
    "steps": [
     [
@@ -880,15 +849,7 @@
      "ok"
     ]
    ],
-   "prediction": {
-    "no": 6,
-    "kind": "wasteAfter",
-    "status": "unanswered",
-    "predicted": null,
-    "actual": "F1",
-    "match": null,
-    "targetId": "ship"
-   },
+   "prediction": null,
    "outcome": {
     "turn": 8,
     "ship": "F1:right",
@@ -939,10 +900,11 @@
     "untangles": 0,
     "shipUntangles": 0,
     "execCount": 24,
-    "swapCount": 2,
+    "swapCount": 0,
     "completed": false,
     "completedStats": null,
     "hintTitle": "本回合結束",
+    "waitCount": 2,
     "reefHits": 0,
     "currentReefBlocks": 1,
     "warnCount": 1,
@@ -963,6 +925,7 @@
      0
     ]
    },
+   "waited": true,
    "outcome": {
     "turn": 9,
     "ship": "E1:right",
@@ -1013,10 +976,11 @@
     "untangles": 0,
     "shipUntangles": 0,
     "execCount": 24,
-    "swapCount": 3,
+    "swapCount": 0,
     "completed": false,
     "completedStats": null,
-    "hintTitle": "本回合結束",
+    "hintTitle": "本回合結束（等待）",
+    "waitCount": 3,
     "reefHits": 0,
     "currentReefBlocks": 1,
     "warnCount": 1,
@@ -1041,7 +1005,7 @@
     "turnLeft",
     "unload"
    ],
-   "answer": "E1",
+   "answer": null,
    "pauses": 0,
    "steps": [
     [
@@ -1057,15 +1021,7 @@
      "ok"
     ]
    ],
-   "prediction": {
-    "no": 7,
-    "kind": "wasteAfter",
-    "status": "answered",
-    "predicted": "E1",
-    "actual": "F1",
-    "match": false,
-    "targetId": "ship"
-   },
+   "prediction": null,
    "outcome": {
     "turn": 10,
     "ship": "F1:up",
@@ -1115,10 +1071,11 @@
     "untangles": 0,
     "shipUntangles": 0,
     "execCount": 27,
-    "swapCount": 3,
+    "swapCount": 0,
     "completed": false,
     "completedStats": null,
     "hintTitle": "本回合結束",
+    "waitCount": 3,
     "reefHits": 0,
     "currentReefBlocks": 1,
     "warnCount": 1,
@@ -1156,7 +1113,7 @@
     },
     "turnLeft"
    ],
-   "answer": "F4",
+   "answer": null,
    "pauses": 1,
    "steps": [
     [
@@ -1184,15 +1141,7 @@
      "ok"
     ]
    ],
-   "prediction": {
-    "no": 8,
-    "kind": "wasteAfter",
-    "status": "unanswered",
-    "predicted": null,
-    "actual": "F1",
-    "match": null,
-    "targetId": "ship"
-   },
+   "prediction": null,
    "outcome": {
     "turn": 11,
     "ship": "F1:right",
@@ -1242,10 +1191,11 @@
     "untangles": 0,
     "shipUntangles": 0,
     "execCount": 32,
-    "swapCount": 3,
+    "swapCount": 0,
     "completed": false,
     "completedStats": null,
     "hintTitle": "本回合結束",
+    "waitCount": 3,
     "reefHits": 0,
     "currentReefBlocks": 1,
     "warnCount": 3,
@@ -1269,7 +1219,7 @@
    "entered": [
     "turnRight"
    ],
-   "answer": "F1",
+   "answer": null,
    "pauses": 0,
    "steps": [
     [
@@ -1277,15 +1227,7 @@
      "ok"
     ]
    ],
-   "prediction": {
-    "no": 9,
-    "kind": "wasteAfter",
-    "status": "unanswered",
-    "predicted": null,
-    "actual": "F5",
-    "match": null,
-    "targetId": 1
-   },
+   "prediction": null,
    "outcome": {
     "turn": 12,
     "ship": "F2:down",
@@ -1335,10 +1277,11 @@
     "untangles": 0,
     "shipUntangles": 0,
     "execCount": 33,
-    "swapCount": 3,
+    "swapCount": 0,
     "completed": false,
     "completedStats": null,
     "hintTitle": "本回合結束",
+    "waitCount": 3,
     "reefHits": 0,
     "currentReefBlocks": 1,
     "warnCount": 3,
@@ -1376,7 +1319,7 @@
     },
     "backward"
    ],
-   "answer": "F2",
+   "answer": null,
    "pauses": 0,
    "steps": [
     [
@@ -1404,15 +1347,7 @@
      "ok"
     ]
    ],
-   "prediction": {
-    "no": 10,
-    "kind": "wasteAfter",
-    "status": "answered",
-    "predicted": "F2",
-    "actual": "D1",
-    "match": false,
-    "targetId": "ship"
-   },
+   "prediction": null,
    "outcome": {
     "turn": 13,
     "ship": "D1:right",
@@ -1462,10 +1397,11 @@
     "untangles": 0,
     "shipUntangles": 0,
     "execCount": 38,
-    "swapCount": 3,
+    "swapCount": 0,
     "completed": false,
     "completedStats": null,
     "hintTitle": "本回合結束",
+    "waitCount": 3,
     "reefHits": 0,
     "currentReefBlocks": 1,
     "warnCount": 3,
@@ -1499,7 +1435,7 @@
      ]
     }
    ],
-   "answer": "G5",
+   "answer": null,
    "pauses": 0,
    "steps": [
     [
@@ -1523,15 +1459,7 @@
      "ok"
     ]
    ],
-   "prediction": {
-    "no": 11,
-    "kind": "wasteAfter",
-    "status": "unanswered",
-    "predicted": null,
-    "actual": "H1",
-    "match": null,
-    "targetId": "ship"
-   },
+   "prediction": null,
    "outcome": {
     "turn": 14,
     "ship": "H1:right",
@@ -1581,10 +1509,11 @@
     "untangles": 0,
     "shipUntangles": 0,
     "execCount": 42,
-    "swapCount": 3,
+    "swapCount": 0,
     "completed": false,
     "completedStats": null,
     "hintTitle": "本回合結束",
+    "waitCount": 3,
     "reefHits": 0,
     "currentReefBlocks": 1,
     "warnCount": 3,
@@ -1601,14 +1530,8 @@
   }
  ],
  "opening": {
-  "hand": [
-   "loop",
-   "forward",
-   "turnRight",
-   "turnLeft",
-   "loop"
-  ],
-  "draw": 20,
+  "hand": [],
+  "draw": 0,
   "discard": 0
  },
  "errors": []

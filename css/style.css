@@ -1582,3 +1582,84 @@ body[data-theme="wind"] #game-screen .top{background:linear-gradient(135deg,#243
 .forecast .fc b{font-size:15px}
 .forecast .fc.now{background:#2a9d8f;color:#fff;box-shadow:0 3px 0 #1d6f66}
 .forecast .fc.next{border-style:dashed;background:#effaf8}
+
+/* ===== Level 2（階段 3）：指令卡按鈕輸入（body[data-input="buttons"]）；Level 1、3 不受影響 ===== */
+.b-btncards,#btn-wait,#btn-stop,.prog-tools,.btn-only{display:none}
+body[data-input="buttons"] .btn-only{display:inline}
+body[data-input="buttons"] .cards-only{display:none}
+body[data-input="buttons"] .b-hand,body[data-input="buttons"] .b-cmd{display:none}
+body[data-input="buttons"] .b-btncards{display:block}
+/* 桌機：右側操作欄加寬（指令卡可六張一列、圖上的字清楚）；地圖依視窗高度縮放 */
+@media (min-width:1180px){body[data-input="buttons"] .game{grid-template-columns:minmax(0,.92fr) minmax(360px,1.08fr)}}
+@media (min-width:861px){body[data-input="buttons"] .main-col .board,body[data-input="buttons"] .main-col .shore,body[data-input="buttons"] .main-col .board-cols{max-width:clamp(340px,calc(100vh - 340px),600px)}}
+/* 任務與洋流預報：保持清楚，但精簡空間 */
+body[data-input="buttons"] .b-mission{padding:10px 12px}
+body[data-input="buttons"] .b-mission p{font-size:14px;line-height:1.55}
+body[data-input="buttons"] .b-mission .fold{margin-top:6px}
+/* 指令卡：正式圖片完整比例（400×460），不裁切、不加字 */
+.b-btncards{container-type:inline-size}
+.b-btncards h2{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin:0 0 6px}
+.b-btncards h2 small{font-size:12px;color:var(--ink-soft);font-weight:700}
+.btn-cards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px 8px}
+.bc-group{display:contents}
+.bcard{aspect-ratio:400/460;width:100%;max-width:118px;justify-self:center;padding:0;border:0;background:none;cursor:pointer;border-radius:22%;
+  -webkit-tap-highlight-color:transparent;touch-action:manipulation;transition:transform .1s ease,filter .1s ease}
+.bcard img{display:block;width:100%;height:100%;object-fit:contain;pointer-events:none;user-select:none;-webkit-user-drag:none;filter:drop-shadow(0 3px 3px rgba(10,50,80,.28))}
+.bcard:hover:not(:disabled){transform:translateY(-2px)}
+.bcard:active:not(:disabled){transform:translateY(2px) scale(.97)}
+.bcard:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+.bcard:disabled{opacity:.5;cursor:not-allowed}
+/* 4＋2：作業卡（拾取、卸載）在第二列，和移動卡分開 */
+.bc-work .bcard:first-child{grid-column:1}
+.bc-note{margin:6px 0 0;font-size:12px;color:var(--ink-soft);line-height:1.5}
+/* 很寬時（例如平板直向單欄）六張一列；卡片至少約 100px 寬，圖上的字才清楚 */
+@container (min-width:560px){
+  .btn-cards{grid-template-columns:repeat(4,minmax(0,1fr)) 6px repeat(2,minmax(0,1fr))}
+  .bc-work .bcard:first-child{grid-column:6}
+  .bc-work{border-left:0}
+}
+/* 程式排列區（右側欄） */
+body[data-input="buttons"] .prog{display:block;padding:10px 12px;border-radius:var(--r)}
+body[data-input="buttons"] .prog-head{align-items:center}
+body[data-input="buttons"] .prog-head h2{margin:0;font-size:16px}
+body[data-input="buttons"] .turn-tip{display:none}
+body[data-input="buttons"] .prog-tools{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
+.prog-tools button{font:inherit;font-size:13px;font-weight:700;min-height:40px;padding:0 10px;border-radius:10px;border:2px solid var(--line);background:#fff;color:var(--ink);cursor:pointer;touch-action:manipulation}
+.prog-tools button.danger{color:#b3261e}
+.prog-tools button:disabled{opacity:.4;cursor:not-allowed}
+.prog-tools button:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+/* 指令區：固定高度，超出時在區內捲動（不撐大版面） */
+body[data-input="buttons"] .track{display:flex;flex-wrap:wrap;align-content:flex-start;gap:12px 10px;overflow-x:hidden;overflow-y:auto;
+  height:168px;padding:12px 8px 8px 10px;background:var(--panel);border:2px dashed var(--line);border-radius:12px;scroll-snap-type:none;overscroll-behavior:contain}
+.bslot{position:relative;flex:0 0 58px;aspect-ratio:400/460;padding:0;border:0;background:none;border-radius:14px;cursor:pointer;font:inherit;touch-action:manipulation}
+.bslot img{display:block;width:100%;height:100%;object-fit:contain;pointer-events:none;user-select:none}
+.bslot .bno{position:absolute;left:-7px;top:-8px;z-index:2;min-width:22px;height:22px;padding:0 5px;border-radius:11px;background:var(--ink);color:#fff;
+  font-family:var(--f-num);font-size:12px;font-weight:600;line-height:22px;text-align:center;box-shadow:0 1px 2px rgba(0,0,0,.3);font-variant-numeric:tabular-nums}
+.bslot.next{border:2px dashed #9cc7d4;background:#fff;cursor:default}
+.bslot.next .bno{background:#9cc7d4}
+.bslot.sel{outline:3px solid var(--sun);outline-offset:2px}
+.bslot.active{outline:3px solid #2a9d8f;outline-offset:2px;transform:translateY(-3px)}
+.bslot.done{opacity:.55}
+.bslot.warn{outline:3px solid #ef8a73;outline-offset:2px}
+.bslot.skipped{opacity:.3}
+.bslot .badge{position:absolute;right:-6px;top:-8px;z-index:2;width:20px;height:20px;border-radius:50%;background:#b3261e;color:#fff;font-size:13px;font-weight:700;line-height:20px;text-align:center}
+.bslot:disabled{cursor:default}
+.bslot:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+/* RUN／停止／等待一回合：同一列 */
+body[data-input="buttons"] .actions{display:grid;grid-template-columns:2fr 1fr;gap:8px;margin-top:8px;min-width:0}
+body[data-input="buttons"] .actions .btn.run{min-height:60px;height:auto;font-size:24px;padding:8px 12px;grid-column:1;grid-row:1}
+body[data-input="buttons"] #btn-stop:not([hidden]){display:block;grid-column:1;grid-row:1;position:relative;min-height:60px;font-size:18px;background:#ffe3dd;color:#b3261e;border:2px solid #ef8a73;z-index:1}
+body[data-input="buttons"] #btn-wait{display:block;grid-column:2;grid-row:1;min-height:60px;padding:6px 8px;font-size:15px;line-height:1.3;background:#eef7f9;color:var(--ink);border:2px solid #9cc7d4;border-radius:14px}
+body[data-input="buttons"] .run-cost{display:none}
+body[data-input="buttons"] .run-lock{display:none}
+/* 平板直向／手機：單欄，依「任務與預報 → 地圖 → 指令卡 → 程式 → 提示 → 貨艙」排序 */
+@media (max-width:860px){
+  body[data-input="buttons"] .b-mission{order:0}
+  body[data-input="buttons"] .mapcard{order:1}
+  body[data-input="buttons"] .b-btncards{order:2}
+  body[data-input="buttons"] .prog{order:3}
+  body[data-input="buttons"] .hint{order:4}
+  body[data-input="buttons"] .b-cargo{order:5}
+  body[data-input="buttons"] .b-guide{order:6}
+  body[data-input="buttons"] .tier3{order:9}
+}

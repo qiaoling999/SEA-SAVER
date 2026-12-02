@@ -26,6 +26,22 @@
 
   /** 把抽象的指令序列（spec）輸入成遊戲的程式。目前是卡牌模式：把需要的卡放進手牌再依序點選 */
   T.buildProgram = spec => {
+    // Level 2（階段 3 起）：指令卡按鈕輸入 → 真的點畫面上的指令卡按鈕。
+    // 迴圈（階段 4 才開放給學生）：只為了延續已驗收的引擎規則測試，直接放進程式，不經過畫面。
+    if (typeof isBtnMode === "function" && isBtnMode()) {
+      program = []; openLoop = null; selIdx = null; renderCards();
+      for (const t of spec) {
+        if (isObj(t)) {
+          const id = btnSeq++; btnCards.set(id, { id, type: "loop" });
+          program.push({ kind: "loop", id, body: t.loop.map(x => makeBtnItem(x)) });
+          continue;
+        }
+        const b = document.querySelector(`#btn-cards [data-btn="${t}"]`);
+        if (b) b.click();
+      }
+      clearSimCache(); renderCards();
+      return T.programSpec();
+    }
     const need = [];
     spec.forEach(t => { if (isObj(t)) { need.push("loop"); t.loop.forEach(x => need.push(x)); } else if (!isCmd(t)) need.push(t); });
     let nid = T.nid || 100000;
@@ -110,6 +126,7 @@
     completed: state.completed,
     completedStats: state.completedStats,
     hintTitle: document.getElementById("hint-title").textContent,
+    ...(LEVEL.inputMode === "buttons" ? { waitCount: state.waitCount } : {}),
     ...(LEVEL.reefBlock ? { reefHits: state.reefHits, currentReefBlocks: state.currentReefBlocks, warnCount: state.warnCount, loopsIncomplete: state.loopsIncomplete } : {}),   // 只在 Level 2 記錄，不影響 Level 1、3 的基準
     // 舊版 Level 2（v2）的欄位，用來跑歷史比較（--legacy v2）
     ...(LEVEL.reefSnag ? { reefHits: state.reefHits, snagCount: state.snagCount, loopsIncomplete: state.loopsIncomplete } : {}),

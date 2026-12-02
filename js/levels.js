@@ -112,9 +112,7 @@ completeText: "2 個可回收海廢、2 個一般垃圾都分類正確，而且�
     currentSeq: [CURRENT_DIRS.right, CURRENT_DIRS.right, CURRENT_DIRS.up, CURRENT_DIRS.left],   // 4 回合一循環
     shipDrift: true, reefBlock: true, warnPauseOnce: true,   // Level 2：礁石是障礙物、出界不成立、條件不成立只暫停一次
     stackLimit: 2,
-    prediction: "wasteAfter", predTrigger: "currentEvent", predInline: true, predLockFirst: true,
-    // 教學型預判：小船漂移 → H6 寶特瓶跨邊界 → E4 寶特瓶被 F4 擋住
-    tutorialPredictions: [{ target: "ship", event: "drift" }, { waste: 2, event: "wrap" }, { waste: 0, event: "block" }],
+    inputMode: "buttons", noPrediction: true,   // 階段 3：指令卡按鈕輸入；不顯示獨立預判（保留引擎的預測模擬）
     rules: [
       "上方會同時顯示「本回合」和「下一回合」的洋流。",
       "每回合結束，海廢和小船被洋流同時推動 1 格。",
@@ -127,14 +125,12 @@ completeText: "2 個可回收海廢、2 個一般垃圾都分類正確，而且�
     ],
     rulesFull: [
       "📣 <b>洋流預報</b>：本關洋流依「→ 往右、→ 往右、↑ 往上、← 往左」4 回合循環；畫面同時顯示本回合與下一回合。",
-      "🌊 <b>海廢漂移</b>：每回合結束（RUN 或換牌）海廢同步漂 1 格；跨邊界從另一側出現；礁石／船／處理區／已滿聚集會擋住。",
+      "🌊 <b>海廢漂移</b>：每回合結束（RUN 或等待一回合）海廢同步漂 1 格；跨邊界從另一側出現；礁石／船／處理區／已滿聚集會擋住。",
       "⛵ <b>小船漂移</b>：小船和海廢被本回合洋流同時推 1 格；小船不跨邊界，遇到邊緣、礁石、處理區或沒有移走的海廢就停在原格。",
       "🪨 <b>礁石阻擋</b>：礁石是一般障礙物。小船撞礁或出界時停在原格，該指令條件不成立，後面的指令繼續執行，不會停止 RUN。被洋流推向礁石時小船也停在原格（洋流受礁石阻擋）。",
-      "🧠 <b>預判</b>：預判目標可能是海廢，也可能是小船；RUN 後比較洋流前後位置。",
+      "🧠 <b>想一想</b>：RUN 前先看洋流預報，想像程式執行完、洋流推動後小船和海廢的位置；結果不一樣就修正程式再試。",
     ],
     intro: [{ sel: ".current-banner", title: "洋流預報", text: "從這關開始，洋流方向<b>每回合都可能改變</b>。<br>這裡會同時顯示<b>本回合</b>和<b>下一回合</b>的洋流。<br>每回合結束時，海廢和<b>小船</b>都會被本回合洋流推動 1 格。" }],
-    deck: { forward: 8, backward: 4, turnLeft: 5, turnRight: 5, loop: 3 },               // 共 25 張
-    openingGuarantee: false,
     goalTotal: 3,
     goalKinds: { bottle: 1, cup: 1 },
     missionStudent: "看著洋流預報航行！正確處理 <b>3 個海廢</b>，其中至少 <b>1 個寶特瓶</b>、<b>1 個紙飲料杯</b>。<br><small>每回合結束，海廢和小船都會被洋流推動 1 格。</small>",
@@ -149,8 +145,7 @@ completeText: "2 個可回收海廢、2 個一般垃圾都分類正確，而且�
     current: CURRENT_DIRS.up,
     currentSeq: [CURRENT_DIRS.up, CURRENT_DIRS.right, CURRENT_DIRS.up, CURRENT_DIRS.left],
     shipDrift: true, reefBlock: true, warnPauseOnce: true, stackLimit: 2, cargoCapacity: 3,
-    prediction: "wasteAfter", predTrigger: "currentEvent", predInline: true, predLockFirst: true,
-    tutorialPredictions: [{ target: "ship" }],
+    inputMode: "buttons", noPrediction: true,   // 階段 3：指令卡按鈕輸入；不顯示獨立預判（保留引擎的預測模擬）
     rules: [
       "礁石會擋住小船，撞到時小船停在原格。",
       "被擋住的指令條件不成立，後面的指令照常執行。",
@@ -166,8 +161,6 @@ completeText: "2 個可回收海廢、2 個一般垃圾都分類正確，而且�
       "📣 洋流依「↑、→、↑、←」4 回合循環。塑膠袋是一般海廢（乾淨塑膠袋 → A 回收區）。",
     ],
     intro: [{ sel: ".mapcard", title: "提醒：礁石會擋住小船", text: "小船撞到<b>礁石</b>時會停在原格，這一步<b>條件不成立</b>，後面的指令照常執行。<br>回合結束時，洋流把小船推向礁石，小船也會被擋住、留在原地。<br>前方有礁石時，試試看其他方向！" }],
-    deck: { forward: 8, backward: 4, turnLeft: 5, turnRight: 5, loop: 3 },               // 共 25 張
-    openingGuarantee: false,
     goalTotal: 4, goalKinds: { plastic: 1 },
     missionStudent: "正確處理 <b>4 個海廢</b>，至少包含 <b>1 個塑膠袋</b>。<br><small>小心礁石！前方有礁石時，試試看其他方向。</small>",
     completeText: "你避開了礁石，完成了任務！",
@@ -180,7 +173,7 @@ completeText: "2 個可回收海廢、2 個一般垃圾都分類正確，而且�
     current: CURRENT_DIRS.right,
     currentSeq: [CURRENT_DIRS.right, CURRENT_DIRS.up, CURRENT_DIRS.up, CURRENT_DIRS.left, CURRENT_DIRS.down],   // 5 回合一循環
     shipDrift: true, reefBlock: true, warnPauseOnce: true, stackLimit: 2, cargoCapacity: 4,
-    prediction: "wasteAfter", predTrigger: "currentEvent", predInline: true, predLockFirst: true,
+    inputMode: "buttons", noPrediction: true,   // 階段 3：指令卡按鈕輸入；不顯示獨立預判（保留引擎的預測模擬）
     rules: [
       "洋流預報、聚集與礁石會一起出現。",
       "兩個海廢漂進同一格會聚集，拾取時一起撿。",
@@ -197,7 +190,6 @@ completeText: "2 個可回收海廢、2 個一般垃圾都分類正確，而且�
       "聚集上限 2；貨艙 4 格。",
     ],
     intro: [{ sel: ".current-banner", title: "兩回合一起想", text: "這關的洋流會連續兩回合往上，再轉向。<br>試著利用<b>下一回合</b>的預報，讓洋流幫你把小船推向處理區。" }],
-    deck: { forward: 8, backward: 4, turnLeft: 5, turnRight: 5, loop: 3 }, openingGuarantee: false,
     goalTotal: 5, goalKinds: { plastic: 1 },
     missionStudent: "正確處理 <b>5 個海廢</b>，至少包含 <b>1 個塑膠袋</b>。<br><small>利用洋流預報，讓洋流成為你的助力。</small>",
     completeText: "你把洋流預報、聚集與礁石都算進規劃裡了！",
@@ -210,10 +202,10 @@ completeText: "2 個可回收海廢、2 個一般垃圾都分類正確，而且�
     current: CURRENT_DIRS.left,
     currentSeq: [CURRENT_DIRS.left, CURRENT_DIRS.up, CURRENT_DIRS.right, CURRENT_DIRS.right, CURRENT_DIRS.up, CURRENT_DIRS.down],   // 6 回合一循環
     shipDrift: true, reefBlock: true, warnPauseOnce: true, stackLimit: 2, cargoCapacity: 4,
-    prediction: "wasteAfter", predTrigger: "currentEvent", predInline: true,
+    inputMode: "buttons", noPrediction: true,   // 階段 3：指令卡按鈕輸入；不顯示獨立預判（保留引擎的預測模擬）
     rules: [
       "這關沒有新規則，重點是安排處理順序。",
-      "換牌也算一回合，洋流一樣會更新。",
+      "「等待一回合」也算一回合，洋流一樣會更新。",
       "注意：洋流可能連續兩回合把小船推向礁石。",
       "先觀察，再決定要先處理哪一個目標。",
     ],
@@ -225,7 +217,6 @@ completeText: "2 個可回收海廢、2 個一般垃圾都分類正確，而且�
       "📣 洋流依「←、↑、→、→、↑、↓」6 回合循環。",
       "延續 Level 2 全部規則。本關不新增規則，以路徑與先後順序為主要挑戰。",
     ],
-    deck: { forward: 8, backward: 4, turnLeft: 5, turnRight: 5, loop: 3 }, openingGuarantee: false,
     goalTotal: 5, goalKinds: { plastic: 1 },
     missionStudent: "正確處理 <b>5 個海廢</b>，至少包含 <b>1 個塑膠袋</b>。<br><small>試試看能不能用更少回合完成。</small>",
     completeText: "你依照洋流預報安排了處理順序，完成路徑規劃挑戰！",
@@ -238,12 +229,12 @@ completeText: "2 個可回收海廢、2 個一般垃圾都分類正確，而且�
     current: CURRENT_DIRS.right,
     currentSeq: [CURRENT_DIRS.right, CURRENT_DIRS.up, CURRENT_DIRS.left, CURRENT_DIRS.up, CURRENT_DIRS.right, CURRENT_DIRS.down],   // 6 回合一循環
     shipDrift: true, reefBlock: true, warnPauseOnce: true, stackLimit: 2, cargoCapacity: 4,
-    prediction: "wasteAfter", predTrigger: "currentEvent", predInline: true,
+    inputMode: "buttons", noPrediction: true,   // 階段 3：指令卡按鈕輸入；不顯示獨立預判（保留引擎的預測模擬）
     rules: [
       "這是 Level 2 綜合任務。",
       "洋流預報、跨邊界、聚集與礁石都會出現。",
-      "換牌與 RUN 都會讓洋流更新。",
-      "先預判小船和海廢的位置，再安排程式。",
+      "RUN 與「等待一回合」都會讓洋流更新。",
+      "先想想小船和海廢會漂到哪裡，再安排程式。",
     ],
     rulesMore: [
       ["🏁 綜合挑戰", "不需要清空全部海廢；選擇更有效率的處理順序。"],
@@ -253,7 +244,6 @@ completeText: "2 個可回收海廢、2 個一般垃圾都分類正確，而且�
       "📣 洋流依「→、↑、←、↑、→、↓」6 回合循環。",
       "延續 Level 2 所有規則，不新增新機制。",
     ],
-    deck: { forward: 8, backward: 4, turnLeft: 5, turnRight: 5, loop: 3 }, openingGuarantee: false,
     goalTotal: 6, goalKinds: { plastic: 2 },
     missionStudent: "Level 2 最終任務！正確處理 <b>6 個海廢</b>，其中至少包含 <b>2 個塑膠袋</b>。<br><small>善用洋流預報，避開礁石。</small>",
     completeText: "Level 2 完成！你已經能依照洋流預報規劃航線，也能繞開礁石找到路線。",

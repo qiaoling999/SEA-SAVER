@@ -166,6 +166,7 @@ function createInitialState() {
     freePlay: false,          // 結算後選「繼續自由操作」
     turns: 0,                 // 回合數：每次 RUN、每次確認換牌各 +1
     swapCount: 0,             // 換牌次數：每次確認換牌 +1（不管換幾張）
+    waitCount: 0,             // Level 2（階段 3）：「等待一回合」次數
     execCount: 0,             // 執行指令數：RUN 中真正被執行（含條件不成立）的指令；迴圈本身不算
     completedStats: null,     // 第一次完成任務當下的統計（之後自由操作不會改寫）
   };
@@ -720,7 +721,11 @@ async function playReshuffle(doReshuffle) {
   playReshuffle.t = setTimeout(() => { toast.hidden = true; }, 1400);
   await dr.animate([{ transform: "scale(.4)", opacity: 0 }, { transform: "scale(1)", opacity: 1 }], { duration: animDur(280), easing: "ease-out" }).finished;
 }
-const findCard = id => cards.hand.find(c => c.id === id);
+/** Level 2（階段 3）：指令卡按鈕輸入。每點一次就產生一張「程式裡的卡」（不是手牌、不會抽牌或棄牌） */
+const isBtnMode = () => LEVEL.inputMode === "buttons";
+const btnCards = new Map();   // 程式裡的移動卡 id → { id, type }
+let btnSeq = 100000;
+const findCard = id => cards.hand.find(c => c.id === id) || btnCards.get(id);
 
 // ===== 程式編排 =====
 /** 1-2～1-5：程式內容一改，尚未 RUN 的預判（含 1-5 的位置／方向草稿）就不再對應目前程式 → 清掉，讓學生重新預測。1-1 不受影響。 */
@@ -775,6 +780,141 @@ function removeFromProgram(path) {
   renderCards();
 }
 
+// ===== Level 2（階段 3）：指令卡按鈕＋程式排列區編輯 =====
+const LONG_PROGRAM = 30;     // 超過這個數量顯示一次提醒（不禁止執行），RUN 時也會加快節奏
+const UNDO_LIMIT = 100;
+let selIdx = null;           // 程式排列區目前選取的指令位置
+const undoStack = [];        // 每次編輯前的程式（復原用）
+let longNoticeShown = false; // 超過 30 個指令的提醒：每次開始本關只出現一次
+let stopRequested = false;   // RUN 中按下「停止執行」
+const BTN_TYPES = ["forward", "backward", "turnLeft", "turnRight", "pickup", "unload"];
+const BTN_IMG = { forward: "forward", backward: "backward", turnLeft: "turn_left", turnRight: "turn_right", pickup: "pickup", unload: "unload" };
+const cardImg = type => `assets/cards/SEA_SAVER_${BTN_IMG[type]}_poster_button.webp`;
+const itemType = it => it.kind === "cmd" ? it.type : findCard(it.id).type;
+const itemText = it => it.kind === "cmd" ? CMD_LABEL[it.type] : ACTION_LABEL[findCard(it.id).type];
+function pushUndo() { undoStack.push({ program: program.slice(), sel: selIdx }); if (undoStack.length > UNDO_LIMIT) undoStack.shift(); }
+function makeBtnItem(type) {
+  if (type === "pickup" || type === "unload") return { kind: "cmd", type };
+  const id = btnSeq++; btnCards.set(id, { id, type });
+  return { kind: "card", id };
+}
+/** 點指令卡：加到程式最後（可重複點選） */
+function addButtonCard(type) {
+  if (running || !isBtnMode() || !BTN_TYPES.includes(type)) return;
+  pushUndo();
+  program.push(makeBtnItem(type));
+  selIdx = null;
+  clearSimCache();
+  if (program.length > LONG_PROGRAM && !longNoticeShown) {   // 非阻擋式提醒：只顯示一次，不禁止執行
+    longNoticeShown = true;
+    showHint("", "程式變長了", `目前已經有 ${program.length} 個指令。指令很多時，可以想想有沒有更短的路線；需要的話仍然可以直接 RUN。<br><small>RUN 時會自動加快每一步，也可以按「停止執行」提早結束。</small>`);
+  }
+  renderCards();
+  const tr = document.getElementById("program"); tr.scrollTop = tr.scrollHeight;   // 只捲動指令區，不捲動整頁
+}
+function editProgram(op) {
+  if (running || !isBtnMode()) return;
+  if (op === "undo") {
+    const u = undoStack.pop(); if (!u) return;
+    program = u.program.slice(); selIdx = u.sel != null && u.sel < program.length ? u.sel : null;
+  } else if (op === "clear") {
+    if (!program.length) return;
+    pushUndo(); program = []; selIdx = null;
+  } else {
+    if (selIdx == null || !program[selIdx]) return;
+    const j = op === "up" ? selIdx - 1 : op === "down" ? selIdx + 1 : null;
+    if (op === "del") { pushUndo(); program.splice(selIdx, 1); selIdx = program.length ? Math.min(selIdx, program.length - 1) : null; }
+    else { if (j < 0 || j >= program.length) return; pushUndo(); [program[selIdx], program[j]] = [program[j], program[selIdx]]; selIdx = j; }
+  }
+  clearSimCache();
+  renderCards();
+  keepSelVisible();
+}
+function selectSlot(i) {
+  if (running) return;
+  selIdx = selIdx === i ? null : i;
+  renderProgram(); renderControls();
+}
+/** 選取的指令保持在指令區可見範圍（只捲動指令區） */
+function keepSelVisible() {
+  const tr = document.getElementById("program"), el = selIdx != null ? tr.querySelector(`[data-path="${selIdx}"]`) : null;
+  if (!el) return;
+  const top = el.offsetTop - tr.offsetTop, bottom = top + el.offsetHeight;
+  if (top < tr.scrollTop) tr.scrollTop = top - 8; else if (bottom > tr.scrollTop + tr.clientHeight) tr.scrollTop = bottom - tr.clientHeight + 8;
+}
+function scrollActiveSlot() {
+  const tr = document.getElementById("program"), el = tr.querySelector(".bslot.active");
+  if (!el) return;
+  const top = el.offsetTop - tr.offsetTop, bottom = top + el.offsetHeight;
+  if (top < tr.scrollTop || bottom > tr.scrollTop + tr.clientHeight) tr.scrollTop = Math.max(0, top - 12);
+}
+/** 程式排列區（按鈕模式）：正式卡牌圖片縮小版＋順序編號；點一下選取 */
+function renderProgramBtn(marks = {}, reasons = {}) {
+  const dis = running ? "disabled" : "";
+  const tr = document.getElementById("program");
+  const html = program.map((it, i) => {
+    const m = marks[i] || "", r = reasons[i];
+    const badge = m === "warn" ? `<span class="badge" aria-hidden="true">!</span>` : "";
+    const sel = i === selIdx && !running ? " sel" : "";
+    return `<button type="button" class="bslot ${m}${sel}" data-path="${i}" ${dis} aria-pressed="${!!sel}" aria-label="第 ${i + 1} 個：${itemText(it)}${r ? `（${r}）` : ""}"${r ? ` title="${r}"` : ""}><span class="bno">${i + 1}</span>${badge}<img src="${cardImg(itemType(it))}" alt="" draggable="false"></button>`;
+  }).join("") + (running ? "" : `<div class="bslot next" aria-hidden="true"><span class="bno">${program.length + 1}</span></div>`);
+  tr.innerHTML = html;
+  document.getElementById("prog-count").textContent = program.length ? `${program.length} 個指令` : "點指令卡加入";
+}
+/** 按鈕模式的按鈕狀態 */
+function renderBtnControls() {
+  const busy = running;
+  document.querySelectorAll("#btn-cards .bcard").forEach(b => b.disabled = busy);
+  const has = selIdx != null && !!program[selIdx];
+  document.getElementById("pt-up").disabled = busy || !has || selIdx === 0;
+  document.getElementById("pt-down").disabled = busy || !has || selIdx === program.length - 1;
+  document.getElementById("pt-del").disabled = busy || !has;
+  document.getElementById("pt-undo").disabled = busy || !undoStack.length;
+  document.getElementById("pt-clear").disabled = busy || !program.length;
+  document.getElementById("btn-wait").disabled = busy;
+}
+// ===== Level 2：等待一回合（程式保留、不執行；只有洋流推動，算 1 回合） =====
+const waitDlg = document.getElementById("wait-dlg");
+function openWaitDialog() {
+  if (running || !isBtnMode()) return;
+  waitDlg.hidden = false;
+  document.getElementById("wait-cancel").focus();
+}
+function closeWaitDialog() { waitDlg.hidden = true; document.getElementById("btn-wait").focus(); }
+async function waitOneTurn() {
+  waitDlg.hidden = true;
+  if (running || !isBtnMode()) return;
+  running = true;
+  state.turns++; state.waitCount++;
+  renderTurns(); renderControls(); renderProgram();
+  clearSimCache();
+  showHint("", "🌊 等待一回合", "這回合不執行程式。海廢和小船正在受到洋流影響漂移…");
+  const eot = await playEndOfTurn();
+  const notes = [...eot.current, ...eot.ship, ...eot.wind];
+  records.runHistory.unshift({ wait: true, turn: state.turns, notes, freePlay: state.freePlay });
+  records.runHistory = records.runHistory.slice(0, HISTORY_LIMIT);
+  renderHistory();
+  showHint("ok", "本回合結束（等待）", `小船在 ${cellName(state.ship.x, state.ship.y)}，${DIR_LABEL[state.ship.dir]}。<br><small>🌊 洋流已更新。程式已保留，沒有執行${program.length ? `（${program.length} 個指令）` : ""}。</small>` + notes.map(t => `<br><small>${t}</small>`).join("") + nextForecastNote());
+  await sleep(TURN_END_HOLD);
+  running = false;
+  clearSimCache();
+  renderBoard();   // 洋流預報換到下一回合
+  renderCards(); renderMissionStatus();
+}
+/** 依關卡的輸入方式安排版面：Level 2 把程式排列區與提示移到右側操作欄；其他關卡放回原位 */
+function applyInputLayout() {
+  const btn = isBtnMode();
+  document.body.dataset.input = btn ? "buttons" : "cards";
+  const prog = document.querySelector("section.prog"), hint = document.getElementById("hint");
+  if (btn) { document.getElementById("prog-side-slot").after(prog); document.getElementById("hint-side-slot").after(hint); }
+  else { document.getElementById("prog-home").after(prog); document.getElementById("hint-home").after(hint); }
+  document.getElementById("stat-swaps-label").textContent = btn ? "等待次數" : "換牌次數";
+}
+function resetBtnEditor() {
+  btnCards.clear(); undoStack.length = 0; selIdx = null; longNoticeShown = false; stopRequested = false;
+  if (isBtnMode()) { cards.hand = []; cards.drawPile = []; cards.discardPile = []; }   // Level 2 不使用抽牌、補牌、換牌
+}
+
 // ===== RUN =====
 /** 條件不成立時暫停 RUN，等學生按「繼續執行」（RUN 仍在進行中，所以程式、手牌、換牌、RUN 都維持鎖定） */
 let continueResolver = null;
@@ -804,6 +944,7 @@ function updateRunLock() {
   document.getElementById("pred-card").classList.toggle("lock-glow", locked);
 }
 function canRun() {
+  if (isBtnMode()) return !running && program.length > 0;   // Level 2：至少 1 個指令就能 RUN（不需要先預判）
   if (running || swapMode || programCardIds().length === 0) return false;
   // Level 2：第一次預判必須作答或略過才能 RUN（之後不限制）
   if (LEVEL.predLockFirst && records.predictions.length === 0) { const p = currentPrediction(); if (p && p.answer === null) return false; }
@@ -820,6 +961,11 @@ async function runProgram() {
   renderPrediction();
   openLoop = null;   // RUN 時自動結束迴圈編輯
   const submitted = program.slice();
+  // Level 2：大量指令時自動加快每一步的節奏（30 個以上逐步縮短，最快 1/4），避免一次 RUN 等太久
+  const pace = isBtnMode() && submitted.length > LONG_PROGRAM ? Math.max(.25, LONG_PROGRAM / submitted.length) : 1;
+  const ms = v => v * pace;
+  let stopAt = null;   // 學生按「停止執行」後，從這個項目起不再執行
+  stopRequested = false;
   const marks = {}, reasons = {}, loopPass = {};
   const steps = [];
   let firstUnloadZone = null;
@@ -829,6 +975,7 @@ async function runProgram() {
   const runNotes = [];         // Level 2 一次性提示
   let predFrom = pred && pred.targetId != null && pred.targetId !== "ship" ? (w => w ? cellName(w[0], w[1]) : null)(state.bottles.find(w => w.id === pred.targetId)) : null;
   renderControls();
+  if (isBtnMode()) { const b = document.getElementById("btn-stop"); b.hidden = false; b.disabled = false; b.textContent = "⏹ 停止執行"; }
   // Level 2：主要提示區不再每一步換字，整段 RUN 只顯示「執行程式中…」（每一步結果仍在程式高亮與執行紀錄裡）
   const calmHints = !!LEVEL.current;
   const runningHint = () => showHint("", "執行程式中…", "小船正在依照程式執行。");
@@ -846,7 +993,7 @@ async function runProgram() {
    */
   let warnPaused = false;
   async function warnStop(title, html) {
-    if (LEVEL.warnPauseOnce && warnPaused) { await sleep(STEP_MS.after); return; }
+    if (LEVEL.warnPauseOnce && warnPaused) { await sleep(ms(STEP_MS.after)); return; }
     warnPaused = true;
     showHint("error", title, html + (LEVEL.warnPauseOnce ? "<br><small>這次 RUN 之後再遇到條件不成立，只會標記在程式列，不會再暫停。</small>" : ""));
     await pause();
@@ -865,7 +1012,8 @@ async function runProgram() {
   const handlers = {
     async before(e) {
       marks[e.key] = "active"; R();
-      await sleep(STEP_MS.highlight);
+      if (isBtnMode()) scrollActiveSlot();
+      await sleep(ms(STEP_MS.highlight));
       if (e.item && e.item.kind === "cmd") {
         const cell = getRightSideCell(state.ship);
         cmdBefore = { cell, content: describeCell(cell.x, cell.y), cargo: state.cargo.length };
@@ -904,7 +1052,7 @@ async function runProgram() {
       renderBoard();
       steps.push({ n, label, status: "ok", ...posNow() });
       if (!calmHints) showHint("ok", "執行中", `第 ${n} 步：${label} → ${cellName(state.ship.x, state.ship.y)}，${DIR_LABEL[state.ship.dir]}`);
-      await sleep(STEP_MS.after);
+      await sleep(ms(STEP_MS.after));
       marks[key] = "done"; R();
     },
     async cmd(e) {
@@ -920,7 +1068,7 @@ async function runProgram() {
       if (r.ok) {
         if (calmHints) runNotes.push(`✔ ${CMD_LABEL[type]}：${r.msg}`);   // Level 2：成功結果留到本回合結束一起顯示
         else showHint("ok", `${CMD_LABEL[type]}成功`, `第 ${n} 步：${r.msg}`);
-        await sleep(STEP_MS.after + 150);
+        await sleep(ms(STEP_MS.after + 150));
       } else {
         // 條件不成立：標記這一步，暫停到學生按「繼續執行」
         marks[i] = "warn"; reasons[i] = r.msg;
@@ -956,8 +1104,16 @@ async function runProgram() {
   };
   const exec = executeProgram(submitted, id => findCard(id).type);
   let next = exec.next();
-  while (!next.done) { await handlers[next.value.ev](next.value); next = exec.next(); }
-  ({ firstUnloadZone, firstFullCargo, loopEndCell, loopEndIncomplete } = next.value);
+  while (!next.done) {
+    // Level 2：按下「停止執行」→ 在下一個指令開始前停下，後面的指令標成未執行（回合照常結束、洋流照常更新）
+    if (stopRequested && next.value.ev === "before" && !String(next.value.key).includes(".")) { stopAt = Number(next.value.key); exec.return(); break; }
+    await handlers[next.value.ev](next.value); next = exec.next();
+  }
+  if (stopAt != null) {
+    for (let k = stopAt; k < submitted.length; k++) { marks[k] = "skipped"; steps.push({ n: k + 1, label: itemLabel(submitted[k]), status: "skipped", reason: "沒有執行（按下停止執行）" }); }
+    R(); runNotes.push(`⏹ 已停止執行：第 ${stopAt + 1} 個以後的 ${submitted.length - stopAt} 個指令沒有執行。`);
+  } else ({ firstUnloadZone, firstFullCargo, loopEndCell, loopEndIncomplete } = next.value);
+  stopRequested = false; document.getElementById("btn-stop").hidden = true;
   // Level 2：回合結束 → 洋流更新（重大錯誤停止也一樣）→ 再比較預判、判定任務
   let fatalHtml = null, predShipBlocked = false;
   if (LEVEL.current) {
@@ -998,7 +1154,7 @@ async function runProgram() {
   let justCompleted = false;
   if (!state.completed && isLevelGoalMet()) {
     state.completed = true; state.completedAtRun = no; state.completedWithFatal = !!fatal;
-    state.completedStats = { turns: state.turns, swaps: state.swapCount, execs: state.execCount,   // 正式成績：只記第一次完成的那一刻
+    state.completedStats = { turns: state.turns, swaps: isBtnMode() ? state.waitCount : state.swapCount, execs: state.execCount,   // 正式成績：只記第一次完成的那一刻
       ...(LEVEL.reefBlock ? level2Stats() : {}) };
     justCompleted = true;
   }
@@ -1015,6 +1171,11 @@ async function runProgram() {
   }
   // 有錯誤時多停一下，讓學生看清楚標記
   await sleep(steps.some(st => st.status !== "ok") ? 1400 : 600);
+  let added = [];
+  if (isBtnMode()) {   // Level 2：沒有手牌與棄牌堆。程式清空，剛剛執行的程式可以用「復原」找回來修改
+    undoStack.push({ program: submitted, sel: null }); if (undoStack.length > UNDO_LIMIT) undoStack.shift();
+    program = []; selIdx = null; renderProgram();
+  } else {
   // 本次提交的手牌（含未執行到的）全部飛進棄牌堆；常駐指令不進棄牌堆
   const usedIds = programCardIds(submitted);
   usedIds.forEach(id => { const h = document.querySelector(`#hand [data-id="${id}"]`); if (h) h.style.visibility = "hidden"; });
@@ -1023,7 +1184,8 @@ async function runProgram() {
   const slots = discardCards(usedIds);
   program = [];   // 新的編輯區：舊的錯誤標記一起清掉，紀錄留在歷史面板
   renderProgram(); renderPiles(); bump(document.getElementById("pile-discard"));
-  const added = await refillHandAnimated(slots);
+  added = await refillHandAnimated(slots);
+  }
   if (LEVEL.current) await sleep(Math.max(0, TURN_END_HOLD - (Date.now() - turnEndAt)));   // 本回合結束至少停留 TURN_END_HOLD
   running = false;
   if (!fatal && !LEVEL.current) showHint("ok", "RUN 完成", `小船停在 ${cellName(state.ship.x, state.ship.y)}，${DIR_LABEL[state.ship.dir]}。已補回手牌。`);
@@ -1061,7 +1223,7 @@ function openSettlement() {
     : LEVEL.completeText;
   document.getElementById("settle-title").textContent = `${LEVEL.name} 任務完成`;
   document.getElementById("settle-run").textContent = `在第 ${state.completedAtRun} 次 RUN 完成`;
-  const st = state.completedStats || { turns: state.turns, swaps: state.swapCount, execs: state.execCount };
+  const st = state.completedStats || { turns: state.turns, swaps: isBtnMode() ? state.waitCount : state.swapCount, execs: state.execCount };
   document.getElementById("stat-turns").textContent = st.turns;
   document.getElementById("stat-swaps").textContent = st.swaps;
   document.getElementById("stat-execs").textContent = st.execs;
@@ -1074,7 +1236,7 @@ function openSettlement() {
     if (k.reefHits) tips.push(`小船撞到礁石 ${k.reefHits} 次。下次排程式前，先看看前方有沒有礁石，試試看其他方向！`);
     if (k.currentReefBlocks) tips.push(`洋流被礁石擋住 ${k.currentReefBlocks} 次。看「下一回合」預報，想想小船停在哪裡會被洋流帶到更好的位置。`);
     if (k.loopsIncomplete) tips.push(`有 ${k.loopsIncomplete} 個迴圈沒有完整成功。迴圈會重複 2 次，第 2 次的路線也要先想好喔！`);
-    l2.innerHTML = `<b>航行紀錄</b>：RUN ${k.runs} 次・條件不成立 ${k.warnCount} 次・主動撞礁 ${k.reefHits} 次・洋流受礁石阻擋 ${k.currentReefBlocks} 次・迴圈 完整成功 ${k.loopsUsed}／未完整 ${k.loopsIncomplete}`
+    l2.innerHTML = `<b>航行紀錄</b>：RUN ${k.runs} 次・等待 ${k.waits || 0} 次・條件不成立 ${k.warnCount} 次・主動撞礁 ${k.reefHits} 次・洋流受礁石阻擋 ${k.currentReefBlocks} 次・迴圈 完整成功 ${k.loopsUsed}／未完整 ${k.loopsIncomplete}`
       + (tips.length ? `<br>${tips.join("<br>")}` : "<br>這次沒有撞礁，也沒有被礁石擋住，路線規劃得很好！");
   }
   settleDlg.hidden = false;
@@ -1082,7 +1244,7 @@ function openSettlement() {
 }
 /** Level 2 教師紀錄（RUN 次數、條件不成立、主動撞礁、洋流受礁石阻擋、迴圈完整／未完整） */
 function level2Stats() {
-  return { runs: records.runCount, warnCount: state.warnCount, reefHits: state.reefHits, currentReefBlocks: state.currentReefBlocks,
+  return { runs: records.runCount, waits: state.waitCount, warnCount: state.warnCount, reefHits: state.reefHits, currentReefBlocks: state.currentReefBlocks,
     loopsUsed: state.loopsUsed, loopsIncomplete: state.loopsIncomplete };
 }
 function renderMissionStatus() {
@@ -1250,6 +1412,7 @@ let pendingPrediction = null;
 let lastPredGlow = null;   // { runNo, answer: null | "up"/"right"/"down"/"left" | "skip" }
 /** 下一次 RUN 若是出題回合，回傳那一題（同一回合只會有一題） */
 function currentPrediction() {
+  if (LEVEL.noPrediction) { pendingPrediction = null; return null; }   // Level 2（階段 3 起）：不顯示獨立預判
   const next = records.runCount + 1;
   if (LEVEL.predTrigger === "currentEvent") {
     // Level 2：依這次程式＋洋流的模擬結果，挑一個有判斷價值的海廢當目標
@@ -1280,6 +1443,12 @@ function answerPrediction(answer) {
 function renderPrediction() {
   const perfT0 = performance.now();
   const card =document.getElementById("pred-card"), body = document.getElementById("pred-body");
+  if (LEVEL.noPrediction) {   // Level 2：沒有預判區塊、不鎖 RUN、地圖不進入作答狀態
+    card.hidden = true; card.classList.remove("glow", "lock-glow");
+    document.getElementById("board").classList.remove("picking");
+    document.getElementById("run-lock").hidden = true;
+    return;
+  }
   const p = currentPrediction();
   const last = records.predictions[records.predictions.length - 1];
   const justDone = last && last.no === records.runCount && !p;
@@ -1385,6 +1554,7 @@ function renderHistory() {
   const ICON = { ok: "✓", warn: "!", fatal: "✕", skipped: "–" };
   const RESULT = { ok: "成功", warn: "條件不成立", fatal: "重大錯誤", skipped: "未執行" };
   el.innerHTML = records.runHistory.map((run, idx) => {
+    if (run.wait) return `<details ${idx === 0 ? "open" : ""}><summary>第 ${run.turn} 回合：等待一回合 ${run.freePlay ? `<span class="tag">自由操作紀錄</span>` : ""}<span class="tag">程式保留、未執行</span></summary><ol>${(run.notes || []).map(t => `<li class="ok"><span class="det">${t}</span></li>`).join("") || `<li class="ok"><span class="det">洋流已更新。</span></li>`}</ol></details>`;
     const issues = run.steps.filter(st => st.status === "warn").length;
     const head = `第 ${run.no} 次 RUN
       ${run.freePlay ? `<span class="tag">自由操作紀錄</span>` : ""}
@@ -1475,6 +1645,7 @@ function renderHand(added = []) {
   renderPiles();
 }
 function renderProgram(marks = {}, reasons = {}, loopPass = {}) {
+  if (isBtnMode()) { renderProgramBtn(marks, reasons); return; }   // Level 2：按鈕模式的程式排列區
   if (openLoop && !program.includes(openLoop)) openLoop = null;
   const slots = Math.max(8, program.length);
   const circled = n => n <= 20 ? String.fromCharCode(0x245f + n) : String(n);
@@ -1516,6 +1687,11 @@ function renderProgram(marks = {}, reasons = {}, loopPass = {}) {
 function renderControls(added = []) {
   const run = document.getElementById("btn-run"), swap = document.getElementById("btn-swap"), cancel = document.getElementById("btn-cancel");
   run.disabled = !canRun();
+  if (isBtnMode()) {   // Level 2：沒有手牌與換牌
+    renderTurns(); renderBtnControls();
+    document.querySelectorAll(".testbar button").forEach(b => b.disabled = running);
+    return;
+  }
   updateRunLock();
   swap.disabled = running || (swapMode && swapSel.size === 0);
   swap.textContent = swapMode ? (swapSel.size ? `確認換牌 ${swapSel.size} 張（+1 回合）` : "確認換牌（+1 回合）") : "換牌｜消耗 1 回合";
@@ -1546,7 +1722,23 @@ document.getElementById("hand").addEventListener("click", e => { const b = e.tar
 document.getElementById("program").addEventListener("click", e => {
   if (e.target.closest('[data-action="close-loop"]')) { closeLoop(); return; }
   const b = e.target.closest("[data-path]");
-  if (b) removeFromProgram(b.dataset.path);
+  if (!b) return;
+  if (isBtnMode()) selectSlot(Number(b.dataset.path));   // Level 2：點一下選取（再用工具列移動或刪除）
+  else removeFromProgram(b.dataset.path);
+});
+// Level 2（階段 3）：指令卡、程式編輯工具列、等待一回合、停止執行
+document.getElementById("btn-cards").addEventListener("click", e => { const b = e.target.closest("[data-btn]"); if (b) addButtonCard(b.dataset.btn); });
+document.getElementById("prog-tools").addEventListener("click", e => { const b = e.target.closest("[data-pt]"); if (b) editProgram(b.dataset.pt); });
+document.getElementById("btn-wait").addEventListener("click", openWaitDialog);
+document.getElementById("wait-ok").addEventListener("click", waitOneTurn);
+document.getElementById("wait-cancel").addEventListener("click", closeWaitDialog);
+waitDlg.addEventListener("click", e => { if (e.target === waitDlg) closeWaitDialog(); });
+waitDlg.addEventListener("keydown", e => { if (e.key === "Escape") closeWaitDialog(); });
+document.getElementById("btn-stop").addEventListener("click", () => {
+  if (!running || stopRequested) return;
+  stopRequested = true;
+  const b = document.getElementById("btn-stop"); b.disabled = true; b.textContent = "停止中…";
+  if (continueResolver) continueResolver();   // 暫停中也可以直接停止
 });
 document.getElementById("btn-run").addEventListener("click", runProgram);
 document.getElementById("btn-continue").addEventListener("click", () => { if (continueResolver) continueResolver(); });
@@ -1617,7 +1809,7 @@ function resetLevel(msg) {
   Object.assign(state, createInitialState());
   clearSimCache();
   firstPickupTutorialDone = false;
-  program = []; swapMode = false; swapSel = new Set();
+  program = []; swapMode = false; swapSel = new Set(); resetBtnEditor();
   showHint(msg ? "ok" : "", "提示", msg || DEFAULT_HINT);
   renderBoard(); renderCargo(); renderCards();
   renderMissionStatus();
@@ -1634,6 +1826,7 @@ document.addEventListener("keydown", e => {
 });
 
 dealOpeningHand();
+applyInputLayout();
 renderBoard();
 renderCards();
 renderPrediction();
@@ -1679,16 +1872,18 @@ function renderLevelTexts() {
     [LEVEL.zoneNames.A, cellName(...LEVEL.zoneA)],
     [LEVEL.zoneNames.B, cellName(...LEVEL.zoneB)],
     ["貨艙容量", String(cargoCapacity())],
-    ["牌庫", Object.entries(LEVEL.deck || DECK_RECIPE).map(([k, n]) => `${ACTION_LABEL[k]}×${n}`).join("、") + `，共 ${Object.values(LEVEL.deck || DECK_RECIPE).reduce((a, b) => a + b, 0)} 張；${LEVEL.openingGuarantee === false ? "不做第一手保底" : "第一手保底"}`],
+    isBtnMode()
+      ? ["指令輸入", `指令卡按鈕：前進、後退、左轉、右轉、拾取、卸載，可重複點選，不抽牌、不換牌；至少 1 個指令即可 RUN；指令數量不設上限（超過 ${LONG_PROGRAM} 個提醒一次、RUN 自動加快，可按「停止執行」）；「等待一回合」保留程式不執行，只有洋流推動，算 1 回合`]
+      : ["牌庫", Object.entries(LEVEL.deck || DECK_RECIPE).map(([k, n]) => `${ACTION_LABEL[k]}×${n}`).join("、") + `，共 ${Object.values(LEVEL.deck || DECK_RECIPE).reduce((a, b) => a + b, 0)} 張；${LEVEL.openingGuarantee === false ? "不做第一手保底" : "第一手保底"}`],
     ...(LEVEL.deck && LEVEL.deck.loop ? [["迴圈規則", `只能包前進／後退／左轉／右轉，不可放拾取、卸載或另一個迴圈；包住的序列重複 ${LOOP_TIMES} 次`]] : []),
     ...(LEVEL.currentSeq ? [["洋流預報", `依序循環：${LEVEL.currentSeq.map((c, i) => `第 ${i + 1} 回合 ${c.label}`).join("→")}；畫面同時顯示本回合與下一回合`]] : []),
     ...(LEVEL.shipDrift ? [["小船漂移", "回合結束時，小船和海廢被同一股洋流同時推 1 格（都依回合開始前的位置計算）；小船不跨邊界，遇到邊緣、礁石、處理區或沒有移走的海廢就停在原格；小船移走後，後面的海廢可以跟進空出的格子"]] : []),
-    ...(LEVEL.current ? [["洋流", `${LEVEL.currentSeq ? "每回合方向依預報" : LEVEL.current.label}；每回合結束（RUN 或換牌）海上的海廢同步漂 1 格，超出邊界從另一側出現`],
+    ...(LEVEL.current ? [["洋流", `${LEVEL.currentSeq ? "每回合方向依預報" : LEVEL.current.label}；每回合結束（${isBtnMode() ? "RUN 或等待一回合" : "RUN 或換牌"}）海上的海廢同步漂 1 格，超出邊界從另一側出現`],
       ["阻擋", "礁石、船、處理區、已滿的聚集 → 留在原格"], ["聚集上限", `${LEVEL.stackLimit || 2} 個（拾取時整個聚集一起撿）`]] : []),
     ...((LEVEL.wind || LEVEL.weatherSeq) ? [["風／天氣", "回合開始前顯示預報；回合結束固定先洋流、再風；霧只影響能見度，不改變實際位置規則"]] : []),
     [LEVEL.untangleTool ? "拾取／卸載／解纏" : "拾取／卸載", "右側相鄰格"],
-    ["重大錯誤", "撞礁、超出地圖 → 立即停止"],
-    ["預測題", predType().q],
+    ...(LEVEL.reefBlock ? [] : [["重大錯誤", "撞礁、超出地圖 → 立即停止"]]),
+    LEVEL.noPrediction ? ["預判", "本關不顯示獨立預判；學生透過洋流預報、排程式、RUN 與修正自行預想結果（引擎仍保留預測模擬，供自動測試核對）"] : ["預測題", predType().q],
     ["完成條件", `${goal}`],
   ].map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join("");
   document.getElementById("cmd-pickup-sub").textContent = `拾取船右邊相鄰格的${LEVEL.wasteWord}`;
@@ -1764,6 +1959,7 @@ function restartLevel(msg) {
   highlightCell = null;
   program = []; swapMode = false; swapSel = new Set();
   dealOpeningHand();                                 // 牌庫重建洗牌、棄牌堆清空、第一手保底
+  resetBtnEditor();                                  // Level 2：清空指令卡程式、復原紀錄（不使用手牌）
   records.predictions = []; records.runHistory = []; records.runCount = 0; pendingPrediction = null;
   renderMissionStatus();
   renderGuide();
@@ -1784,7 +1980,7 @@ function openRestartDialog() {
   if (running) return;
   pendingLevel = null;
   document.getElementById("restart-title").textContent = "重新開始本關";
-  document.getElementById("restart-desc").textContent = `要重新開始 ${LEVEL.name} 嗎？目前的手牌、貨艙、地圖進度與本關紀錄都會重新開始。`;
+  document.getElementById("restart-desc").textContent = `要重新開始 ${LEVEL.name} 嗎？目前的${isBtnMode() ? "程式" : "手牌"}、貨艙、地圖進度與本關紀錄都會重新開始。`;
   document.getElementById("restart-ok").textContent = "重新開始";
   restartDlg.hidden = false;
   document.getElementById("restart-cancel").focus();
@@ -1810,7 +2006,7 @@ function switchLevel(id) {
   }
 
   LEVEL = LEVELS[id];
-  LEVEL = LEVELS[id];
+  applyInputLayout();   // Level 2：指令卡按鈕版面；Level 1、3：原本的手牌版面
 
 clearDebugSandbox();
 renderLevelTexts();
@@ -1829,7 +2025,7 @@ levelSelect.addEventListener("change", () => {
   if (records.runCount === 0 && program.length === 0) { switchLevel(id); return; }
   pendingLevel = id;
   document.getElementById("restart-title").textContent = "切換關卡";
-  document.getElementById("restart-desc").textContent = `要切換到 ${LEVELS[id].name} 嗎？目前 ${LEVEL.name} 的手牌、貨艙、地圖進度與本關紀錄都會重新開始。`;
+  document.getElementById("restart-desc").textContent = `要切換到 ${LEVELS[id].name} 嗎？目前 ${LEVEL.name} 的${isBtnMode() ? "程式" : "手牌"}、貨艙、地圖進度與本關紀錄都會重新開始。`;
   document.getElementById("restart-ok").textContent = "切換";
   restartDlg.hidden = false;
   document.getElementById("restart-cancel").focus();
@@ -1847,6 +2043,15 @@ const TOUR_STEPS = [
   { sel: ".prog",      title: "程式編排區", text: "把指令排成你想執行的順序。<br>RUN 之後，系統會按照從左到右依序執行。<br>如果想修改，可以點已放入的卡片把它拿回。" },
   { sel: "#btn-run",   title: "RUN", text: "準備好了就按 RUN！<br>先想想小船會怎麼走，再看看實際執行結果。<br>如果結果和你想的不一樣，就調整程式再試一次。" },
 ];
+// Level 2（階段 3）：指令卡按鈕版的操作說明
+const TOUR_STEPS_BTN = [
+  { sel: ".b-mission", title: "任務與洋流預報", text: "先看看這一關要完成什麼。<br>這裡也會顯示<b>本回合</b>和<b>下一回合</b>的洋流。" },
+  { sel: ".mapcard",   title: "海洋地圖", text: "地圖上有小船、海廢、礁石與處理區。<br>小船只能透過指令行動；每回合結束時，小船和海廢會被洋流推動。" },
+  { sel: ".b-btncards", title: "指令卡", text: "點一下指令卡，就會加入程式的最後面。<br>指令卡可以重複點，不會用完。<br>小船的<b>右側</b>是作業側：拾取、卸載的目標要在船的右邊相鄰格。" },
+  { sel: ".prog",      title: "程式排列區", text: "指令會照編號順序執行。<br>點一下已放入的指令可以選取，再用「往前／往後／刪除」調整；按錯了可以「復原」。" },
+  { sel: "#btn-run",   title: "RUN", text: "準備好了就按 RUN！程式全部執行完，洋流推動一次，算 1 回合。<br>結果和你想的不一樣，就修正程式再試一次。" },
+  { sel: "#btn-wait",  title: "等待一回合", text: "想讓洋流先幫忙推一下？可以「等待一回合」。<br>程式會保留、不執行，只有洋流推動，也算 1 回合。" },
+];
 let tourSteps = TOUR_STEPS;
 let onboardingShown = false;   // 只記在這次開啟的網頁裡（不存 localStorage，共用電腦也不會影響下一位學生）
 let tourIndex = -1;
@@ -1854,7 +2059,7 @@ const tourEl = document.getElementById("tour");
 const tourOpen = () => !tourEl.hidden;
 function startTour(steps) {
   if (running) return;
-  tourSteps = Array.isArray(steps) ? steps : TOUR_STEPS;
+  tourSteps = Array.isArray(steps) ? steps : (isBtnMode() ? TOUR_STEPS_BTN : TOUR_STEPS);
   setMenu(false);
   tourEl.hidden = false;
   document.querySelector(".wrap").inert = true;   // 導覽期間暫時不能點到遊戲（狀態完全不動）
