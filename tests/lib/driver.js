@@ -110,6 +110,7 @@
     completed: state.completed,
     completedStats: state.completedStats,
     hintTitle: document.getElementById("hint-title").textContent,
+    ...(LEVEL.reefSnag ? { reefHits: state.reefHits, snagCount: state.snagCount } : {}),   // 只在 Level 2 新規則記錄，不影響 Level 1、3 的基準
   });
   /** 卡牌相關（只在卡牌模式比對；改成按鈕輸入後這部分會退場） */
   T.cardsState = () => ({ hand: cards.hand.map(c => c.type), draw: cards.drawPile.length, discard: cards.discardPile.length });
@@ -149,7 +150,7 @@
     while (q.length) {
       const n = q.shift();
       if (goal(n.x, n.y, n.d)) {
-        const moves = n.path.slice(0, 5);
+        const moves = n.path.slice(0, state.shipSnagged ? 4 : 5);
         const spec = moves.slice();
         if (n.path.length <= 5) {
           if (finalCmd === "pickup") {
@@ -159,6 +160,7 @@
           }
           spec.push(finalCmd);
         }
+        if (state.shipSnagged) spec.unshift("untangle");   // Level 2：纏住時先解纏
         return spec.length ? spec : [finalCmd];
       }
       const v = DIR_VEC[n.d];
@@ -182,6 +184,9 @@
   T.setup = su => {
     if (su.ship) state.ship = { ...su.ship };
     if (su.snag != null) state.shipSnagged = !!su.snag;
+    if (su.wastes) {   // 直接指定海廢（規則測試用），例如 [[5,7,"bottle"]]
+      state.bottles = su.wastes.map((w, i) => { const a = w.slice(); a.id = 900 + i; return a; });
+    }
     if (su.faceWaste != null) {
       const w = state.bottles.find(b => b.id === su.faceWaste);
       if (!w) return { error: `找不到海廢 ${su.faceWaste}` };

@@ -158,7 +158,8 @@ function createInitialState() {
     untangles: 0,              // 成功解纏海廢次數（Level 3 舊機制：塑膠袋纏礁＋解纏按鈕）
     shipSnagged: false,        // Level 2：小船是否被纏繞礁石纏住（纏住時只能用解纏卡）
     shipUntangles: 0,          // Level 2：用解纏卡讓小船脫困的次數
-    snagCount: 0,              // Level 2：小船被纏住的次數
+    snagCount: 0,              // Level 2：小船被纏住的次數（撞礁＋洋流推向礁石）
+    reefHits: 0,               // Level 2：小船主動撞礁的次數
     completed: false,         // 正式任務結果：一旦完成就不再改變
     completedAtRun: null,
     completedWithFatal: false,
@@ -240,7 +241,7 @@ function renderEnvironmentBanner() {
     document.getElementById("fc-now").innerHTML = `<small>本回合（第 ${n} 回合）</small><b>${now.label}</b>`;
     document.getElementById("fc-next").innerHTML = `<small>下一回合</small><b>${next.label}</b>`;
     const ss = document.getElementById("ship-status");
-    ss.hidden = !LEVEL.snagReefs;
+    ss.hidden = !(LEVEL.snagReefs || LEVEL.reefSnag);
     ss.classList.toggle("snagged", !!state.shipSnagged);
     ss.innerHTML = state.shipSnagged ? "<small>小船狀態</small><b>🪢 被纏住了</b>" : "<small>小船狀態</small><b>⛵ 可以航行</b>";
     const bd = document.getElementById("board");
@@ -348,7 +349,7 @@ async function applyShipDrift(ph) {
     notes.push(`⛵ 小船被洋流推到 ${cellName(state.ship.x, state.ship.y)}。`);
     if (!lv2.tips.ship) { lv2.tips.ship = true; notes.push("⛵ 小船也會受到洋流影響：每回合結束漂 1 格，RUN 前記得先看「本回合」的洋流。"); }
   } else if (d.event === "snag") {
-    notes.push("🪢 小船被洋流推向纏繞礁石，被纏住了！纏住時只能使用「解纏卡」，其他指令都不會執行。");
+    notes.push(LEVEL.reefSnag ? "🪢 小船被洋流推向礁石，被纏住了！下一回合要先使用「解纏」，其他指令都不會生效。" : "🪢 小船被洋流推向纏繞礁石，被纏住了！纏住時只能使用「解纏卡」，其他指令都不會執行。");
   } else if (d.event === "anchored") {
     notes.push("🪢 小船仍然被纏住，這回合沒有漂移。");
   } else {
@@ -641,7 +642,7 @@ function insertIntoHand(card, slots) {
  * 這次補牌一定抽得到。解纏卡用完會進棄牌堆再循環，所以只要牌庫有解纏卡就不會卡死。回傳是否啟動保底。
  */
 function ensureUntangleDraw() {
-  if (!LEVEL.snagReefs || !state.shipSnagged || cards.hand.length >= HAND_SIZE) return false;
+  if (!(LEVEL.snagReefs || LEVEL.reefSnag) || !state.shipSnagged || cards.hand.length >= HAND_SIZE) return false;
   if (cards.hand.some(c => c.type === "untangle")) return false;
   for (const pile of [cards.drawPile, cards.discardPile]) {
     const i = pile.findIndex(c => c.type === "untangle");
@@ -853,12 +854,28 @@ async function runProgram() {
   const moveLabel = (type, pass) => pass ? `${ACTION_LABEL[type]}（迴圈第 ${pass} 次）` : ACTION_LABEL[type];
   /** 暫停並等學生按「繼續執行」 */
   async function pause() { await waitForContinue(); if (calmHints) runningHint(); }
+  /**
+   * 條件不成立的提示。Level 2（LEVEL.warnPauseOnce）：每次 RUN 只有第一次暫停說明，
+   * 之後只在程式列標記狀態並寫進執行紀錄，不再中斷。Level 1、3：每次都暫停（原本的行為）。
+   */
+  let warnPaused = false;
+  async function warnStop(title, html) {
+    if (LEVEL.warnPauseOnce && warnPaused) { await sleep(STEP_MS.after); return; }
+    warnPaused = true;
+    showHint("error", title, html + (LEVEL.warnPauseOnce ? "<br><small>這次 RUN 之後再遇到條件不成立，只會標記在程式列，不會再暫停。</small>" : ""));
+    await pause();
+  }
   /** Level 2：小船被纏住時，除了解纏卡以外的指令都「條件不成立」。整次 RUN 只暫停第一次，之後快速標記 */
   let snagPaused = false;
   async function blockedBySnag(key, n, label) {
     marks[key] = "warn"; reasons[key] = "小船被纏住";
-    steps.push({ n, label, status: "warn", reason: "小船被纏繞礁石纏住了，只能使用「解纏卡」；這個指令沒有執行。", ...posNow() });
+    steps.push({ n, label, status: "warn", reason: LEVEL.reefSnag ? "小船被礁石纏住了，只能使用「解纏」；這個指令沒有執行。" : "小船被纏繞礁石纏住了，只能使用「解纏卡」；這個指令沒有執行。", ...posNow() });
     R();
+    if (LEVEL.warnPauseOnce) {
+      const hasCard = submitted.some(it => it.kind === "card" && findCard(it.id).type === "untangle");
+      await warnStop("🪢 小船被纏住了", `第 ${n} 步「${label}」沒有執行。<br>小船被礁石纏住，要先使用<b>解纏</b>；後面的指令會繼續讀取，遇到解纏後就能正常執行。${hasCard ? "" : "<br><small>這次程式裡沒有解纏卡。RUN 或換牌後補牌，一定會抽到 1 張解纏卡。</small>"}`);
+      return;
+    }
     if (!snagPaused) {
       snagPaused = true;
       const hasCard = submitted.some(it => it.kind === "card" && findCard(it.id).type === "untangle");
@@ -898,11 +915,23 @@ async function runProgram() {
         showHint("error", "重大錯誤", errorText(res).replace("這次測試停止。按「重設」再試一次。", "RUN 停止了。"));
         return;
       }
+      if (e.status === "warn" && e.code === "REEF_SNAG") {   // Level 2：撞礁 → 纏住，RUN 不停止
+        const where = `${type === "backward" ? "後方" : "前方"} ${cellName(res.target.x, res.target.y)} 是礁石`;
+        steps.push({ n, label, status: "warn", reason: `${where}，小船撞上後被纏住，停在 ${cellName(state.ship.x, state.ship.y)}。之後要先解纏。`, ...posNow() });
+        marks[key] = "warn"; reasons[key] = "撞礁纏住"; R(); renderBoard(); renderEnvironmentBanner();
+        await warnStop("🪢 撞上礁石，被纏住了", `第 ${n} 步「${label}」：${where}。<br>小船停在原格並被纏住。後面的指令會繼續讀取，但要先遇到<b>解纏</b>才會生效。`);
+        return;
+      }
+      if (e.status === "warn" && e.code === "OUT") {   // Level 2：出界 → 條件不成立
+        steps.push({ n, label, status: "warn", reason: "會開出地圖，小船留在原格。", ...posNow() });
+        marks[key] = "warn"; reasons[key] = "出界"; R();
+        await warnStop("條件不成立", `第 ${n} 步「${label}」無法執行。<br>再往${type === "backward" ? "後" : "前"}走會開出地圖，小船留在原格，繼續讀取下一個指令。`);
+        return;
+      }
       if (e.status === "warn") {
         steps.push({ n, label, status: "warn", reason: wasteBlockedText(type), ...posNow() });
         marks[key] = "warn"; reasons[key] = "前方有海廢"; R();
-        showHint("error", "條件不成立", `第 ${n} 步「${label}」無法執行。<br>${type === "backward" ? "後方" : "前方"}有海廢，小船不能直接開進去。<br>請從右側作業區進行拾取。`);
-        await pause();
+        await warnStop("條件不成立", `第 ${n} 步「${label}」無法執行。<br>${type === "backward" ? "後方" : "前方"}有海廢，小船不能直接開進去。<br>請從右側作業區進行拾取。`);
         return;
       }
       renderBoard();
@@ -916,7 +945,7 @@ async function runProgram() {
       if (e.ok) {
         clearSimCache(); renderBoard();
         steps.push({ n, label: ACTION_LABEL.untangle, status: "ok", reason: "小船脫困了，可以繼續航行。", ...posNow() });
-        if (calmHints) runNotes.push("✔ 解纏：小船脫困了！如果洋流還是推向纏繞礁石，記得趁這回合把船開走。");
+        if (calmHints) runNotes.push(`✔ 解纏：小船脫困了！如果洋流還是推向${LEVEL.reefSnag ? "" : "纏繞"}礁石，記得趁這回合把船開走。`);
         await sleep(STEP_MS.after);
         marks[key] = "done"; R();
         return;
@@ -924,8 +953,7 @@ async function runProgram() {
       marks[key] = "warn"; reasons[key] = "沒有被纏住";
       steps.push({ n, label: ACTION_LABEL.untangle, status: "warn", reason: "小船沒有被纏住，解纏卡沒有作用（這張卡一樣會進棄牌堆）。", ...posNow() });
       R();
-      showHint("error", "條件不成立", `第 ${n} 步「解纏」無法執行。<br>小船現在沒有被纏住，解纏卡沒有作用。`);
-      await pause();
+      await warnStop("條件不成立", `第 ${n} 步「解纏」無法執行。<br>小船現在沒有被纏住，解纏沒有作用。`);
     },
     async cmd(e) {
       const { key, n, type, r } = e, i = Number(key), { cell, content, cargo } = cmdBefore;
@@ -945,8 +973,7 @@ async function runProgram() {
         // 條件不成立：標記這一步，暫停到學生按「繼續執行」
         marks[i] = "warn"; reasons[i] = r.msg;
         R();
-        showHint("error", "條件不成立", `第 ${n} 步「${CMD_LABEL[type]}」無法執行。<br>${r.msg}`);
-        await pause();
+        await warnStop("條件不成立", `第 ${n} 步「${CMD_LABEL[type]}」無法執行。<br>${r.msg}`);
       }
       highlightCell = null; renderBoard();
       marks[i] = r.ok ? "done" : "warn";
@@ -961,8 +988,7 @@ async function runProgram() {
       if (e.result === "empty") {
         marks[i] = "warn"; reasons[i] = "迴圈是空的"; R();
         steps.push({ n, label: ACTION_LABEL.loop, status: "warn", reason: "迴圈裡沒有移動卡，沒有重複任何動作。", ...posNow() });
-        showHint("error", "條件不成立", `第 ${n} 步「${ACTION_LABEL.loop}」無法執行。<br>迴圈裡沒有任何移動卡。`);
-        await pause();
+        await warnStop("條件不成立", `第 ${n} 步「${ACTION_LABEL.loop}」無法執行。<br>迴圈裡沒有任何移動卡。`);
       } else if (e.result === "fatal") {
         for (let k = e.fatalAt + 1; k < item.body.length; k++) marks[`${i}.${k}`] = "skipped";
         marks[i] = "failed";
@@ -1312,7 +1338,7 @@ function renderPrediction() {
     if (last.style === "current") {
       // Level 2：RUN＋洋流更新後才比較位置，不用「答對／答錯」
       const path = (last.from ? `<br><small>洋流前：${last.from}　洋流後：${fmtActual(last.kind, last.actual)}<br>這是本次預判目標在洋流影響前後的位置變化。</small>` : "")
-        + (last.shipSnagged ? `<br><small>🪢 小船被纏繞礁石纏住了，下回合要先用解纏卡。</small>` : "");
+        + (last.shipSnagged ? `<br><small>🪢 小船被${LEVEL.reefSnag ? "" : "纏繞"}礁石纏住了，下回合要先用解纏${LEVEL.reefSnag ? "" : "卡"}。</small>` : "");
       const lines = `<br><small>預判目標：${last.targetLabel || ""}<br>你的預測：${last.status === "answered" ? predType(last.kind).fmt(last.predicted) : (last.status === "skipped" ? "略過" : "未回答")}　實際位置：${fmtActual(last.kind, last.actual)}</small>${path}`;
       const head = last.status !== "answered" ? `預判目標：${last.targetLabel || ""} 的實際位置`
         : last.match ? (last.targetId === "ship" ? "和你預測的一樣！<br>小船受到洋流影響，停在你預測的位置。" : "和你預測的一樣！<br>海廢受到洋流影響，移動到了你預測的位置。")
@@ -1361,7 +1387,7 @@ document.getElementById("board").addEventListener("click", e => {
   const p = currentPrediction();
   const picking = p && !running && predType().pickOnMap && p.answer === null;
   if (c && !picking && c.classList.contains("ship-snagged")) {
-    showHint("", "🪢 小船被纏住了", "小船被纏繞礁石纏住，現在只能使用「解纏卡」。<br>把解纏卡放進程式的第一格，解開後同一回合就能繼續移動。<br><small>手上沒有解纏卡時，RUN 或換牌後補牌會保證抽到 1 張。</small>");
+    showHint("", "🪢 小船被纏住了", LEVEL.reefSnag ? "小船被礁石纏住，現在只有「解纏」會生效。<br>把解纏放在程式最前面，解開後同一回合的後續指令就能正常執行。<br><small>手上沒有解纏卡時，RUN 或換牌後補牌會保證抽到 1 張。</small>" : "小船被纏繞礁石纏住，現在只能使用「解纏卡」。<br>把解纏卡放進程式的第一格，解開後同一回合就能繼續移動。<br><small>手上沒有解纏卡時，RUN 或換牌後補牌會保證抽到 1 張。</small>");
     return;
   }
   if (c && !picking && c.classList.contains("snag-reef")) {
@@ -1689,6 +1715,7 @@ function renderLevelTexts() {
     ["船起點", `${cellName(s.x, s.y)}（x=${s.x}, y=${s.y}），${DIR_LABEL[s.dir]}`],
     ...types.map(t => [`${infoOf(t).label}（→ ${infoOf(t).zone}）`, list(t)]),
     ["礁石", LEVEL.reefs.map(([x, y]) => cellName(x, y)).join("、")],
+    ...(LEVEL.reefSnag ? [["礁石纏繞", "所有礁石都會纏住小船：小船撞礁、或回合結束被洋流推向礁石 → 停在原格並纏住；纏住時只有解纏有效，其餘指令照樣讀取但不生效。出界、未纏住時解纏皆為條件不成立，不會停止 RUN。每次 RUN 只在第一次條件不成立時暫停"]] : []),
     ...((LEVEL.snagReefs || []).length ? [["纏繞礁石", LEVEL.snagReefs.map(([x, y]) => cellName(x, y)).join("、") + "（洋流把小船推向它 → 小船纏住，留在原格；纏住時只能用解纏卡）"]] : []),
     [LEVEL.zoneNames.A, cellName(...LEVEL.zoneA)],
     [LEVEL.zoneNames.B, cellName(...LEVEL.zoneB)],

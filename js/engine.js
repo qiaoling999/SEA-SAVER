@@ -6,6 +6,8 @@
 // 都呼叫這裡的同一套規則，所以兩邊的結果一定一致。
 // 這裡不碰畫面（不操作 DOM、不顯示提示、不等待動畫）。
 // 規則直接作用在全域 state 上；預判模擬會先備份 state、跑完再還原。
+// Level 2 新規則由關卡設定 LEVEL.reefSnag 開啟（Level 1、3 沒有這個設定，規則不變）：
+//   小船撞礁、或被洋流推向礁石 → 停在原格並纏住；出界 → 條件不成立；纏住時只有解纏有效，其餘指令照樣讀取但不生效。
 // 載入順序：js/levels.js → js/engine.js → js/script.js
 // ─────────────────────────────────────────────────────────────
 
@@ -289,7 +291,7 @@ function computeShipDrift(ship, bottles, dir, snagged) {
   const v = DIR_VEC[dir], tx = ship.x + v.dx, ty = ship.y + v.dy, toward = [tx, ty];
   const stop = event => ({ ship, event, from, to: from, toward });
   if (!isInsideMap(tx, ty)) return stop("edge");
-  if (isSnagReef(tx, ty)) return stop("snag");
+  if (isSnagReef(tx, ty) || (LEVEL.reefSnag && isReef(tx, ty))) return stop("snag");   // Level 2 新規則：所有礁石都會纏住
   if (isReef(tx, ty)) return stop("reef");
   if (bottles.some(w => w[0] === tx && w[1] === ty)) return stop("waste");
   if (getZoneAt(tx, ty)) return stop("zone");
@@ -307,7 +309,7 @@ const LOOP_TIMES = 2;
  *
  * 產生的事件：
  *   {ev:"before", key, n, item}                      主程式的一個項目開始（移動卡、解纏卡、常駐指令、迴圈）
- *   {ev:"move",   key, n, type, res, status, pass?}  移動卡結果：ok／warn（海廢擋住）／fatal（撞礁、出界）
+ *   {ev:"move",   key, n, type, res, status, code, pass?}  移動卡結果：ok／warn（code：WASTE 海廢擋住；Level 2 的 REEF_SNAG 撞礁纏住、OUT 出界）／fatal（Level 1、3 撞礁、出界）
  *   {ev:"snag",   key, n, item|type, pass?, main}    小船纏住，這個指令沒有執行（Level 2）
  *   {ev:"untangleCard", key, n, ok}                  解纏卡結果（Level 2）
  *   {ev:"cmd",    key, n, type, r}                   常駐指令結果
@@ -326,8 +328,13 @@ function* executeProgram(items, typeOf) {
     yield { ev: "before", key, n, type, pass };
     const res = executeAction(state.ship, type);
     state.execCount++;   // 這個指令已被系統執行並判定（成功、條件不成立、重大錯誤都算）
+    if (!res.ok && res.fatal && LEVEL.reefSnag) {
+      // Level 2 新規則：撞礁 → 停在礁石前並纏住；出界 → 條件不成立。兩者都不會停止 RUN
+      if (res.error === "REEF") { state.shipSnagged = true; state.snagCount++; state.reefHits++; yield { ev: "move", key, n, type, res, status: "warn", code: "REEF_SNAG", pass }; return "warn"; }
+      yield { ev: "move", key, n, type, res, status: "warn", code: "OUT", pass }; return "warn";
+    }
     if (!res.ok && res.fatal) { run.fatal = res; yield { ev: "move", key, n, type, res, status: "fatal", pass }; return "fatal"; }
-    if (!res.ok && res.blocked === "WASTE") { yield { ev: "move", key, n, type, res, status: "warn", pass }; return "warn"; }
+    if (!res.ok && res.blocked === "WASTE") { yield { ev: "move", key, n, type, res, status: "warn", code: "WASTE", pass }; return "warn"; }
     state.ship = res.ship;
     yield { ev: "move", key, n, type, res, status: "ok", pass };
     return "ok";
@@ -342,7 +349,7 @@ function* executeProgram(items, typeOf) {
         continue;
       }
       // 迴圈：把包住的移動序列完整重複 LOOP_TIMES 次
-      const snagBefore = run.snagBlocks;
+      const snagBefore = run.snagBlocks, reefHitsBefore = state.reefHits;
       let fatalAt = null;
       for (let pass = 1; pass <= LOOP_TIMES && !run.fatal; pass++) {
         yield { ev: "loopPass", i, pass };
@@ -353,7 +360,7 @@ function* executeProgram(items, typeOf) {
       }
       if (!run.loopEndCell) { run.loopEndCell = shipCell(); run.loopEndIncomplete = !!run.fatal; }
       if (run.fatal) { yield { ev: "loopEnd", i, n: i + 1, item, result: "fatal", fatalAt }; yield { ev: "stopped", i }; break; }
-      if (run.snagBlocks > snagBefore) { yield { ev: "loopEnd", i, n: i + 1, item, result: "snag" }; continue; }   // 小船被纏住，迴圈沒有真的執行
+      if (run.snagBlocks > snagBefore || state.reefHits > reefHitsBefore) { yield { ev: "loopEnd", i, n: i + 1, item, result: "snag" }; continue; }   // 迴圈中撞礁或小船被纏住：迴圈沒有完整執行
       state.loopsUsed++;
       yield { ev: "loopEnd", i, n: i + 1, item, result: "ok" };
       continue;
@@ -431,7 +438,7 @@ function commitPhase(ph, res) {
 }
 
 // ===== 預判模擬：程式＋回合結束，跑完後還原 state =====
-const SIM_FIELDS = ["ship", "bottles", "cargo", "delivered", "deliveredByZone", "deliveredByKind", "untangles", "shipSnagged", "shipUntangles", "snagCount", "execCount", "loopsUsed"];
+const SIM_FIELDS = ["ship", "bottles", "cargo", "delivered", "deliveredByZone", "deliveredByKind", "untangles", "shipSnagged", "shipUntangles", "snagCount", "reefHits", "execCount", "loopsUsed"];
 function snapshotState() {
   const saved = {};
   SIM_FIELDS.forEach(k => { saved[k] = state[k]; });
