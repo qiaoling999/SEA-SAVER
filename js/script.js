@@ -271,22 +271,34 @@ async function applyCurrentUpdate(ph) {
   const cw = b.left - a.left, ch = c2.top - a.top, v = DIR_VEC[cur.dir];
   const els = ids => ids.map(id => board.querySelector(`[data-wid="${id}"]`)).filter(Boolean);
   const anims = [];
-  // Level 2（小船同步漂移）：本段所有動畫（漂移、被擋彈回、跨邊界淡出）共用同一長度，確保同時開始、同時結束
+  // Level 2（小船同步漂移）：本段所有動畫（漂移、被擋彈回、跨邊界）共用同一長度，確保同時開始、同時結束
   const SYNC = LEVEL.shipDrift ? 700 : 0;
+  // Level 2：動畫要疊加在圖片原本的置中位移（CSS translate(-50%,-50%)）之上，否則海廢一開始會跳開半格、結束時再跳回
+  const baseOf = el => el.style.transform || (SYNC ? (t => t === "none" ? "" : t)(getComputedStyle(el).transform) : "");
   flow.moves.forEach(m => els(m.ids).forEach(el => {
+    const base = baseOf(el);
+    const dx = (m.to[0] - m.from[0]) * cw, dy = (m.to[1] - m.from[1]) * ch;
     if (!m.wrapped) {
-      const dx = (m.to[0] - m.from[0]) * cw, dy = (m.to[1] - m.from[1]) * ch;
-      anims.push(el.animate([{ transform: el.style.transform || "none" }, { transform: `translate(${dx}px,${dy}px) ${el.style.transform || ""}` }],
-        { duration: animDur(700), easing: "ease-in-out", fill: "forwards" }).finished);
+      anims.push(el.animate([{ transform: base || "none" }, { transform: `translate(${dx}px,${dy}px) ${base}` }],
+        { duration: animDur(SYNC || 700), easing: "ease-in-out", fill: "forwards" }).finished);
+    } else if (SYNC) {   // Level 2 跨邊界：同一段動畫內「出口側淡出 → 入口側淡入」，與其他物件同時結束（不再另排一批）
+      const ox = v.dx * cw * .55, oy = v.dy * ch * .55;
+      anims.push(el.animate([
+        { transform: base || "none", opacity: 1, offset: 0 },
+        { transform: `translate(${ox}px,${oy}px) ${base}`, opacity: 0, offset: .5 },
+        { transform: `translate(${dx - ox}px,${dy - oy}px) ${base}`, opacity: 0, offset: .5 },
+        { transform: `translate(${dx}px,${dy}px) ${base}`, opacity: 1, offset: 1 }],
+        { duration: animDur(SYNC), easing: "ease-in-out", fill: "forwards" }).finished);
     } else {   // 跨邊界：右側淡出
       anims.push(el.animate([{ transform: "translate(0,0)", opacity: 1 }, { transform: `translate(${v.dx * cw * .55}px,${v.dy * ch * .55}px)`, opacity: 0 }],
-        { duration: animDur(SYNC || 400), easing: "ease-in", fill: "forwards" }).finished);
+        { duration: animDur(400), easing: "ease-in", fill: "forwards" }).finished);
     }
   }));
   flow.blocks.forEach(bk => els(bk.ids).forEach(el => {   // 被擋住：往前推一點 → 碰撞 → 彈回
     // 只往前推一小段（不進到前方格子裡，避免看起來像 3 個擠在同一格）
-    anims.push(el.animate([{ transform: "translate(0,0)" }, { transform: `translate(${v.dx * cw * .14}px,${v.dy * ch * .14}px)`, offset: .45 },
-      { transform: `translate(${v.dx * cw * .09}px,${v.dy * ch * .09}px)`, offset: .6 }, { transform: "translate(0,0)" }],
+    const b0 = SYNC ? baseOf(el) : "";
+    anims.push(el.animate([{ transform: `translate(0,0) ${b0}` }, { transform: `translate(${v.dx * cw * .14}px,${v.dy * ch * .14}px) ${b0}`, offset: .45 },
+      { transform: `translate(${v.dx * cw * .09}px,${v.dy * ch * .09}px) ${b0}`, offset: .6 }, { transform: `translate(0,0) ${b0}` }],
       { duration: animDur(SYNC || 450), easing: "ease-out" }).finished);
   }));
   // Level 2：小船和海廢在同一段動畫中同步漂移（漂移、被擋彈回皆為 700ms，與海廢一致）
@@ -308,10 +320,11 @@ async function applyCurrentUpdate(ph) {
   clearSimCache();   // 海廢位置變了
   renderBoard();
   const after = [];
-  flow.moves.filter(m => m.wrapped).forEach(m => els(m.ids).forEach(el =>   // 左側重新出現
+  // Level 2：跨邊界與聚集都已在上面同一批動畫內完成，不再於位置更新後另排第二批動畫（避免某個海廢看起來比較晚到）
+  if (!SYNC) flow.moves.filter(m => m.wrapped).forEach(m => els(m.ids).forEach(el =>   // 左側重新出現
     after.push(el.animate([{ transform: `translate(${-v.dx * cw * .55}px,${-v.dy * ch * .55}px)`, opacity: 0 }, { transform: "translate(0,0)", opacity: 1 }],
       { duration: animDur(400), easing: "ease-out" }).finished)));
-  flow.clusters.forEach(([x, y]) => board.querySelectorAll(`.cell[aria-label="${cellName(x, y)}"] .w2`).forEach((el, k) =>   // 聚集靠攏
+  if (!SYNC) flow.clusters.forEach(([x, y]) => board.querySelectorAll(`.cell[aria-label="${cellName(x, y)}"] .w2`).forEach((el, k) =>   // 聚集靠攏
     after.push(el.animate([{ transform: `translateX(${k ? 10 : -10}px)` }, { transform: "translateX(0)" }], { duration: animDur(350), easing: "ease-out" }).finished)));
   flow.blocks.forEach(bk => {   // 短暫顯示被擋住的原因
     const cell = board.querySelector(`.cell[aria-label="${cellName(...bk.from)}"]`);
