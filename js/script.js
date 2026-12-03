@@ -934,6 +934,8 @@ async function waitOneTurn() {
 function applyInputLayout() {
   const btn = isBtnMode();
   document.body.dataset.input = btn ? "buttons" : "cards";
+  // 階段 3.4a：版面（split／classic）和輸入方式（buttons／cards）分開設定；目前只有 Level 2 使用 split 版面
+  document.body.dataset.layout = btn ? "split" : "classic";
   const $ = id => document.getElementById(id);
   const prog = document.querySelector("section.prog"), hint = $("hint"), mission = document.querySelector(".b-mission");
   const cargo = document.querySelector(".b-cargo"), legend = document.querySelector(".mapcard .legend, #legend-fold .legend"), cont = $("btn-continue");
