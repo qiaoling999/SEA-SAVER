@@ -6,21 +6,21 @@ const WASTE_TYPES = {
     label: "寶特瓶",
     zone: "A",
     icon: "i-bottle",
-    image: "assets/waste/bottle.png"
+    image: "assets/waste/bottle.webp"
   },
 
   bag: {
     label: "食品包裝袋",
     zone: "B",
     icon: "i-bag",
-    image: "assets/waste/snack_bag.png"
+    image: "assets/waste/snack_bag.webp"
   },
 
   cup: {
     label: "紙飲料杯",
     zone: "A",
     icon: "i-cup",
-    image: "assets/waste/cup.png"
+    image: "assets/waste/cup.webp"
   },
 
   plastic: {
@@ -32,14 +32,14 @@ const WASTE_TYPES = {
         label: "乾淨塑膠袋",
         zone: "A",
         icon: "i-plastic",
-        image: "assets/waste/plastic_clean.png"
+        image: "assets/waste/plastic_clean.webp"
       },
 
       dirty: {
         label: "髒污塑膠袋",
         zone: "B",
         icon: "i-plastic-dirty",
-        image: "assets/waste/plastic_dirty.png"
+        image: "assets/waste/plastic_dirty.webp"
       },
     }
   },
@@ -53,14 +53,14 @@ const WASTE_TYPES = {
         label: "乾淨保麗龍",
         zone: "A",
         icon: "i-foam",
-        image: "assets/waste/foam_clean.png"
+        image: "assets/waste/foam_clean.webp"
       },
 
       oily: {
         label: "沾油保麗龍",
         zone: "B",
         icon: "i-foam-oily",
-        image: "assets/waste/foam_dirty.png"
+        image: "assets/waste/foam_dirty.webp"
       },
     }
   },
@@ -442,7 +442,7 @@ function renderBoard() {
   cls += " dock dock-a";
   inner += `
     <img class="dock-img"
-         src="assets/ports/port_A.png"
+         src="assets/ports/port_A.webp"
          alt="回收區">
     
   `;
@@ -451,7 +451,7 @@ else if (x === LEVEL.zoneB[0] && y === LEVEL.zoneB[1]) {
   cls += " dock dock-b";
   inner += `
     <img class="dock-img"
-         src="assets/ports/port_B.png"
+         src="assets/ports/port_B.webp"
          alt="垃圾區">
     
   `;
@@ -513,7 +513,7 @@ if (ws.length === 1) {
   inner += `
     <img
       class="reef-img"
-      src="assets/reef/reef_large.png"
+      src="assets/reef/reef_large.webp"
       alt="礁石"
     >
   `;}
@@ -529,7 +529,7 @@ if (ws.length === 1) {
   inner += `
     <img
       class="ship-img"
-      src="assets/ship/ship.png"
+      src="assets/ship/ship.webp"
       alt="海洋清理船"
       style="transform:translate(-50%,-50%) rotate(${shipRot}deg)"
     >
