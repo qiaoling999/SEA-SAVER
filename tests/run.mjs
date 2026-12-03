@@ -550,8 +550,9 @@ async function uiScenario(page) {
   recs.push({ action: { ui: "停止後的執行紀錄與提示" }, state: { executed: last.st.filter(x => x === "ok").length, skipped: last.st.filter(x => x === "skipped").length },
     expectFail: last.st.length === 5 && last.st.filter(x => x === "skipped").length >= 1 && last.msg.includes("已停止剩下的指令。本回合仍然結束，洋流照常作用一次。") ? undefined : [`停止後應有未執行的指令與提示文字，實際 ${JSON.stringify(last)}`] });
   // Level 1 版面不受影響，切回來仍是指令卡版面
-  await step("切到 Level 1-1：手牌版面、程式區回到地圖下方", () => page.evaluate(() => switchLevel("1-1")),
-    { handVisible: true, cardsVisible: false, swapVisible: true, progInSide: false });
+  // 階段 3.4b：Level 1 也使用 split 版面（程式區在右欄），但仍是手牌＋換牌，不出現指令卡按鈕
+  await step("切到 Level 1-1：手牌版面（split，程式區在右欄）", () => page.evaluate(() => switchLevel("1-1")),
+    { handVisible: true, cardsVisible: false, swapVisible: true, progInSide: true });
   await step(`切回 ${lv}：指令卡版面`, async () => { await page.evaluate(l => switchLevel(l), lv); await closeOverlays(page); },
     { handVisible: false, cardsVisible: true, progInSide: true, program: [], predHidden: true, turn: 0, count: "本回合指令 0/5", "tools.undo": false });
   return recs;

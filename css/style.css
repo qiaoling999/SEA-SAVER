@@ -1788,3 +1788,50 @@ body[data-layout="split"] .map-bar .legend-fold{order:1}
 .think-next:disabled{cursor:default;opacity:.6;border-style:solid}
 
 @media (max-width:600px){.think-text{height:6em}}
+
+/* ===== 階段 3.4b：Level 1、3 套用 split 版面（只作用在 body[data-layout="split"][data-input="cards"]；Level 2 不受影響） ===== */
+/* 共用的版面規則（任務列、地圖尺寸、貨艙＋圖例列、操作列外框、固定高度結果欄、單欄順序）已掛在 body[data-layout="split"]；
+   這裡只補抽牌輸入需要的部分：右欄寬度、程式區排版、RUN 橫條、L3 天氣列可換行 */
+/* 右欄寬度固定在欄內：內容（手牌、程式、提示）不可把右欄撐寬 */
+body[data-layout="split"][data-input="cards"] aside.side,body[data-layout="split"][data-input="cards"] .main-col{grid-template-columns:minmax(0,1fr);min-width:0}
+/* 任務：文字精簡一點 */
+body[data-layout="split"][data-input="cards"] .b-mission p{font-size:14px;line-height:1.55}
+/* Level 3 的「下一回合｜洋流、風」是一整句，不截斷，必要時換行 */
+body[data-layout="split"][data-input="cards"] #game-screen .current-banner{flex-wrap:wrap}
+body[data-layout="split"][data-input="cards"] #game-screen .current-banner #current-text{white-space:normal;overflow:visible;flex:1 1 auto}
+/* 手牌、常駐指令：右欄頂端，精簡留白 */
+body[data-layout="split"][data-input="cards"] .b-hand,body[data-layout="split"][data-input="cards"] .b-cmd{padding:8px 12px}
+body[data-layout="split"][data-input="cards"] .b-cmd h2{margin-bottom:4px}
+/* 程式編排區（右欄）：上＝標題，中＝程式（橫向捲動），下＝預判（Level 3）與 RUN 橫條 */
+body[data-layout="split"][data-input="cards"] .prog{display:flex;flex-direction:column;padding:8px 12px;border-radius:var(--r)}
+/* 順序：標題 → 程式 → RUN 橫條（含「請先完成下方預判」提示）→ 出航前預判（Level 3）；預判卡不把 RUN 推出畫面 */
+body[data-layout="split"][data-input="cards"] .prog > div:first-child{display:contents}
+body[data-layout="split"][data-input="cards"] .prog .actions{order:1;margin-top:4px}
+body[data-layout="split"][data-input="cards"] #pred-slot{order:2}
+body[data-layout="split"][data-input="cards"] #pred-slot:not(:empty){margin-top:8px}
+/* 海廢分類情報：地圖下方 */
+body[data-layout="split"][data-input="cards"] .main-col > .b-guide{margin:0}
+body[data-layout="split"][data-input="cards"] .prog-head{align-items:center}
+body[data-layout="split"][data-input="cards"] .prog-head h2{margin:0;font-size:16px}
+body[data-layout="split"][data-input="cards"] .turn-tip{display:none}
+body[data-layout="split"][data-input="cards"] .prog-head{margin-bottom:0}
+body[data-layout="split"][data-input="cards"] .track{min-height:96px;padding-top:8px;padding-bottom:4px}
+body[data-layout="split"][data-input="cards"] .actions{display:grid;grid-template-columns:2fr 1fr;gap:8px;min-width:0;align-items:center}
+body[data-layout="split"][data-input="cards"] .actions .btn.run{min-height:56px;height:auto;font-size:24px;padding:8px 12px;grid-column:1;grid-row:1}
+body[data-layout="split"][data-input="cards"] .run-cost{grid-column:2;grid-row:1}
+body[data-layout="split"][data-input="cards"] .run-lock{grid-column:1 / -1;grid-row:2}
+body[data-layout="split"][data-input="cards"] .actions #btn-continue:not([hidden]){background:linear-gradient(180deg,#ffd65a,#ffad2f);color:#563500;border:3px solid #8c5700;box-shadow:0 4px 0 #8c5700;font-weight:700;cursor:pointer}
+body[data-layout="split"][data-input="cards"] .actions #btn-continue:not([hidden])::before{content:"▶ "}
+/* 平板直向／手機：單欄（任務 → 地圖＋貨艙 → 分類情報 → 手牌 → 常駐指令 → 程式 → 結果 → 小預測 → 紀錄） */
+@media (max-width:860px){
+  body[data-layout="split"][data-input="cards"] .b-guide{order:2}
+  body[data-layout="split"][data-input="cards"] .b-hand{order:3}
+  body[data-layout="split"][data-input="cards"] .b-cmd{order:3}
+  body[data-layout="split"][data-input="cards"] .pred-card{order:6}
+}
+@media (max-width:600px){
+  body[data-layout="split"][data-input="cards"] .actions{grid-template-columns:1fr}
+  body[data-layout="split"][data-input="cards"] .run-cost{grid-column:1;grid-row:2}
+  body[data-layout="split"][data-input="cards"] .run-lock{grid-row:3}
+  body[data-layout="split"][data-input="cards"] .actions #btn-continue:not([hidden]){grid-column:1;grid-row:1}
+}

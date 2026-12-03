@@ -1,6 +1,7 @@
 // Level 2 版面回歸測試（階段 3.2 split 版面）：真實瀏覽器、五種尺寸
 // 檢查：沒有水平溢出、座標字母／列號與格子對齊、小船與海廢在格子中心、預報完整顯示、
 //       桌機主要操作同時可見、第六張提示不遮住卡牌／工具列／RUN、錯誤暫停前後地圖不跳動（2-2、2-4）、切回 Level 1 版面還原
+//       階段 3.4b：Level 1、3 也是 split 版面（抽牌輸入）：不溢出、對齊、1366 同屏、分類情報在地圖下方、預判卡在 RUN 下方、暫停穩定
 //       階段 3.3：2-4 新地圖不溢出、主要操作可見、思考提示逐層解鎖時地圖與 RUN 不移動、第 4 回合等待前後截圖
 // 用法：cd tests && CHROME_PATH=/usr/bin/google-chrome node layout-check.mjs
 import { createRequire } from "node:module"; const require = createRequire(import.meta.url);
@@ -128,13 +129,60 @@ for (const [w, h] of SIZES) {
   rows.push(`2-4 第 4 回合等待：前 ${JSON.stringify(before)}；後 ${JSON.stringify(after)}`);
   await ctx.close();
 }
-// 7. 切回 Level 1：版面還原（程式區回到地圖下方、手牌、圖例不收合、任務在右欄）
+// 7. 切到 Level 1（階段 3.4b 起也是 split 版面）：仍是手牌＋換牌；程式區在右欄、任務在左欄、貨艙＋收合圖例在地圖下方；沒有指令卡與等待一回合
 {
   const { ctx, pg } = await open(1440, 900, "2-2", true);
   await pg.evaluate(() => enterSelectedLevel("1-1")); await pg.waitForTimeout(500); while (await pg.isVisible("#tour-skip")) await pg.click("#tour-skip");
-  const s = await pg.evaluate(() => ({ prog: !!document.querySelector(".main-col section.prog"), hand: getComputedStyle(document.querySelector(".b-hand")).display !== "none", legendOut: !document.querySelector("#legend-fold .legend") && !!document.querySelector(".mapcard > .legend"), mission: !!document.querySelector("aside.side .b-mission"), cargo: !!document.querySelector("aside.side .b-cargo"), cont: !!document.querySelector("#hint #btn-continue"), bar: document.getElementById("map-bar").hidden }));
-  for (const [k, v] of Object.entries(s)) if (!v) fails.push(`Level 1 版面沒有還原：${k}`);
-  rows.push(`切回 Level 1-1：${JSON.stringify(s)}`);
+  const vis = s => { const e = document.querySelector(s); return !!e && getComputedStyle(e).display !== "none" && !e.closest("[hidden]"); };
+  const s = await pg.evaluate(v => { const vis = new Function("s", v); return { split: document.body.dataset.layout === "split", cardsInput: document.body.dataset.input === "cards", prog: !!document.querySelector("aside.side section.prog"), hand: vis(".b-hand"), cmd: vis(".b-cmd"), swap: vis("#btn-swap"), noBtnCards: !vis(".b-btncards"), noWait: !vis("#btn-wait"), legendFold: !!document.querySelector("#legend-fold .legend"), mission: !!document.querySelector(".main-col .b-mission"), cargo: !!document.querySelector("#map-bar .b-cargo"), cont: !!document.querySelector(".actions #btn-continue"), bar: !document.getElementById("map-bar").hidden }; },
+    `const e = document.querySelector(s); return !!e && getComputedStyle(e).display !== "none" && !e.closest("[hidden]");`);
+  for (const [k, v] of Object.entries(s)) if (!v) fails.push(`Level 1 split 版面不正確：${k}`);
+  rows.push(`切到 Level 1-1：${JSON.stringify(s)}`);
+  await ctx.close();
+}
+// 10. 階段 3.4b：Level 1、3 的 split 版面（抽牌輸入）五種尺寸：不溢出；座標與物件對齊；1366 寬以上地圖、手牌、程式區、RUN 同時可見；
+//     分類情報（1-4、1-5）在地圖下方；Level 3 預判卡在 RUN 下方；錯誤暫停時「繼續執行」在操作列，按繼續後地圖不移動
+for (const lv of ["1-1", "1-4", "1-5", "3-1", "3-2", "3-4"]) for (const [w, h] of SIZES) {
+  const { ctx, pg } = await open(w, h, lv, false);
+  const ov = await pg.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+  if (ov > 0) bad(w, h, `${lv} 水平溢出 ${ov}px`);
+  const al = await pg.evaluate(() => {
+    const c = (x, y) => document.querySelector(`#board .cell[aria-label="${"ABCDEFGH"[x - 1]}${y}"]`).getBoundingClientRect();
+    const mid = r => [(r.left + r.right) / 2, (r.top + r.bottom) / 2];
+    const cols = [...document.querySelectorAll("#board-cols .ax")].map((e, i) => Math.abs(mid(e.getBoundingClientRect())[0] - mid(c(i + 1, 1))[0]));
+    const rowsAx = [...document.querySelectorAll("#board-rows .ax")].map((e, i) => Math.abs(mid(e.getBoundingClientRect())[1] - mid(c(1, i + 1))[1]));
+    const objs = [...document.querySelectorAll("#board .cell")].flatMap(cell => { const im = cell.querySelectorAll(".ship-img, .waste-img:not(.w2)"); const cm = mid(cell.getBoundingClientRect()); return [...im].map(e => Math.hypot(mid(e.getBoundingClientRect())[0] - cm[0], mid(e.getBoundingClientRect())[1] - cm[1])); });
+    return { cols: Math.max(...cols), rows: Math.max(...rowsAx), nCols: cols.length, nRows: rowsAx.length, objs: Math.max(...objs), board: Math.round(document.getElementById("board").getBoundingClientRect().width) };
+  });
+  if (al.nCols !== 8 || al.cols > 2) bad(w, h, `${lv} 欄字母與格子沒有對齊（${al.cols.toFixed(1)}px）`);
+  if (al.nRows !== 8 || al.rows > 2) bad(w, h, `${lv} 列號與格子沒有對齊（${al.rows.toFixed(1)}px）`);
+  if (al.objs > 2) bad(w, h, `${lv} 小船或海廢不在格子中心（${al.objs.toFixed(1)}px）`);
+  const v = await pg.evaluate(() => ["#board", ".b-hand", "#program", "#btn-run"].map(s => { const r = document.querySelector(s).getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight + 1; }));
+  if (w >= 1366 && v.includes(false)) bad(w, h, `${lv} 地圖、手牌、程式區、RUN 沒有同時可見 ${JSON.stringify(v)}`);
+  const pos = await pg.evaluate(() => ({ guideLeft: !document.getElementById("guide").offsetParent || !!document.querySelector(".main-col #guide"), predBelowRun: true }));
+  if (!pos.guideLeft) bad(w, h, `${lv} 分類情報不在地圖下方`);
+  if (w === 1366) await pg.screenshot({ path: path.join(HERE, "results", `layout-1366x768-${lv}.png`) });
+  // 錯誤暫停：排 1 張手牌＋拾取＋卸載（右側沒有海廢 → 條件不成立）
+  const hc = await pg.$$("#hand > *"); await hc[0].click(); await pg.click("#cmd-pickup"); await pg.click("#cmd-unload");
+  await pg.evaluate(() => __T.answerPrediction && __T.answerPrediction());
+  const pr = await pg.evaluate(() => { const p = document.getElementById("pred-card"), r = document.getElementById("btn-run"); return !p.offsetParent || p.getBoundingClientRect().top >= r.getBoundingClientRect().bottom - 1; });
+  if (!pr) bad(w, h, `${lv} 預判卡不在 RUN 下方`);
+  await pg.$eval("#btn-run", e => e.scrollIntoView({ block: "nearest" })); await pg.waitForTimeout(150);
+  await pg.evaluate(() => { window.__tops = []; window.__ph = "前"; window.__stop = false; let prev = null; const loop = () => { const t = Math.round(document.getElementById("board").getBoundingClientRect().top); if (t !== prev) window.__tops.push({ t, ph: window.__ph }); prev = t; if (!window.__stop) requestAnimationFrame(loop); }; loop(); });
+  await pg.click("#btn-run");
+  const paused = await pg.waitForSelector("#btn-continue:not([hidden])", { timeout: 15000 }).then(() => true).catch(() => false);
+  let after = [];
+  if (paused) {
+    await pg.waitForTimeout(500);
+    const p = await pg.evaluate(() => { const vv = s => { const r = document.querySelector(s).getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; }; return { cont: vv("#btn-continue"), inActions: !!document.querySelector(".actions #btn-continue"), hint: vv("#hint") }; });
+    if (!p.cont || !p.inActions || !p.hint) bad(w, h, `${lv} 暫停時「繼續執行」或原因看不到 ${JSON.stringify(p)}`);
+    await pg.evaluate(() => { window.__ph = "後"; });
+    await pg.click("#btn-continue");
+    await pg.waitForFunction(() => !running, null, { timeout: 30000 }).catch(() => {}); await pg.waitForTimeout(300);
+    after = (await pg.evaluate(() => { window.__stop = true; return window.__tops; })).filter(x => x.ph === "後");
+    if (after.length) bad(w, h, `${lv} 按「繼續執行」之後地圖移動了 ${after.length} 次`);
+  }
+  rows.push(`${lv} ${w}×${h}：地圖 ${al.board}px、欄／列／物件偏差 ${al.cols.toFixed(1)}／${al.rows.toFixed(1)}／${al.objs.toFixed(1)}px、主要操作同時可見 ${JSON.stringify(v)}、錯誤暫停 ${paused ? `有，按繼續後地圖移動 ${after.length} 次` : "沒有觸發"}`);
   await ctx.close();
 }
 await b.close(); srv.close();

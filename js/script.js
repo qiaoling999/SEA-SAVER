@@ -931,24 +931,29 @@ async function waitOneTurn() {
   renderCards(); renderMissionStatus();
 }
 /** 依關卡的輸入方式安排版面：Level 2 把程式排列區與提示移到右側操作欄；其他關卡放回原位 */
+const SPLIT_LAYOUT_ALL = true;   // 階段 3.4b：false 時 Level 1、3 回到原本版面（classic）
+function isSplitLayout() { return document.body.dataset.layout === "split"; }
 function applyInputLayout() {
   const btn = isBtnMode();
   document.body.dataset.input = btn ? "buttons" : "cards";
-  // 階段 3.4a：版面（split／classic）和輸入方式（buttons／cards）分開設定；目前只有 Level 2 使用 split 版面
-  document.body.dataset.layout = btn ? "split" : "classic";
+  // 階段 3.4a：版面（split／classic）和輸入方式（buttons／cards）分開設定
+  // 階段 3.4b：Level 1、2、3 都使用 split 版面（Level 1、3 仍是抽牌輸入）；classic 分支保留，方便退回
+  const split = SPLIT_LAYOUT_ALL || btn;
+  document.body.dataset.layout = split ? "split" : "classic";
   const $ = id => document.getElementById(id);
   const prog = document.querySelector("section.prog"), hint = $("hint"), mission = document.querySelector(".b-mission");
   const cargo = document.querySelector(".b-cargo"), legend = document.querySelector(".mapcard .legend, #legend-fold .legend"), cont = $("btn-continue");
-  if (btn) {
-    // Level 2（階段 3.2）split 版面：左＝任務與預報、地圖、地圖下方資訊列（貨艙＋收合的圖例）；右＝指令卡、程式排列區、操作列、執行結果
+  if (split) {
+    // 階段 3.2 split 版面（3.4b 起三個等級共用）：左＝任務與預報、地圖、地圖下方資訊列（貨艙＋收合的圖例）；右＝指令卡、程式排列區、操作列、執行結果
     $("prog-side-slot").after(prog); $("hint-side-slot").after(hint);
     document.querySelector(".main-col").prepend(mission);
     $("map-bar").hidden = false; $("map-bar").prepend(cargo); $("legend-fold").appendChild(legend);
     document.querySelector("section.prog .actions").appendChild(cont);   // 「繼續執行」在操作列（等待一回合的位置）
+    document.querySelector(".mapcard").after($("guide"));   // 階段 3.4b：海廢分類情報（1-4、1-5）放在地圖下方，不擠壓右欄的操作區
   } else {
     $("prog-home").after(prog); $("hint-home").after(hint);
     $("mission-home").after(mission); $("cargo-home").after(cargo); $("legend-home").after(legend); $("map-bar").hidden = true;
-    $("continue-home").after(cont);
+    $("continue-home").after(cont); $("guide-home").after($("guide"));
   }
   document.getElementById("stat-swaps-label").textContent = btn ? "等待次數" : "換牌次數";
   hint.setAttribute("data-empty", "按 RUN 後，這裡會顯示本回合的結果。");   // Level 2：結果欄固定顯示，空白時的說明
@@ -967,8 +972,8 @@ function waitForContinue() {
     const btn = document.getElementById("btn-continue");
     btn.hidden = false;
     continueResolver = () => { btn.hidden = true; continueResolver = null; document.body.classList.remove("l2-paused"); resolve(); };
-    if (isBtnMode()) {
-      // Level 2：「繼續執行」在操作列，原因在下方固定高度的結果欄。兩者都看得到就不捲動；看不到時只平順捲到剛好看得到
+    if (isSplitLayout()) {
+      // split 版面（3.4b 起三個等級）：「繼續執行」在操作列，原因在下方固定高度的結果欄。兩者都看得到就不捲動；看不到時只平順捲到剛好看得到
       document.body.classList.add("l2-paused");
       const a = btn.getBoundingClientRect(), h = hintBox.getBoundingClientRect();
       const top = Math.min(a.top, h.top), bottom = Math.max(a.bottom, h.bottom);
