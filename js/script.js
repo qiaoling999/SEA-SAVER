@@ -950,10 +950,12 @@ function applyInputLayout() {
     $("map-bar").hidden = false; $("map-bar").prepend(cargo); $("legend-fold").appendChild(legend);
     document.querySelector("section.prog .actions").appendChild(cont);   // 「繼續執行」在操作列（等待一回合的位置）
     document.querySelector(".mapcard").after($("guide"));   // 階段 3.4b：海廢分類情報（1-4、1-5）放在地圖下方，不擠壓右欄的操作區
+    document.querySelector(".hand-head").appendChild(document.querySelector(".hand-actions"));   // 階段 3.4c：換牌／取消換牌放在手牌標題列（抽牌堆旁），省下一整列
+    document.querySelector(".b-hand").appendChild(document.querySelector(".b-cmd"));   // 階段 3.4c：常駐指令（拾取、卸載、解纏）併進手牌框，按鈕與文字不變
   } else {
     $("prog-home").after(prog); $("hint-home").after(hint);
     $("mission-home").after(mission); $("cargo-home").after(cargo); $("legend-home").after(legend); $("map-bar").hidden = true;
-    $("continue-home").after(cont); $("guide-home").after($("guide"));
+    $("continue-home").after(cont); $("guide-home").after($("guide")); $("hand-actions-home").after(document.querySelector(".hand-actions")); $("cmd-home").after(document.querySelector(".b-cmd"));
   }
   document.getElementById("stat-swaps-label").textContent = btn ? "等待次數" : "換牌次數";
   hint.setAttribute("data-empty", "按 RUN 後，這裡會顯示本回合的結果。");   // Level 2：結果欄固定顯示，空白時的說明
@@ -2129,7 +2131,7 @@ const TOUR_STEPS = [
   { sel: ".mapcard",   title: "海洋地圖", text: "這裡是海洋地圖。<br>地圖上會看到小船、海廢、礁石與處理區。<br>小船不能直接用滑鼠控制，只能透過指令行動。" },
   { sel: ".b-hand",    title: "手牌", text: "這些是移動指令卡。<br>點擊「前進、後退、左轉、右轉」等卡片，就能把指令加入下方的程式編排區。" },
   { sel: ".b-cmd",     title: "常駐指令", text: "拾取與卸載是隨時可以使用的常駐指令。<br>小船的右側是作業側。<br>拾取與卸載時，目標都必須位在船的右邊相鄰格。" },
-  { sel: ".prog",      title: "程式編排區", text: "把指令排成你想執行的順序。<br>RUN 之後，系統會按照從左到右依序執行。<br>如果想修改，可以點已放入的卡片把它拿回。" },
+  { sel: ".prog",      title: "程式排列區", text: "把指令排成你想執行的順序。<br>RUN 之後，系統會按照從左到右依序執行。<br>如果想修改，可以點已放入的卡片把它拿回。" },
   { sel: "#btn-run",   title: "RUN", text: "準備好了就按 RUN！<br>先想想小船會怎麼走，再看看實際執行結果。<br>如果結果和你想的不一樣，就調整程式再試一次。" },
 ];
 // Level 2（階段 3）：指令卡按鈕版的操作說明

@@ -141,7 +141,7 @@ for (const [w, h] of SIZES) {
   await ctx.close();
 }
 // 10. 階段 3.4b：Level 1、3 的 split 版面（抽牌輸入）五種尺寸：不溢出；座標與物件對齊；1366 寬以上地圖、手牌、程式區、RUN 同時可見；
-//     分類情報（1-4、1-5）在地圖下方；Level 3 預判卡在 RUN 下方；錯誤暫停時「繼續執行」在操作列，按繼續後地圖不移動
+//     分類情報（1-4、1-5）在地圖下方；Level 3 預判卡在 RUN 上方（3.4c），1366 寬以上 RUN 底部至少留 16px；錯誤暫停時「繼續執行」在操作列，桌機不捲動，按繼續後地圖不移動
 for (const lv of ["1-1", "1-4", "1-5", "3-1", "3-2", "3-4"]) for (const [w, h] of SIZES) {
   const { ctx, pg } = await open(w, h, lv, false);
   const ov = await pg.evaluate(() => document.documentElement.scrollWidth - innerWidth);
@@ -164,25 +164,33 @@ for (const lv of ["1-1", "1-4", "1-5", "3-1", "3-2", "3-4"]) for (const [w, h] o
   if (w === 1366) await pg.screenshot({ path: path.join(HERE, "results", `layout-1366x768-${lv}.png`) });
   // 錯誤暫停：排 1 張手牌＋拾取＋卸載（右側沒有海廢 → 條件不成立）
   const hc = await pg.$$("#hand > *"); await hc[0].click(); await pg.click("#cmd-pickup"); await pg.click("#cmd-unload");
-  await pg.evaluate(() => __T.answerPrediction && __T.answerPrediction());
-  const pr = await pg.evaluate(() => { const p = document.getElementById("pred-card"), r = document.getElementById("btn-run"); return !p.offsetParent || p.getBoundingClientRect().top >= r.getBoundingClientRect().bottom - 1; });
-  if (!pr) bad(w, h, `${lv} 預判卡不在 RUN 下方`);
+  // 階段 3.4c：學習順序＝選指令 → 出航前預判 → RUN；1366 寬以上，預判卡出現時 RUN 底部仍至少留 16px
+  const pr = await pg.evaluate(() => { const p = document.getElementById("pred-card"), r = document.getElementById("btn-run").getBoundingClientRect(); return { above: !p.offsetParent || p.getBoundingClientRect().bottom <= r.top + 1, shown: !!p.offsetParent, gap: Math.round(innerHeight - r.bottom) }; });
+  if (!pr.above) bad(w, h, `${lv} 預判卡不在 RUN 上方`);
+  if (w >= 1366 && pr.gap < 16) bad(w, h, `${lv} RUN 底部離畫面底只剩 ${pr.gap}px（預判卡${pr.shown ? "出現" : "沒出現"}）`);
+  await pg.evaluate(() => __T.answerPrediction && __T.answerPrediction());   // 預判作答（或略過）後才能 RUN
   await pg.$eval("#btn-run", e => e.scrollIntoView({ block: "nearest" })); await pg.waitForTimeout(150);
   await pg.evaluate(() => { window.__tops = []; window.__ph = "前"; window.__stop = false; let prev = null; const loop = () => { const t = Math.round(document.getElementById("board").getBoundingClientRect().top); if (t !== prev) window.__tops.push({ t, ph: window.__ph }); prev = t; if (!window.__stop) requestAnimationFrame(loop); }; loop(); });
+  const yRun = await pg.evaluate(() => Math.round(scrollY)); let pauseScroll = null;
   await pg.click("#btn-run");
   const paused = await pg.waitForSelector("#btn-continue:not([hidden])", { timeout: 15000 }).then(() => true).catch(() => false);
   let after = [];
   if (paused) {
     await pg.waitForTimeout(500);
-    const p = await pg.evaluate(() => { const vv = s => { const r = document.querySelector(s).getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; }; return { cont: vv("#btn-continue"), inActions: !!document.querySelector(".actions #btn-continue"), hint: vv("#hint") }; });
+    const p = await pg.evaluate(() => { const vv = s => { const r = document.querySelector(s).getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; }; return { cont: vv("#btn-continue"), inActions: !!document.querySelector(".actions #btn-continue"), hint: vv("#hint"), y: Math.round(scrollY) }; });
     if (!p.cont || !p.inActions || !p.hint) bad(w, h, `${lv} 暫停時「繼續執行」或原因看不到 ${JSON.stringify(p)}`);
+    // 已知限制（階段 3.4c）：Level 3 有出航前預判卡時，桌機暫停仍會平順捲動，只允許 ≤ 64px 且整張地圖仍在畫面內；其他情況桌機都不可捲動
+    const boardIn = await pg.evaluate(() => { const r = document.getElementById("board").getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; });
+    const allowed = pr.shown && p.y - yRun <= 64 && boardIn;
+    if (w >= 1366 && p.y !== yRun && !allowed) bad(w, h, `${lv} 桌機暫停時不應捲動（捲動 ${p.y - yRun}px）`);
+    pauseScroll = p.y - yRun;
     await pg.evaluate(() => { window.__ph = "後"; });
     await pg.click("#btn-continue");
     await pg.waitForFunction(() => !running, null, { timeout: 30000 }).catch(() => {}); await pg.waitForTimeout(300);
     after = (await pg.evaluate(() => { window.__stop = true; return window.__tops; })).filter(x => x.ph === "後");
     if (after.length) bad(w, h, `${lv} 按「繼續執行」之後地圖移動了 ${after.length} 次`);
   }
-  rows.push(`${lv} ${w}×${h}：地圖 ${al.board}px、欄／列／物件偏差 ${al.cols.toFixed(1)}／${al.rows.toFixed(1)}／${al.objs.toFixed(1)}px、主要操作同時可見 ${JSON.stringify(v)}、錯誤暫停 ${paused ? `有，按繼續後地圖移動 ${after.length} 次` : "沒有觸發"}`);
+  rows.push(`${lv} ${w}×${h}：地圖 ${al.board}px、欄／列／物件偏差 ${al.cols.toFixed(1)}／${al.rows.toFixed(1)}／${al.objs.toFixed(1)}px、主要操作同時可見 ${JSON.stringify(v)}、RUN 底部留白 ${pr.gap}px（預判卡${pr.shown ? "出現" : "沒出現"}）、錯誤暫停 ${paused ? `有，暫停時捲動 ${pauseScroll}px，按繼續後地圖移動 ${after.length} 次` : "沒有觸發"}`);
   await ctx.close();
 }
 await b.close(); srv.close();

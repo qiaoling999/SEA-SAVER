@@ -1804,11 +1804,10 @@ body[data-layout="split"][data-input="cards"] .b-hand,body[data-layout="split"][
 body[data-layout="split"][data-input="cards"] .b-cmd h2{margin-bottom:4px}
 /* 程式編排區（右欄）：上＝標題，中＝程式（橫向捲動），下＝預判（Level 3）與 RUN 橫條 */
 body[data-layout="split"][data-input="cards"] .prog{display:flex;flex-direction:column;padding:8px 12px;border-radius:var(--r)}
-/* 順序：標題 → 程式 → RUN 橫條（含「請先完成下方預判」提示）→ 出航前預判（Level 3）；預判卡不把 RUN 推出畫面 */
+/* 順序（3.4c）：標題 → 程式 → 出航前預判（Level 3）→ RUN 橫條 */
 body[data-layout="split"][data-input="cards"] .prog > div:first-child{display:contents}
-body[data-layout="split"][data-input="cards"] .prog .actions{order:1;margin-top:4px}
-body[data-layout="split"][data-input="cards"] #pred-slot{order:2}
-body[data-layout="split"][data-input="cards"] #pred-slot:not(:empty){margin-top:8px}
+body[data-layout="split"][data-input="cards"] #pred-slot:not(:empty){margin-top:0}
+body[data-layout="split"][data-input="cards"] .prog .actions{margin-top:6px}
 /* 海廢分類情報：地圖下方 */
 body[data-layout="split"][data-input="cards"] .main-col > .b-guide{margin:0}
 body[data-layout="split"][data-input="cards"] .prog-head{align-items:center}
@@ -1835,3 +1834,60 @@ body[data-layout="split"][data-input="cards"] .actions #btn-continue:not([hidden
   body[data-layout="split"][data-input="cards"] .run-lock{grid-row:3}
   body[data-layout="split"][data-input="cards"] .actions #btn-continue:not([hidden]){grid-column:1;grid-row:1}
 }
+
+/* ===== 階段 3.4c：Level 1、3 操作區精簡（只作用在 body[data-layout="split"][data-input="cards"]；Level 2 不受影響） ===== */
+/* 手牌：標題、抽牌堆、換牌在同一列；牌稍微矮一點（寬度不變，圖示仍清楚好點） */
+body[data-layout="split"][data-input="cards"] .hand-head{align-items:center;margin-bottom:6px}
+body[data-layout="split"][data-input="cards"] .hand-head h2{font-size:16px}
+body[data-layout="split"][data-input="cards"] .hand-head .piles{margin-left:auto}
+body[data-layout="split"][data-input="cards"] .hand-head .hand-actions{margin:0;gap:6px}
+body[data-layout="split"][data-input="cards"] .hand-head .btn.swap,body[data-layout="split"][data-input="cards"] .hand-head .btn.cancel{min-height:36px;padding:4px 12px;font-size:14px}
+body[data-layout="split"][data-input="cards"] #hand .card{aspect-ratio:1/1.06}
+body[data-layout="split"][data-input="cards"] #hand .card svg{width:54%}
+/* 常駐指令：標題縮成一行小字，按鈕高度收緊 */
+body[data-layout="split"][data-input="cards"] .b-cmd h2{font-size:14px;margin:0 0 4px}
+body[data-layout="split"][data-input="cards"] .b-cmd .cmd{padding:5px 10px}
+body[data-layout="split"][data-input="cards"] .b-cmd .cmd small{line-height:1.3}
+/* 程式區標題 */
+body[data-layout="split"][data-input="cards"] .prog-head h2{font-size:16px;margin:0}
+/* 出航前預判（Level 3，程式和 RUN 之間）：精簡排版，內容與作答方式不變
+   標題列右側放「略過」；說明文字縮小；「請先完成預判，RUN 才會解鎖」只在卡片內顯示一次（不在 RUN 下方重複） */
+body[data-layout="split"][data-input="cards"] .pred-card.inline{position:relative;margin-top:0;padding:6px 10px}
+body[data-layout="split"][data-input="cards"] .pred-card.inline .pred-target{font-size:13px;margin:0 0 2px}
+body[data-layout="split"][data-input="cards"] .pred-card.inline .pred-why{font-size:12.5px;margin:0 0 2px}
+body[data-layout="split"][data-input="cards"] .pred-card.inline .pred-why small{display:inline;margin-left:4px}
+body[data-layout="split"][data-input="cards"] .pred-card.inline .pred-lock{font-size:12.5px;margin:0 0 2px;display:inline-block}
+body[data-layout="split"][data-input="cards"] .pred-card.inline .q{font-size:13px;margin:0}
+body[data-layout="split"][data-input="cards"] .pred-card.inline .q br{display:none}
+body[data-layout="split"][data-input="cards"] .pred-card.inline .q small{margin-left:4px}
+body[data-layout="split"][data-input="cards"] .pred-card.inline .pred-note{margin:0;font-size:13px}
+body[data-layout="split"][data-input="cards"] .run-lock{display:none}
+/* 常駐指令在手牌框內：去掉外框，只留一條分隔線 */
+body[data-layout="split"][data-input="cards"] #game-screen .b-hand > .b-cmd{border:0;border-top:1px dashed var(--line);border-radius:0;box-shadow:none;background:none;margin:8px 0 0;padding:6px 0 0;display:flex;align-items:center;gap:8px}
+/* 常駐指令一列：標題在左（直排兩行小字），按鈕在右；說明文字跟在名稱後面，不另起一行 */
+body[data-layout="split"][data-input="cards"] #game-screen .b-hand > .b-cmd > h2{flex:none;flex-direction:column;align-items:flex-start;gap:0;margin:0;font-size:13px;line-height:1.3;width:auto}
+body[data-layout="split"][data-input="cards"] #game-screen .b-hand > .b-cmd > h2::before{content:none}
+body[data-layout="split"][data-input="cards"] #game-screen .b-hand > .b-cmd .fixed{flex:1;min-width:0}
+body[data-layout="split"][data-input="cards"] #game-screen .b-hand > .b-cmd .cmd{min-height:40px;padding:4px 8px}
+body[data-layout="split"][data-input="cards"] #game-screen .b-hand > .b-cmd .cmd small{line-height:1.25}
+/* 程式區：標題列與程式之間、程式與預判之間的留白收緊 */
+body[data-layout="split"][data-input="cards"] .prog-head{min-height:0}
+body[data-layout="split"][data-input="cards"] .prog-head .turn-badge{padding-top:2px;padding-bottom:2px}
+body[data-layout="split"][data-input="cards"] .track-wrap{margin:0}
+/* 預判卡：重複的說明只留一份（標題已有「可略過・不影響分數」；第一次作答的鎖定說明已包含「在地圖上點一格作答」） */
+body[data-layout="split"][data-input="cards"] .pred-card.inline .pred-why small{display:none}
+body[data-layout="split"][data-input="cards"] .pred-card.inline:has(.pred-lock) .q small{display:none}
+/* 預判卡排成格子：第一列＝標題｜預判目標｜略過；其餘各占一列（#pred-body 只是容器，內容直接參與排版） */
+body[data-layout="split"][data-input="cards"] .pred-card.inline{display:grid;grid-template-columns:auto minmax(0,1fr) auto;column-gap:10px;align-items:center}
+body[data-layout="split"][data-input="cards"] .pred-card.inline > #pred-body{display:contents}
+body[data-layout="split"][data-input="cards"] .pred-card.inline > *,body[data-layout="split"][data-input="cards"] .pred-card.inline > #pred-body > *{grid-column:1 / -1}
+body[data-layout="split"][data-input="cards"] .pred-card.inline > h2{grid-column:1;grid-row:1;font-size:14px;margin:0;white-space:nowrap}
+body[data-layout="split"][data-input="cards"] .pred-card.inline > #pred-body > .pred-target{grid-column:2;grid-row:1;margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+body[data-layout="split"][data-input="cards"] .pred-card.inline > #pred-body > .pred-opts:has(> .skip:only-child){grid-column:3;grid-row:1}
+body[data-layout="split"][data-input="cards"] .pred-card.inline .pred-opts .skip{height:26px;width:auto;padding:0 10px;font-size:13px}
+/* 作答後（或略過）只有一句狀態：放在第一列右側，卡片只剩一行；RUN 之後的多行結果維持原樣 */
+body[data-layout="split"][data-input="cards"] .pred-card.inline > #pred-body > .pred-note:not(:has(small)){grid-column:3;grid-row:1;white-space:nowrap;display:flex;align-items:center;gap:6px}
+body[data-layout="split"][data-input="cards"] .pred-card.inline{padding:4px 10px;row-gap:1px}
+body[data-layout="split"][data-input="cards"] .pred-card.inline > h2{line-height:1.4}
+body[data-layout="split"][data-input="cards"] .pred-card.inline .pred-link{padding:1px 8px;line-height:1.35;min-height:0}
+body[data-layout="split"][data-input="cards"] .track{min-height:90px}
