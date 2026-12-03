@@ -1,6 +1,7 @@
 // Level 2 版面回歸測試（階段 3.2 split 版面）：真實瀏覽器、五種尺寸
 // 檢查：沒有水平溢出、座標字母／列號與格子對齊、小船與海廢在格子中心、預報完整顯示、
-//       桌機主要操作同時可見、第六張提示不遮住卡牌／工具列／RUN、錯誤暫停前後地圖不跳動、切回 Level 1 版面還原
+//       桌機主要操作同時可見、第六張提示不遮住卡牌／工具列／RUN、錯誤暫停前後地圖不跳動（2-2、2-4）、切回 Level 1 版面還原
+//       階段 3.3：2-4 新地圖不溢出、主要操作可見、思考提示逐層解鎖時地圖與 RUN 不移動、第 4 回合等待前後截圖
 // 用法：cd tests && CHROME_PATH=/usr/bin/google-chrome node layout-check.mjs
 import { createRequire } from "node:module"; const require = createRequire(import.meta.url);
 const { chromium } = require("playwright"); import fs from "node:fs"; import http from "node:http"; import path from "node:path";
@@ -63,8 +64,8 @@ for (const [w, h] of SIZES) for (const teacher of [false, true]) {
   await ctx.close();
 }
 // 6. 錯誤暫停：暫停前、暫停中、按繼續、洋流結束 → 地圖穩定（桌機完全不捲動；其他尺寸只在暫停時平順捲到剛好看到原因）
-for (const [w, h] of SIZES) {
-  const { ctx, pg } = await open(w, h, "2-2", false);
+for (const lv of ["2-2", "2-4"]) for (const [w, h] of SIZES) {
+  const { ctx, pg } = await open(w, h, lv, false);
   await pg.evaluate(() => __T.buildProgram(["pickup", "turnLeft", "turnRight"]));
   await pg.$eval("#btn-run", e => e.scrollIntoView({ block: "nearest" })); await pg.waitForTimeout(150);
   await pg.evaluate(() => { window.__tops = []; let prev = null; const loop = () => { const t = Math.round(document.getElementById("board").getBoundingClientRect().top); if (t !== prev) window.__tops.push({ t, ph: window.__ph || "前" }); prev = t; if (!window.__stop) requestAnimationFrame(loop); }; loop(); });
@@ -76,14 +77,55 @@ for (const [w, h] of SIZES) {
   if (!p.cont || !p.stop || !p.hint) bad(w, h, `暫停時「繼續執行」${p.cont ? "" : "不可見 "}「停止執行」${p.stop ? "" : "不可見 "}原因${p.hint ? "" : "不可見"}`);
   if (!/^暫停中・/.test(p.title) || !p.paused) bad(w, h, `暫停狀態沒有清楚顯示（${p.title}）`);
   if (w >= 1366 && p.scrolled !== y0) bad(w, h, `桌機暫停時不應捲動（捲動 ${p.scrolled - y0}px）`);
-  await pg.screenshot({ path: path.join(HERE, "results", `layout-${w}x${h}-pause.png`) });
+  await pg.screenshot({ path: path.join(HERE, "results", `layout-${w}x${h}-${lv === "2-2" ? "" : lv + "-"}pause.png`) });
   await pg.evaluate(() => { window.__ph = "後"; });
   await pg.click("#btn-continue");
   await pg.waitForFunction(() => !running, null, { timeout: 30000 }); await pg.waitForTimeout(300);
   const tops = await pg.evaluate(() => { window.__stop = true; return window.__tops; });
   const after = tops.filter(x => x.ph === "後");
   if (after.length) bad(w, h, `按「繼續執行」之後地圖移動了 ${after.length} 次（${after.map(x => x.t).join("→")}）`);
-  rows.push(`${w}×${h} 錯誤暫停：暫停時捲動 ${p.scrolled - y0}px，按繼續後地圖移動 ${after.length} 次`);
+  rows.push(`${lv} ${w}×${h} 錯誤暫停：暫停時捲動 ${p.scrolled - y0}px，按繼續後地圖移動 ${after.length} 次`);
+  await ctx.close();
+}
+// 8. 階段 3.3：Level 2-4（新地圖＋漸進式思考提示）
+//    沒有水平溢出；1366 以上地圖、卡牌、程式區、RUN 同時可見；打開提示後逐層解鎖，地圖與操作區不再移動、不溢出
+for (const [w, h] of SIZES) {
+  const { ctx, pg } = await open(w, h, "2-4", false);
+  const ov = () => pg.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+  if (await ov() > 0) bad(w, h, `2-4 水平溢出 ${await ov()}px`);
+  const vis = await pg.evaluate(() => ["#board", "#btn-cards", "#program", "#btn-run"].map(s => { const r = document.querySelector(s).getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight + 1; }));
+  if (w >= 1366 && vis.includes(false)) bad(w, h, `2-4 地圖、卡牌、程式區、RUN 沒有同時可見 ${JSON.stringify(vis)}`);
+  await pg.screenshot({ path: path.join(HERE, "results", `layout-${w}x${h}-2-4.png`) });
+  const top = () => pg.evaluate(() => Math.round(document.getElementById("board").getBoundingClientRect().top + scrollY));
+  const runTop = () => pg.evaluate(() => Math.round(document.getElementById("btn-run").getBoundingClientRect().top + scrollY));
+  const t0 = await top(), r0 = await runTop();
+  await pg.click("#rules-fold > summary"); await pg.waitForTimeout(100);
+  const t1 = await top(), r1 = await runTop(); const tops = [t1], runs = [r1];
+  if (w === 1366) { await pg.$eval("#think", e => e.scrollIntoView({ block: "center" })); await pg.screenshot({ path: path.join(HERE, "results", `layout-1366x768-2-4-hint1.png`) }); await pg.evaluate(() => scrollTo(0, 0)); }
+  for (let k = 2; k <= 4; k++) { await pg.click("#think-next"); await pg.waitForTimeout(60); tops.push(await top()); runs.push(await runTop()); if (await ov() > 0) bad(w, h, `2-4 第 ${k} 層提示水平溢出`); if (w === 1366) { await pg.$eval("#think", e => e.scrollIntoView({ block: "center" })); await pg.screenshot({ path: path.join(HERE, "results", `layout-1366x768-2-4-hint${k}.png`) }); await pg.evaluate(() => scrollTo(0, 0)); } }
+  if (new Set(tops).size > 1) bad(w, h, `2-4 解鎖提示時地圖移動（${tops.join("→")}）`);
+  if (new Set(runs).size > 1) bad(w, h, `2-4 解鎖提示時 RUN 移動（${runs.join("→")}）`);
+  const txt = await pg.evaluate(() => { const e = document.getElementById("think-text"); return { full: e.scrollHeight <= e.clientHeight + 1 }; });
+  if (!txt.full) bad(w, h, "2-4 第 4 層提示文字需要捲動才看得完");
+  await pg.click("#rules-fold > summary"); await pg.waitForTimeout(100);
+  const t2 = await top();
+  rows.push(`2-4 ${w}×${h}：主要操作同時可見 ${JSON.stringify(vis)}；打開「本關小提醒」地圖下移 ${t1 - t0}px、RUN 下移 ${r1 - r0}px；逐層解鎖時地圖移動 ${new Set(tops).size - 1} 次；收合後地圖回到 ${t2 === t0 ? "原位" : t2 + "px"}`);
+  await ctx.close();
+}
+// 9. 階段 3.3：2-4 第 4 回合「等待一回合」前後（展示路線前三回合；截圖給人工檢查）
+{
+  const { ctx, pg } = await open(1366, 768, "2-4", false);
+  const runTurn = async p => { await pg.evaluate(p => __T.buildProgram(p), p); await pg.click("#btn-run"); await pg.waitForFunction(() => !running, null, { timeout: 30000 }); await pg.waitForTimeout(200); };
+  for (const p of [["forward"], ["turnLeft", "backward", "pickup", "backward", "backward"], ["turnRight", "backward", "pickup", "forward", "forward"]]) await runTurn(p);
+  await pg.evaluate(() => window.scrollTo(0, 0));
+  const before = await pg.evaluate(() => ({ ship: cellName(state.ship.x, state.ship.y) + state.ship.dir, w: state.bottles.map(w => cellName(w[0], w[1])).sort().join(" "), turn: state.turns + 1, mapTop: Math.round(document.getElementById("board").getBoundingClientRect().top) }));
+  await pg.screenshot({ path: path.join(HERE, "results", "layout-1366x768-2-4-wait-before.png") });
+  await pg.click("#btn-wait"); await pg.click("#wait-ok"); await pg.waitForFunction(() => !running, null, { timeout: 30000 }); await pg.waitForTimeout(300);
+  const after = await pg.evaluate(() => ({ ship: cellName(state.ship.x, state.ship.y) + state.ship.dir, w: state.bottles.map(w => cellName(w[0], w[1])).sort().join(" "), turn: state.turns + 1, mapTop: Math.round(document.getElementById("board").getBoundingClientRect().top) }));
+  await pg.screenshot({ path: path.join(HERE, "results", "layout-1366x768-2-4-wait-after.png") });
+  if (before.ship !== "G3up" || after.ship !== "G3up" || before.w !== "A1 A2" || after.w !== "H1 H2") fails.push(`2-4 第 4 回合等待前後不符：${JSON.stringify({ before, after })}`);
+  if (before.mapTop !== after.mapTop) fails.push(`2-4 等待時地圖移動 ${after.mapTop - before.mapTop}px`);
+  rows.push(`2-4 第 4 回合等待：前 ${JSON.stringify(before)}；後 ${JSON.stringify(after)}`);
   await ctx.close();
 }
 // 7. 切回 Level 1：版面還原（程式區回到地圖下方、手牌、圖例不收合、任務在右欄）

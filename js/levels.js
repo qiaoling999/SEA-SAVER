@@ -199,31 +199,39 @@ completeText: "2 個可回收海廢、2 個一般垃圾都分類正確，而且�
   },
   "2-4": {
     id: "2-4", name: "Level 2-4", theme: "current", ship: { x: 4, y: 8, dir: "up" },
-    wastes: [[2,4,"plastic","clean"],[6,6,"plastic","clean"],[1,5,"bottle"],[4,5,"bottle"],[8,3,"bottle"],[3,3,"cup"],[5,7,"cup"]],
-    reefs: [[4,3],[7,4],[3,6],[7,6],[5,2],[3,7],[6,3]],   // D3、G4、C6、G6、E2、C7、F3（Level 2 礁石都是一般障礙物）
+    // 階段 3.3：方案 C「先撿近的，再躲在礁石旁等」（研究報告 https://claude.ai/artifact/AKE12b1x97ERgfwef9wGCt；舊版 2-4 資料見 tests/baseline/history/level2-2-4-v1/）
+    wastes: [[1,4,"plastic","clean"],[1,5,"bottle"],[5,6,"cup"],[8,8,"bottle"]],   // A4 乾淨塑膠袋、A5 寶特瓶、E6 紙飲料杯、H8 寶特瓶
+    reefs: [[2,3],[6,3],[2,4],[4,4],[2,5]],   // B3、F3、B4、D4、B5（Level 2 礁石都是一般障礙物）
     zoneA: [7,1], zoneB: [2,1], zoneNames: { A: "A 回收區", B: "B 垃圾區" }, wasteWord: "海廢", tutorial: false,
-    current: CURRENT_DIRS.left,
-    currentSeq: [CURRENT_DIRS.left, CURRENT_DIRS.up, CURRENT_DIRS.right, CURRENT_DIRS.right, CURRENT_DIRS.up, CURRENT_DIRS.down],   // 6 回合一循環
+    current: CURRENT_DIRS.up,
+    currentSeq: [CURRENT_DIRS.up, CURRENT_DIRS.up, CURRENT_DIRS.up, CURRENT_DIRS.left, CURRENT_DIRS.up],   // 5 回合一循環
     shipDrift: true, reefBlock: true, warnPauseOnce: true, stackLimit: 2, cargoCapacity: 4,
     inputMode: "buttons", noPrediction: true,   // 階段 3：指令卡按鈕輸入；不顯示獨立預判（保留引擎的預測模擬）
     cmdLimit: 5,   // 階段 3.1：每回合最多 5 張指令
     rules: [
-      "這關沒有新規則，重點是安排處理順序。",
-      "「等待一回合」也算一回合，洋流一樣會更新。",
-      "注意：洋流可能連續兩回合把小船推向礁石。",
-      "先觀察，再決定要先處理哪一個目標。",
+      "這關沒有新規則：洋流預報、跨邊界、聚集和礁石都和前面一樣。",
+      "這關要把 4 個海廢全部送到 A 回收區。",
+      "RUN 與「等待一回合」都會讓洋流更新，小船也會一起被推動。",
+      "先觀察，再決定什麼時候行動。",
     ],
     rulesMore: [
-      ["🧭 路徑規劃", "不一定要追最近的海廢；有時先避開礁石、或等洋流把海廢送過來更有效率。"],
-      ["📦 貨艙", "貨艙有 4 格，可以規劃一次帶回多個海廢。"],
+      ["📦 貨艙", "貨艙有 4 格，可以一次帶回全部海廢。"],
+      ["🧭 不只一種走法", "可以一直航行，也可以在適當的時候等待；不同走法都能過關，比比看哪一種用的指令比較少。"],
+    ],
+    // 階段 3.3：漸進式思考提示（只提供思考方向，不公布座標、回合或指令）
+    hints: [
+      "看看海廢在哪裡，再看看接下來的洋流方向。你想先回收哪一個？",
+      "如果海廢繼續跟著洋流移動，過幾回合可能會出現在哪裡？",
+      "一定要追著海廢跑嗎？試著比較先移動、等待洋流，以及再出發的結果。",
+      "礁石不只會擋住海廢，也可能擋住被洋流推動的小船。哪個位置能幫助你掌握時機？",
     ],
     rulesFull: [
-      "📣 洋流依「←、↑、→、→、↑、↓」6 回合循環。",
-      "延續 Level 2 全部規則。本關不新增規則，以路徑與先後順序為主要挑戰。",
+      "📣 洋流依「↑、↑、↑、←、↑」5 回合循環。",
+      "延續 Level 2 全部規則，不新增規則。研究結果：最少 6 回合、18 張；允許或不使用「等待一回合」都一樣。立刻去追左上兩個海廢約需 6 回合、29 張。",
     ],
-    goalTotal: 5, goalKinds: { plastic: 1 },
-    missionStudent: "正確處理 <b>5 個海廢</b>，至少包含 <b>1 個塑膠袋</b>。<br><small>試試看能不能用更少回合完成。</small>",
-    completeText: "你依照洋流預報安排了處理順序，完成路徑規劃挑戰！",
+    goalTotal: 4, goalKinds: { plastic: 1 },
+    missionStudent: "把 <b>4 個海廢全部</b>送到 A 回收區，其中包含 <b>1 個塑膠袋</b>。<br><small>觀察洋流預報，想想什麼時候行動最省力。</small>",
+    completeText: "你觀察洋流預報、選擇行動的時機，把 4 個海廢全部送回來了！",
   },
   "2-5": {
     id: "2-5", name: "Level 2-5", theme: "current", ship: { x: 4, y: 8, dir: "up" },

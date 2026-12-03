@@ -196,6 +196,52 @@ const L2V3 = [
   // 階段 3：指令卡按鈕操作（全部透過真的點擊畫面）：RUN、等待一回合、指令編輯、預判移除、大量指令、停止執行、L1 版面不受影響
   { name: "l2s3-ui-2-2", level: "2-2", seed: 41, kind: "ui" },
   { name: "l2s3-ui-2-1", level: "2-1", seed: 42, kind: "ui" },
+  // 階段 3.3：新版 2-4（方案 C）研究報告的六回合展示路線。期望值依報告逐回合紀錄事先寫好；操作是真的點指令卡與「等待一回合」
+  { name: "l2s33-2-4-route", level: "2-4", seed: 60, kind: "script", trackPauses: true, actions: [
+    { run: ["forward"],
+      expect: { ship: "D6:up", wastes: ["A3", "A4", "E5", "H7"], cargo: [], delivered: 0, completed: false, refused: 0, pauses: 0, statuses: ["ok"],
+        forecastNow: ["第 2 回合", "↑ 北"], forecastNext: ["↑ 北"] } },
+    { run: ["turnLeft", "backward", "pickup", "backward", "backward"],
+      expect: { ship: "G5:left", wastes: ["A2", "A3", "H6"], cargo: ["紙飲料杯"], completed: false, refused: 0, pauses: 0, statuses: ["ok", "ok", "ok", "ok", "ok"],
+        forecastNow: ["第 3 回合", "↑ 北"], forecastNext: ["← 西"] } },
+    { run: ["turnRight", "backward", "pickup", "forward", "forward"],
+      expect: { ship: "G3:up", wastes: ["A1", "A2"], cargo: ["紙飲料杯", "寶特瓶"], completed: false, refused: 0, pauses: 0, statuses: ["ok", "ok", "ok", "ok", "ok"],
+        currentReefBlocks: 0, forecastNow: ["第 4 回合", "← 西"], forecastNext: ["↑ 北"] } },
+    // 第 4 回合 ←：等待。F3 礁石擋住小船（洋流受礁石阻擋 1 次）；塑膠袋、寶特瓶跨左邊界到 H1、H2
+    { wait: true,
+      expect: { ship: "G3:up", wastes: ["H1", "H2"], cargo: ["紙飲料杯", "寶特瓶"], completed: false, currentReefBlocks: 1, forecastNow: ["第 5 回合", "↑ 北"], forecastNext: ["↑ 北"] } },
+    { run: ["forward", "pickup", "turnLeft", "backward", "pickup"],
+      expect: { ship: "H1:left", wastes: [], cargo: ["紙飲料杯", "寶特瓶", "寶特瓶", "乾淨塑膠袋"], completed: false, refused: 0, pauses: 0, statuses: ["ok", "ok", "ok", "ok", "ok"],
+        forecastNow: ["第 6 回合", "↑ 北"], forecastNext: ["↑ 北"] } },
+    // 第 6 回合：H1 朝下，右側是 G1 的 A 回收區 → 卸載全部 4 個 → 過關
+    { run: ["turnLeft", "unload"],
+      expect: { ship: "H1:down", cargo: [], delivered: 4, completed: true, refused: 0, pauses: 0, statuses: ["ok", "ok"] } },
+  ] },
+  // 階段 3.3：新版 2-4 的規則檢查（只送 3 個不過關、五張上限、右側拾取、F3 礁石、跨邊界）
+  { name: "l2s33-2-4-rules", level: "2-4", seed: 61, kind: "script", trackPauses: true, actions: [
+    // 第 1 回合 ↑：五張上限仍有效（第 6 張被擋下，只執行 5 張）
+    { run: ["turnLeft", "turnRight", "turnLeft", "turnRight", "turnLeft", "turnRight"],
+      expect: { ship: "D7:left", refused: 1, statuses: ["ok", "ok", "ok", "ok", "ok"], pauses: 0, wastes: ["A3", "A4", "E5", "H7"] } },
+    // 第 2 回合 ↑：拾取只看右側（右側是 D6 的海廢才算）；左側 C7 的海廢撿不到
+    { setup: { ship: { x: 4, y: 7, dir: "up" }, wastes: [[3, 7, "bottle"]] }, run: ["pickup"],
+      expect: { ship: "D6:up", cargo: [], statuses: ["warn"], pauses: 1, wastes: ["C6"] } },
+    // 第 3 回合 ↑：在 G4 朝上連續拾取 3 個（H4、H3、H2），只有 3 個海廢在地圖上
+    { setup: { ship: { x: 7, y: 4, dir: "up" }, wastes: [[8, 2, "plastic", "clean"], [8, 3, "bottle"], [8, 4, "bottle"]] }, run: ["pickup", "forward", "pickup", "forward", "pickup"],
+      expect: { ship: "G2:up", cargo: ["寶特瓶", "寶特瓶", "乾淨塑膠袋"], statuses: ["ok", "ok", "ok", "ok", "ok"], pauses: 0, wastes: [] } },
+    // 第 4 回合 ←：只送達 3 個（含塑膠袋）→ 不能過關；G2 朝左時右側是 G1；洋流 ← 把小船推到 F2
+    { run: ["turnLeft", "unload"],
+      expect: { ship: "F2:left", delivered: 3, completed: false, statuses: ["ok", "ok"], pauses: 0 } },
+    // 第 5 回合 ↑：G3 的小船被 F3 礁石擋不到（洋流 ↑ 推到 G2）；海廢跨上邊界：H1 → H8
+    { setup: { ship: { x: 7, y: 3, dir: "up" }, wastes: [[8, 1, "cup"]] }, run: ["turnRight", "turnLeft"],
+      expect: { ship: "G2:up", wastes: ["H8"], completed: false } },
+    // 第 6～8 回合 ↑：等待（只有洋流推動，H8 的紙杯往上漂）
+    { wait: true, expect: { ship: "G2:up", wastes: ["H7"] } },   // G2 往上是處理區 G1 → 小船被擋住
+    { wait: true, expect: { wastes: ["H6"] } },
+    { wait: true, expect: { wastes: ["H5"], forecastNow: ["第 9 回合", "← 西"] } },
+    // 第 9 回合 ←：小船停在 G3 等待 → F3 礁石擋住小船（不被推走）；A2 的海廢跨左邊界到 H2
+    { setup: { ship: { x: 7, y: 3, dir: "up" }, wastes: [[1, 2, "bottle"]] }, wait: true, expect: { ship: "G3:up", wastes: ["H2"], completed: false } },
+  ] },
+  { name: "l2s33-ui-2-4", level: "2-4", seed: 62, kind: "ui24" },
   { name: "l2v3-warn-types", level: "2-2", seed: 33, kind: "script", trackPauses: true, actions: [
     // 海廢擋住、出界、右側沒有海廢：各自記錄，只暫停 1 次。回合結束 E7 寶特瓶被 E6 礁石擋住、小船被寶特瓶擋住
     { setup: { ship: { x: 5, y: 8, dir: "up" }, wastes: [[5, 7, "bottle"]] }, run: ["forward", "backward", "pickup", "turnLeft"],
@@ -388,6 +434,8 @@ async function doAction(page, act, sc) {
     if (ex.predTarget != null) chk("預判目標", ex.predTarget, rec.prediction && rec.prediction.targetId);
     if (ex.predMatch != null) chk("預判與實際一致", ex.predMatch, rec.prediction && rec.prediction.match);
     if (ex.completed != null) chk("過關", ex.completed, o.completed);
+    if (ex.cargo) chk("貨艙", ex.cargo, o.cargo);
+    if (ex.delivered != null) chk("送達數", ex.delivered, o.delivered);
     if (ex.refused != null) chk("被上限擋下的張數", ex.refused, rec.refused || 0);
     if (ex.loopsUsed != null) chk("完整成功的迴圈", ex.loopsUsed, o.loopsUsed);
     if (ex.loopsIncomplete != null) chk("未完整成功的迴圈", ex.loopsIncomplete, o.loopsIncomplete);
@@ -509,6 +557,60 @@ async function uiScenario(page) {
   return recs;
 }
 
+// ---------- 階段 3.3：Level 2-4 漸進式思考提示與等待（真的點擊；每一步依規格檢查） ----------
+async function uiHints24Scenario(page) {
+  const recs = [];
+  page.setDefaultTimeout(8000);
+  const st = () => page.evaluate(() => ({
+    level: LEVEL.id, thinkShown: !document.getElementById("think").hidden,
+    text: document.getElementById("think-text").textContent, next: document.getElementById("think-next").textContent,
+    nextEnabled: !document.getElementById("think-next").disabled,
+    steps: [...document.querySelectorAll("#think-steps .think-step")].map(b => (b.disabled ? "鎖" : "開") + (b.classList.contains("on") ? "*" : "")),
+    game: JSON.stringify({ o: __T.outcome(), b: state.bottles.map(w => [w.id, w[0], w[1]]), t: state.turns }),
+    program: __T.programSpec(), turn: state.turns, waits: state.waitCount, fold: document.getElementById("rules-fold").open,
+    mapTop: Math.round(document.getElementById("board").getBoundingClientRect().top + scrollY),
+  }));
+  async function step(name, fn, expect, check) {
+    const bad = [];
+    if (fn) { try { await fn(); } catch (e) { bad.push(`操作失敗：${String(e.message).split("\n")[0]}`); } }
+    const got = await st();
+    for (const [k, v] of Object.entries(expect || {})) if (JSON.stringify(got[k]) !== JSON.stringify(v)) bad.push(`${k}：規格 ${JSON.stringify(v)}，實際 ${JSON.stringify(got[k])}`);
+    if (check) { const m = check(got); if (m) bad.push(m); }
+    recs.push({ action: { ui: name }, state: { ...got, game: undefined }, expectFail: bad.length ? bad : undefined });
+    return got;
+  }
+  const H = await page.evaluate(() => LEVEL.hints);
+  // 提示不洩漏答案：不出現座標、回合編號、具體指令序列或「一定要按等待」
+  const leak = H.map((h, i) => [/[A-H][1-8]/.test(h) && "座標", /第\s*\d+\s*回合/.test(h) && "回合編號", /(前進|後退|左轉|右轉|拾取|卸載)、/.test(h) && "指令序列", /等待一回合/.test(h) && "按等待"].filter(Boolean).map(x => `第 ${i + 1} 層含${x}`)).flat();
+  recs.push({ action: { ui: "四層提示文字不含座標、回合編號、指令序列" }, state: { hints: H }, expectFail: leak.length ? leak : undefined });
+  const g0 = await step("進入 2-4：第 1 層可直接看到，其餘鎖住", () => page.click("#rules-fold > summary"),
+    { thinkShown: true, fold: true, steps: ["開*", "鎖", "鎖", "鎖"], text: `第 1 層：${H[0]}`, nextEnabled: true });
+  let prev = g0;
+  for (let k = 2; k <= 4; k++) {
+    prev = await step(`解鎖第 ${k} 層：遊戲狀態不變、地圖不移動`, () => page.click("#think-next"),
+      { steps: ["開", "開", "開", "開"].map((x, i) => i + 1 <= k ? x + (i + 1 === k ? "*" : "") : "鎖"), text: `第 ${k} 層：${H[k - 1]}`, nextEnabled: k < 4 },
+      got => got.game !== g0.game ? "提示改變了遊戲狀態" : got.mapTop !== prev.mapTop ? `地圖移動 ${got.mapTop - prev.mapTop}px` : null);
+  }
+  await step("回頭看第 2 層：狀態不變", () => page.click('#think-steps [data-k="2"]'), { text: `第 2 層：${H[1]}`, steps: ["開", "開*", "開", "開"] },
+    got => got.game !== g0.game ? "提示改變了遊戲狀態" : null);
+  // 等待一回合：已排列的指令保留、只推進一回合
+  await page.evaluate(() => document.getElementById("rules-fold").open = false);
+  for (const t of ["forward", "turnLeft", "pickup"]) await page.click(`#btn-cards [data-btn="${t}"]`);
+  await step("排 3 張後按「等待一回合」：程式保留、回合 +1", async () => { await page.click("#btn-wait"); await page.click("#wait-ok"); await waitTurn(page); },
+    { program: ["forward", "turnLeft", "pickup"], turn: 1, waits: 1 });
+  for (const t of ["forward", "forward", "forward"]) await page.click(`#btn-cards [data-btn="${t}"]`);
+  await step("五張上限仍有效：第 6 張不加入", null, { program: ["forward", "turnLeft", "pickup", "forward", "forward"] },
+    () => null);
+  await step("重新開始：提示回到第 1 層", async () => { await page.evaluate(() => restartLevel()); await closeOverlays(page); },
+    { steps: ["開*", "鎖", "鎖", "鎖"], text: `第 1 層：${H[0]}`, turn: 0, program: [] });
+  await page.evaluate(() => document.getElementById("rules-fold").open = true); await page.click("#think-next");   // 先解鎖第 2 層，再切關卡
+  await step("切到 2-2：沒有 2-4 的思考提示", async () => { await page.evaluate(() => switchLevel("2-2")); await closeOverlays(page); }, { level: "2-2", thinkShown: false });
+  await step("切到 1-1：沒有思考提示", async () => { await page.evaluate(() => switchLevel("1-1")); await closeOverlays(page); }, { level: "1-1", thinkShown: false });
+  await step("切回 2-4：提示從第 1 層開始", async () => { await page.evaluate(() => switchLevel("2-4")); await closeOverlays(page); },
+    { level: "2-4", thinkShown: true, steps: ["開*", "鎖", "鎖", "鎖"], turn: 0 });
+  return recs;
+}
+
 async function runScenario(sc, baseline) {
   const { ctx, page, errors } = await openLevel(sc);
   const out = { name: sc.name, level: sc.level, seed: sc.seed, turns: [] };
@@ -522,6 +624,7 @@ async function runScenario(sc, baseline) {
       return out;
     }
     if (sc.kind === "ui") { out.turns = await uiScenario(page); return out; }
+    if (sc.kind === "ui24") { out.turns = await uiHints24Scenario(page); return out; }
     const info = await page.evaluate(() => ({ hasLoop: !!(LEVEL.deck && LEVEL.deck.loop), untangle: !!(LEVEL.untangleTool || (LEVEL.deck && LEVEL.deck.untangle)) }));
     out.opening = await page.evaluate(() => __T.cardsState());
     const r = rng(sc.seed * 7 + 3);
@@ -579,7 +682,7 @@ for (const sc of scenarios) {
   const exFail = (res.turns || []).map((t, k) => t.expectFail ? `第 ${k + 1} 回合 ${t.expectFail.join("；")}` : null).filter(Boolean);
   if (exFail.length) { status = "FAIL"; detail = "不符合規格：\n      " + exFail.join("\n      "); }
   if ((res.turns || []).some(t => t.simCheck && !t.simCheck.match) && sc.name.startsWith("l2v3")) { status = "FAIL"; detail = (detail ? detail + "\n    " : "") + "預判模擬與實際執行不一致"; }
-  if (sc.kind === "ui") { /* 介面操作測試：每一步依規格檢查（expectFail），不需要基準檔 */ }
+  if (sc.kind === "ui" || sc.kind === "ui24") { /* 介面操作測試：每一步依規格檢查（expectFail），不需要基準檔 */ }
   else if (UPDATE) { if (status === "ok") fs.writeFileSync(file, JSON.stringify(res, null, 1)); status = status === "ok" ? "基準已更新" : status; }
   else if (!base) { status = "FAIL"; detail = detail ? detail + "\n    （另外：沒有基準檔，請先執行 --update）" : "沒有基準檔，請先執行 --update"; }
   else if (status === "ok") {

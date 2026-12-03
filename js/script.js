@@ -1887,6 +1887,35 @@ showHint("", "提示", DEFAULT_HINT);   // 開局：顯示第一個任務提示
 // 沙灘：在 A、B 區正下方畫碼頭木棧
 const shore = document.getElementById("shore");
 /** 依目前關卡更新：碼頭木棧、圖例、任務文字、教師資訊、選單文字 */
+// ===== 階段 3.3：漸進式思考提示（Level 2-4） =====
+// 放在既有「本關小提醒」摺疊區最上方；第 1 層打開就看得到，後面各層由學生按按鈕逐層解鎖。
+// 一次只顯示一層（高度固定），已解鎖的層可以點數字回頭看。只改提示區的文字，不碰遊戲狀態。
+const think = { unlocked: 1, view: 1 };
+function resetThinkHints() { think.unlocked = 1; think.view = 1; renderThinkHints(); }
+function renderThinkHints() {
+  const box = document.getElementById("think"); if (!box) return;
+  const hs = LEVEL.hints || [];
+  box.hidden = !hs.length;
+  if (!hs.length) return;
+  const n = hs.length;
+  document.getElementById("think-steps").innerHTML = hs.map((_, i) => {
+    const k = i + 1, open = k <= think.unlocked;
+    return `<button type="button" role="tab" class="think-step${k === think.view ? " on" : ""}" data-k="${k}" aria-selected="${k === think.view}" ${open ? "" : "disabled"} title="${open ? `第 ${k} 層提示` : "還沒解鎖"}">${open ? k : "🔒"}</button>`;
+  }).join("");
+  document.getElementById("think-text").textContent = `第 ${think.view} 層：${hs[think.view - 1]}`;
+  const nb = document.getElementById("think-next");
+  nb.disabled = think.unlocked >= n;
+  nb.textContent = think.unlocked >= n ? "已看完全部提示" : `還想不出來？看第 ${think.unlocked + 1} 層提示`;
+}
+document.getElementById("think-next").addEventListener("click", () => {
+  const n = (LEVEL.hints || []).length;
+  if (think.unlocked < n) { think.unlocked++; think.view = think.unlocked; }
+  renderThinkHints();
+});
+document.getElementById("think-steps").addEventListener("click", e => {
+  const b = e.target.closest(".think-step"); if (!b || b.disabled) return;
+  think.view = +b.dataset.k; renderThinkHints();
+});
 function renderLevelTexts() {
   shore.innerHTML = [LEVEL.zoneA[0], LEVEL.zoneB[0]]
     .map(x => `<div class="pier" style="grid-column:${x+1}"><span></span></div>`).join("");
@@ -1950,6 +1979,7 @@ function renderLevelTexts() {
   rm.hidden = !(LEVEL.rulesMore || []).length; rm.open = false;
   document.getElementById("rules-more-body").innerHTML = (LEVEL.rulesMore || []).map(([h, t]) => `<p><b>${h}</b><br>${t}</p>`).join("");
   document.getElementById("rules-full").innerHTML = (LEVEL.rulesFull || []).map(r => `<li>${r}</li>`).join("");
+  resetThinkHints();   // 階段 3.3：漸進式思考提示（只有關卡資料有 hints 時出現）
   // Level 2：藍綠配色、洋流資訊列、背景箭頭、預判卡移到 RUN 上方
   document.body.dataset.theme = LEVEL.theme || "";
   document.body.dataset.untangle = LEVEL.untangleTool ? "1" : "0";
@@ -2008,6 +2038,7 @@ function restartLevel(msg) {
   loopTutorialShown = false;                         // 1-4 第一次使用迴圈的提示可以再出現
   lv2.tips = { reef: false, cluster: false, clusterPickup: false, entangle: false, split: false, ship: false }; lv2.tutorPos = 0; lastPredGlow = null;   // Level 2 一次性提示／教學預判重新開始
   highlightCell = null;
+  resetThinkHints();                                 // 思考提示回到第 1 層
   program = []; swapMode = false; swapSel = new Set();
   dealOpeningHand();                                 // 牌庫重建洗牌、棄牌堆清空、第一手保底
   resetBtnEditor();                                  // Level 2：清空指令卡程式、復原紀錄（不使用手牌）

@@ -1772,3 +1772,17 @@ body[data-input="buttons"] .track{height:124px}
 /* 地圖下方資訊列：單欄時也維持「貨艙在左、圖例在右」 */
 body[data-input="buttons"] .map-bar .b-cargo{order:0}
 body[data-input="buttons"] .map-bar .legend-fold{order:1}
+
+/* ===== 階段 3.3：漸進式思考提示（只在關卡資料有 hints 時出現；目前只有 Level 2-4） ===== */
+/* 一次只顯示一層，文字區高度固定：切換或解鎖提示時，下面的地圖與操作區不會移動 */
+.think{margin:2px 0 8px;padding:8px 10px;border-radius:10px;background:#fffbe8;border:1px solid #f1dc8f}
+.think-head{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:13px}
+.think-steps{display:flex;gap:4px}
+.think-step{min-width:26px;height:24px;padding:0 6px;border-radius:12px;border:1px solid #e2c766;background:#fff;color:#7a5b00;font:inherit;font-size:12px;cursor:pointer}
+.think-step.on{background:#f5c533;border-color:#e0ad12;color:#3d2c00;font-weight:700}
+.think-step:disabled{cursor:default;opacity:.55;background:#f6f1df}
+.think-text{margin:6px 0;font-size:13.5px;line-height:1.5;height:4.5em;overflow:auto}
+.think-next{width:100%;padding:5px 8px;border-radius:8px;border:1px dashed #d9b42f;background:#fff;color:#6b5000;font:inherit;font-size:12.5px;cursor:pointer}
+.think-next:disabled{cursor:default;opacity:.6;border-style:solid}
+
+@media (max-width:600px){.think-text{height:6em}}
