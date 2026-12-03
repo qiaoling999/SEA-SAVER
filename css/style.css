@@ -1574,3 +1574,320 @@ body[data-theme="wind"] #game-screen .top{background:linear-gradient(135deg,#243
   color:#8a4c12;
   border:2px solid rgba(224,135,55,.75);
 }
+/* ===== Level 2：洋流預報（本回合＋下一回合） ===== */
+#game-screen .current-banner{flex-wrap:wrap;align-items:center;gap:8px}
+.forecast{display:flex;flex-wrap:wrap;gap:6px;align-items:stretch}
+.forecast .fc{display:flex;flex-direction:column;justify-content:center;padding:4px 12px;border-radius:12px;border:2px solid #2a9d8f;background:#fff;color:#0e5a55;line-height:1.25;min-width:96px}
+.forecast .fc small{font-size:11px;font-weight:700;opacity:.8}
+.forecast .fc b{font-size:15px}
+.forecast .fc.now{background:#2a9d8f;color:#fff;box-shadow:0 3px 0 #1d6f66}
+.forecast .fc.next{border-style:dashed;background:#effaf8}
+
+/* ===== Level 2（階段 3）：指令卡按鈕輸入（body[data-input="buttons"]）；Level 1、3 不受影響 ===== */
+.b-btncards,#btn-wait,#btn-stop,.prog-tools,.btn-only{display:none}
+body[data-input="buttons"] .btn-only{display:inline}
+body[data-input="buttons"] .cards-only{display:none}
+body[data-input="buttons"] .b-hand,body[data-input="buttons"] .b-cmd{display:none}
+body[data-input="buttons"] .b-btncards{display:block}
+/* 桌機：右側操作欄加寬（指令卡可六張一列、圖上的字清楚）；地圖依視窗高度縮放 */
+@media (min-width:1180px){body[data-input="buttons"] .game{grid-template-columns:minmax(0,.92fr) minmax(360px,1.08fr)}}
+@media (min-width:861px){body[data-input="buttons"] .main-col .board,body[data-input="buttons"] .main-col .shore,body[data-input="buttons"] .main-col .board-cols{max-width:clamp(340px,calc(100vh - 340px),600px)}}
+/* 任務與洋流預報：保持清楚，但精簡空間 */
+body[data-input="buttons"] .b-mission{padding:10px 12px}
+body[data-input="buttons"] .b-mission p{font-size:14px;line-height:1.55}
+body[data-input="buttons"] .b-mission .fold{margin-top:6px}
+/* 指令卡：正式圖片完整比例（400×460），不裁切、不加字 */
+.b-btncards{container-type:inline-size}
+.b-btncards h2{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin:0 0 6px}
+.b-btncards h2 small{font-size:12px;color:var(--ink-soft);font-weight:700}
+.btn-cards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px 8px}
+.bc-group{display:contents}
+.bcard{aspect-ratio:400/460;width:100%;max-width:118px;justify-self:center;padding:0;border:0;background:none;cursor:pointer;border-radius:22%;
+  -webkit-tap-highlight-color:transparent;touch-action:manipulation;transition:transform .1s ease,filter .1s ease}
+.bcard img{display:block;width:100%;height:100%;object-fit:contain;pointer-events:none;user-select:none;-webkit-user-drag:none;filter:drop-shadow(0 3px 3px rgba(10,50,80,.28))}
+.bcard:hover:not(:disabled){transform:translateY(-2px)}
+.bcard:active:not(:disabled){transform:translateY(2px) scale(.97)}
+.bcard:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+.bcard:disabled{opacity:.5;cursor:not-allowed}
+/* 4＋2：作業卡（拾取、卸載）在第二列，和移動卡分開 */
+.bc-work .bcard:first-child{grid-column:1}
+.bc-note{margin:6px 0 0;font-size:12px;color:var(--ink-soft);line-height:1.5}
+/* 很寬時（例如平板直向單欄）六張一列；卡片至少約 100px 寬，圖上的字才清楚 */
+@container (min-width:560px){
+  .btn-cards{grid-template-columns:repeat(4,minmax(0,1fr)) 6px repeat(2,minmax(0,1fr))}
+  .bc-work .bcard:first-child{grid-column:6}
+  .bc-work{border-left:0}
+}
+/* 程式排列區（右側欄） */
+body[data-input="buttons"] .prog{display:block;padding:10px 12px;border-radius:var(--r)}
+body[data-input="buttons"] .prog-head{align-items:center}
+body[data-input="buttons"] .prog-head h2{margin:0;font-size:16px}
+body[data-input="buttons"] .turn-tip{display:none}
+body[data-input="buttons"] .prog-tools{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
+.prog-tools button{font:inherit;font-size:13px;font-weight:700;min-height:40px;padding:0 10px;border-radius:10px;border:2px solid var(--line);background:#fff;color:var(--ink);cursor:pointer;touch-action:manipulation}
+.prog-tools button.danger{color:#b3261e}
+.prog-tools button:disabled{opacity:.4;cursor:not-allowed}
+.prog-tools button:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+/* 指令區：固定高度，超出時在區內捲動（不撐大版面） */
+body[data-input="buttons"] .track{display:flex;flex-wrap:wrap;align-content:flex-start;gap:12px 10px;overflow-x:hidden;overflow-y:auto;
+  height:168px;padding:12px 8px 8px 10px;background:var(--panel);border:2px dashed var(--line);border-radius:12px;scroll-snap-type:none;overscroll-behavior:contain}
+.bslot{position:relative;flex:0 0 58px;aspect-ratio:400/460;padding:0;border:0;background:none;border-radius:14px;cursor:pointer;font:inherit;touch-action:manipulation}
+.bslot img{display:block;width:100%;height:100%;object-fit:contain;pointer-events:none;user-select:none}
+.bslot .bno{position:absolute;left:-7px;top:-8px;z-index:2;min-width:22px;height:22px;padding:0 5px;border-radius:11px;background:var(--ink);color:#fff;
+  font-family:var(--f-num);font-size:12px;font-weight:600;line-height:22px;text-align:center;box-shadow:0 1px 2px rgba(0,0,0,.3);font-variant-numeric:tabular-nums}
+.bslot.next{border:2px dashed #9cc7d4;background:#fff;cursor:default}
+.bslot.next .bno{background:#9cc7d4}
+.bslot.sel{outline:3px solid var(--sun);outline-offset:2px}
+.bslot.active{outline:3px solid #2a9d8f;outline-offset:2px;transform:translateY(-3px)}
+.bslot.done{opacity:.55}
+.bslot.warn{outline:3px solid #ef8a73;outline-offset:2px}
+.bslot.skipped{opacity:.3}
+.bslot .badge{position:absolute;right:-6px;top:-8px;z-index:2;width:20px;height:20px;border-radius:50%;background:#b3261e;color:#fff;font-size:13px;font-weight:700;line-height:20px;text-align:center}
+.bslot:disabled{cursor:default}
+.bslot:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+/* RUN／停止／等待一回合：同一列 */
+body[data-input="buttons"] .actions{display:grid;grid-template-columns:2fr 1fr;gap:8px;margin-top:8px;min-width:0}
+body[data-input="buttons"] .actions .btn.run{min-height:60px;height:auto;font-size:24px;padding:8px 12px;grid-column:1;grid-row:1}
+body[data-input="buttons"] #btn-stop:not([hidden]){display:block;grid-column:1;grid-row:1;position:relative;min-height:60px;font-size:18px;background:#ffe3dd;color:#b3261e;border:2px solid #ef8a73;z-index:1}
+body[data-input="buttons"] #btn-wait{display:block;grid-column:2;grid-row:1;min-height:60px;padding:6px 8px;font-size:15px;line-height:1.3;background:#eef7f9;color:var(--ink);border:2px solid #9cc7d4;border-radius:14px}
+body[data-input="buttons"] .run-cost{display:none}
+body[data-input="buttons"] .run-lock{display:none}
+/* 平板直向／手機：單欄，依「任務與預報 → 地圖 → 指令卡 → 程式 → 提示 → 貨艙」排序 */
+@media (max-width:860px){
+  body[data-input="buttons"] .b-mission{order:0}
+  body[data-input="buttons"] .mapcard{order:1}
+  body[data-input="buttons"] .b-btncards{order:2}
+  body[data-input="buttons"] .prog{order:3}
+  body[data-input="buttons"] .hint{order:4}
+  body[data-input="buttons"] .b-cargo{order:5}
+  body[data-input="buttons"] .b-guide{order:6}
+  body[data-input="buttons"] .tier3{order:9}
+}
+/* Level 2（階段 3.1）：每回合指令額度 */
+body[data-input="buttons"] #prog-count{font-weight:700}
+body[data-input="buttons"] #prog-count.full{color:#b3261e}
+section.prog.cap-shake{animation:capShake .36s ease-in-out}
+@keyframes capShake{0%,100%{transform:translateX(0)}20%{transform:translateX(-6px)}40%{transform:translateX(5px)}60%{transform:translateX(-4px)}80%{transform:translateX(2px)}}
+@media (prefers-reduced-motion: reduce){section.prog.cap-shake{animation:none}}
+/* 已滿時的提示：疊在程式排列區下方空白處，不改變版面高度 */
+.cap-note{display:none}
+body[data-input="buttons"] section.prog > div{position:relative}
+body[data-input="buttons"] .cap-note:not([hidden]){display:block;position:absolute;left:10px;right:10px;bottom:8px;margin:0;padding:6px 10px;border-radius:10px;
+  background:#fff3c4;border:2px solid #e5a226;color:#7a4b00;font-size:13px;font-weight:700;line-height:1.4;z-index:2;pointer-events:none}
+
+/* ===== Level 2（階段 3.2）：split 版面 ===== */
+/* 階段 3.4a：版面規則改掛在 body[data-layout="split"]（由 applyInputLayout() 設定，目前只有 Level 2）；
+   指令卡、程式軌道、編輯工具、第六張提示等按鈕輸入專屬規則仍掛在 body[data-input="buttons"]。Level 1、3 不受影響。 */
+.map-bar[hidden]{display:none!important}
+body[data-input="buttons"] .track-wrap{position:relative}
+@media (min-width:861px){
+  body[data-layout="split"] .game{grid-template-columns:minmax(0,1fr) minmax(360px,1fr);gap:12px}
+  /* 地圖：依視窗高度縮放，最小 420px；欄位字母（board-cols）和地圖同寬，確保對齊 */
+  body[data-layout="split"] #game-screen .board-stage,
+  body[data-layout="split"] #game-screen .board-cols,
+  body[data-layout="split"] .main-col .board,
+  body[data-layout="split"] .main-col .shore{max-width:clamp(420px,calc(100vh - 410px),600px) !important}
+}
+body[data-layout="split"] .main-col,body[data-layout="split"] aside.side{gap:10px}
+/* 左上：任務摘要＋洋流預報（預報與「本關小提醒／教師詳細資訊」同一列） */
+body[data-layout="split"] .b-mission{display:grid;grid-template-columns:minmax(0,1fr) minmax(120px,auto);column-gap:8px;row-gap:2px;align-items:start;padding:6px 12px 8px}
+body[data-layout="split"] .b-mission > h2,body[data-layout="split"] .b-mission > p{grid-column:1 / -1}
+body[data-layout="split"] .b-mission > h2{margin:0;font-size:13px;line-height:1.4}
+body[data-layout="split"] .b-mission > p{font-size:13.5px;line-height:1.5}
+body[data-layout="split"] .b-mission > .current-banner{grid-column:1;grid-row:span 2;margin:4px 0 0!important}
+body[data-layout="split"] .b-mission > details{grid-column:2;margin:4px 0 0!important;min-width:0}
+body[data-layout="split"] .b-mission > details + details{margin-top:2px!important}
+body[data-layout="split"] .b-mission > details > summary{padding:4px 10px;font-size:12.5px}
+body[data-layout="split"] .b-mission > details[open]{grid-column:1 / -1}
+/* 預報列高度固定：方向、回合數完整顯示；只有「洋流預報／洋流更新」標籤可以截斷 */
+body[data-layout="split"] #game-screen .current-banner{flex-wrap:nowrap;min-width:0}
+body[data-layout="split"] #game-screen .current-banner #current-text{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;flex:0 1 auto}
+body[data-layout="split"] #game-screen .current-banner .forecast{flex-wrap:nowrap;flex:0 0 auto}
+body[data-layout="split"] #game-screen .current-banner .fc{white-space:nowrap}
+/* 地圖面板＋地圖下方資訊列：橫向貨艙（左）、收合的圖例（右） */
+body[data-layout="split"] .mapcard{padding:10px 12px}
+body[data-layout="split"] .map-bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:8px}
+body[data-layout="split"] .map-bar .b-cargo{display:flex;align-items:center;gap:10px;padding:4px 12px;flex:1 1 220px;min-width:0}
+body[data-layout="split"] .map-bar .b-cargo h2{margin:0;font-size:15px;white-space:nowrap}
+body[data-layout="split"] .map-bar .b-cargo .cargo{display:flex;align-items:center;gap:6px;flex:1;min-width:0;flex-wrap:nowrap}
+body[data-layout="split"] .map-bar .b-cargo .cargo .n{margin-left:auto;font-size:20px;white-space:nowrap}
+body[data-layout="split"] .map-bar .b-cargo .slotc{width:32px;height:32px;flex:none}
+body[data-layout="split"] .legend-fold > summary{cursor:pointer;font-size:13px;font-weight:700;color:var(--ink-soft);list-style:none;display:inline-flex;gap:6px;align-items:center;padding:4px 12px;border:2px solid var(--line);border-radius:999px;background:#fff}
+body[data-layout="split"] .legend-fold > summary::-webkit-details-marker{display:none}
+body[data-layout="split"] .legend-fold > summary::before{content:"▸"}
+body[data-layout="split"] .legend-fold[open] > summary::before{content:"▾"}
+body[data-layout="split"] .legend-fold[open]{flex-basis:100%}
+body[data-layout="split"] .legend-fold .legend{margin-top:8px}
+/* 右：指令卡 */
+body[data-input="buttons"] .b-btncards{padding:8px 12px}
+body[data-input="buttons"] .b-btncards h2{margin-bottom:4px}
+body[data-input="buttons"] .bcard{max-width:96px}
+body[data-input="buttons"] .bc-note{margin-top:4px}
+@container (min-width:500px){
+  body[data-input="buttons"] .btn-cards{grid-template-columns:repeat(4,minmax(0,1fr)) 6px repeat(2,minmax(0,1fr))}
+  body[data-input="buttons"] .bc-work .bcard:first-child{grid-column:6}
+}
+/* 程式排列區：一列高（最多 5 張）；工具列在指令區下方 */
+body[data-layout="split"] section.prog{padding:8px 12px}
+body[data-input="buttons"] .track{height:96px;overflow:hidden;padding:12px 8px 6px 10px}
+body[data-input="buttons"] .prog-tools{margin:6px 0 0}
+body[data-input="buttons"] .prog-tools button{min-height:36px}
+body[data-input="buttons"] .track-wrap .cap-note:not([hidden]){bottom:6px;left:8px;right:8px}
+/* 操作列：RUN／停止（左）＋ 等待一回合／繼續執行（右） */
+body[data-layout="split"] .actions{margin-top:8px}
+body[data-input="buttons"] .actions .btn.run,body[data-input="buttons"] #btn-stop:not([hidden]),body[data-input="buttons"] #btn-wait{min-height:56px}
+body[data-layout="split"] .actions #btn-continue:not([hidden]){display:block;grid-column:2;grid-row:1;z-index:2;margin:0;min-height:56px;font-size:17px;border-radius:14px}
+/* 暫停中：操作列外框提示，繼續（黃）與停止（紅）同時清楚 */
+body.l2-paused[data-layout="split"] .actions{outline:3px solid #ef8a73;outline-offset:4px;border-radius:16px}
+body.l2-paused[data-layout="split"] .actions #btn-continue:not([hidden]){animation:contPulse 1.4s ease-in-out infinite}
+@keyframes contPulse{0%,100%{box-shadow:0 3px 0 var(--sun-ink),0 0 0 0 rgba(255,176,46,.55)}50%{box-shadow:0 3px 0 var(--sun-ink),0 0 0 6px rgba(255,176,46,0)}}
+@media (prefers-reduced-motion: reduce){body.l2-paused[data-layout="split"] .actions #btn-continue:not([hidden]){animation:none}}
+/* 執行結果：固定高度，一直顯示；內容多時在欄內捲動，頁面高度不變 */
+body[data-layout="split"] #hint{display:block!important;height:112px;overflow-y:auto;padding:8px 12px;overscroll-behavior:contain}
+body[data-layout="split"] #hint h2{font-size:14px;margin:0 0 2px}
+body[data-layout="split"] #hint p{font-size:13px;line-height:1.5;margin:0}
+body[data-layout="split"] #hint[hidden] > *{display:none}
+body[data-layout="split"] #hint[hidden]::before{content:attr(data-empty);color:var(--ink-soft);font-size:13px}
+/* 平板直向／手機：單欄（任務 → 地圖＋貨艙 → 指令卡 → 程式 → 結果 → 紀錄） */
+@media (max-width:860px){
+  body[data-layout="split"] .b-mission{order:0}
+  body[data-layout="split"] .mapcard{order:1}
+  body[data-input="buttons"] .b-btncards{order:3}
+  body[data-layout="split"] section.prog{order:4}
+  body[data-layout="split"] .hint{order:5}
+  body[data-layout="split"] .tier3{order:9}
+}
+@media (max-width:600px){
+  body[data-layout="split"] .b-mission{grid-template-columns:minmax(0,1fr)}
+  body[data-layout="split"] .b-mission > .current-banner,body[data-layout="split"] .b-mission > details{grid-column:1;grid-row:auto}
+  body[data-layout="split"] #game-screen .current-banner{flex-wrap:wrap}
+  body[data-input="buttons"] .track{height:128px;gap:12px 8px;padding-left:8px}
+  body[data-input="buttons"] .bslot{flex-basis:50px}
+  body[data-layout="split"] .map-bar .b-cargo .slotc{width:28px;height:28px}
+  body[data-input="buttons"] .track-wrap .cap-note:not([hidden]){font-size:12px;padding:4px 8px}
+}
+body[data-layout="split"] .actions #btn-continue:not([hidden]){background:linear-gradient(180deg,#ffd65a,#ffad2f);color:#563500;border:3px solid #8c5700;box-shadow:0 4px 0 #8c5700;font-weight:700;cursor:pointer}
+body[data-layout="split"] .actions #btn-continue:not([hidden])::before{content:"▶ "}
+/* 第六張提示要放在指令卡片下方的空白處，不能蓋住卡片 */
+body[data-input="buttons"] .track{height:124px}
+@media (max-width:600px){ body[data-input="buttons"] .track{height:132px} }
+/* 地圖下方資訊列：單欄時也維持「貨艙在左、圖例在右」 */
+body[data-layout="split"] .map-bar .b-cargo{order:0}
+body[data-layout="split"] .map-bar .legend-fold{order:1}
+
+/* ===== 階段 3.3：漸進式思考提示（只在關卡資料有 hints 時出現；目前只有 Level 2-4） ===== */
+/* 一次只顯示一層，文字區高度固定：切換或解鎖提示時，下面的地圖與操作區不會移動 */
+.think{margin:2px 0 8px;padding:8px 10px;border-radius:10px;background:#fffbe8;border:1px solid #f1dc8f}
+.think-head{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:13px}
+.think-steps{display:flex;gap:4px}
+.think-step{min-width:26px;height:24px;padding:0 6px;border-radius:12px;border:1px solid #e2c766;background:#fff;color:#7a5b00;font:inherit;font-size:12px;cursor:pointer}
+.think-step.on{background:#f5c533;border-color:#e0ad12;color:#3d2c00;font-weight:700}
+.think-step:disabled{cursor:default;opacity:.55;background:#f6f1df}
+.think-text{margin:6px 0;font-size:13.5px;line-height:1.5;height:4.5em;overflow:auto}
+.think-next{width:100%;padding:5px 8px;border-radius:8px;border:1px dashed #d9b42f;background:#fff;color:#6b5000;font:inherit;font-size:12.5px;cursor:pointer}
+.think-next:disabled{cursor:default;opacity:.6;border-style:solid}
+
+@media (max-width:600px){.think-text{height:6em}}
+
+/* ===== 階段 3.4b：Level 1、3 套用 split 版面（只作用在 body[data-layout="split"][data-input="cards"]；Level 2 不受影響） ===== */
+/* 共用的版面規則（任務列、地圖尺寸、貨艙＋圖例列、操作列外框、固定高度結果欄、單欄順序）已掛在 body[data-layout="split"]；
+   這裡只補抽牌輸入需要的部分：右欄寬度、程式區排版、RUN 橫條、L3 天氣列可換行 */
+/* 右欄寬度固定在欄內：內容（手牌、程式、提示）不可把右欄撐寬 */
+body[data-layout="split"][data-input="cards"] aside.side,body[data-layout="split"][data-input="cards"] .main-col{grid-template-columns:minmax(0,1fr);min-width:0}
+/* 任務：文字精簡一點 */
+body[data-layout="split"][data-input="cards"] .b-mission p{font-size:14px;line-height:1.55}
+/* Level 3 的「下一回合｜洋流、風」是一整句，不截斷，必要時換行 */
+body[data-layout="split"][data-input="cards"] #game-screen .current-banner{flex-wrap:wrap}
+body[data-layout="split"][data-input="cards"] #game-screen .current-banner #current-text{white-space:normal;overflow:visible;flex:1 1 auto}
+/* 手牌、常駐指令：右欄頂端，精簡留白 */
+body[data-layout="split"][data-input="cards"] .b-hand,body[data-layout="split"][data-input="cards"] .b-cmd{padding:8px 12px}
+body[data-layout="split"][data-input="cards"] .b-cmd h2{margin-bottom:4px}
+/* 程式編排區（右欄）：上＝標題，中＝程式（橫向捲動），下＝預判（Level 3）與 RUN 橫條 */
+body[data-layout="split"][data-input="cards"] .prog{display:flex;flex-direction:column;padding:8px 12px;border-radius:var(--r)}
+/* 順序（3.4c）：標題 → 程式 → 出航前預判（Level 3）→ RUN 橫條 */
+body[data-layout="split"][data-input="cards"] .prog > div:first-child{display:contents}
+body[data-layout="split"][data-input="cards"] #pred-slot:not(:empty){margin-top:0}
+body[data-layout="split"][data-input="cards"] .prog .actions{margin-top:6px}
+/* 海廢分類情報：地圖下方 */
+body[data-layout="split"][data-input="cards"] .main-col > .b-guide{margin:0}
+body[data-layout="split"][data-input="cards"] .prog-head{align-items:center}
+body[data-layout="split"][data-input="cards"] .prog-head h2{margin:0;font-size:16px}
+body[data-layout="split"][data-input="cards"] .turn-tip{display:none}
+body[data-layout="split"][data-input="cards"] .prog-head{margin-bottom:0}
+body[data-layout="split"][data-input="cards"] .track{min-height:96px;padding-top:8px;padding-bottom:4px}
+body[data-layout="split"][data-input="cards"] .actions{display:grid;grid-template-columns:2fr 1fr;gap:8px;min-width:0;align-items:center}
+body[data-layout="split"][data-input="cards"] .actions .btn.run{min-height:56px;height:auto;font-size:24px;padding:8px 12px;grid-column:1;grid-row:1}
+body[data-layout="split"][data-input="cards"] .run-cost{grid-column:2;grid-row:1}
+body[data-layout="split"][data-input="cards"] .run-lock{grid-column:1 / -1;grid-row:2}
+body[data-layout="split"][data-input="cards"] .actions #btn-continue:not([hidden]){background:linear-gradient(180deg,#ffd65a,#ffad2f);color:#563500;border:3px solid #8c5700;box-shadow:0 4px 0 #8c5700;font-weight:700;cursor:pointer}
+body[data-layout="split"][data-input="cards"] .actions #btn-continue:not([hidden])::before{content:"▶ "}
+/* 平板直向／手機：單欄（任務 → 地圖＋貨艙 → 分類情報 → 手牌 → 常駐指令 → 程式 → 結果 → 小預測 → 紀錄） */
+@media (max-width:860px){
+  body[data-layout="split"][data-input="cards"] .b-guide{order:2}
+  body[data-layout="split"][data-input="cards"] .b-hand{order:3}
+  body[data-layout="split"][data-input="cards"] .b-cmd{order:3}
+  body[data-layout="split"][data-input="cards"] .pred-card{order:6}
+}
+@media (max-width:600px){
+  body[data-layout="split"][data-input="cards"] .actions{grid-template-columns:1fr}
+  body[data-layout="split"][data-input="cards"] .run-cost{grid-column:1;grid-row:2}
+  body[data-layout="split"][data-input="cards"] .run-lock{grid-row:3}
+  body[data-layout="split"][data-input="cards"] .actions #btn-continue:not([hidden]){grid-column:1;grid-row:1}
+}
+
+/* ===== 階段 3.4c：Level 1、3 操作區精簡（只作用在 body[data-layout="split"][data-input="cards"]；Level 2 不受影響） ===== */
+/* 手牌：標題、抽牌堆、換牌在同一列；牌稍微矮一點（寬度不變，圖示仍清楚好點） */
+body[data-layout="split"][data-input="cards"] .hand-head{align-items:center;margin-bottom:6px}
+body[data-layout="split"][data-input="cards"] .hand-head h2{font-size:16px}
+body[data-layout="split"][data-input="cards"] .hand-head .piles{margin-left:auto}
+body[data-layout="split"][data-input="cards"] .hand-head .hand-actions{margin:0;gap:6px}
+body[data-layout="split"][data-input="cards"] .hand-head .btn.swap,body[data-layout="split"][data-input="cards"] .hand-head .btn.cancel{min-height:36px;padding:4px 12px;font-size:14px}
+body[data-layout="split"][data-input="cards"] #hand .card{aspect-ratio:1/1.06}
+body[data-layout="split"][data-input="cards"] #hand .card svg{width:54%}
+/* 常駐指令：標題縮成一行小字，按鈕高度收緊 */
+body[data-layout="split"][data-input="cards"] .b-cmd h2{font-size:14px;margin:0 0 4px}
+body[data-layout="split"][data-input="cards"] .b-cmd .cmd{padding:5px 10px}
+body[data-layout="split"][data-input="cards"] .b-cmd .cmd small{line-height:1.3}
+/* 程式區標題 */
+body[data-layout="split"][data-input="cards"] .prog-head h2{font-size:16px;margin:0}
+/* 出航前預判（Level 3，程式和 RUN 之間）：精簡排版，內容與作答方式不變
+   標題列右側放「略過」；說明文字縮小；「請先完成預判，RUN 才會解鎖」只在卡片內顯示一次（不在 RUN 下方重複） */
+body[data-layout="split"][data-input="cards"] .pred-card.inline{position:relative;margin-top:0;padding:6px 10px}
+body[data-layout="split"][data-input="cards"] .pred-card.inline .pred-target{font-size:13px;margin:0 0 2px}
+body[data-layout="split"][data-input="cards"] .pred-card.inline .pred-why{font-size:12.5px;margin:0 0 2px}
+body[data-layout="split"][data-input="cards"] .pred-card.inline .pred-why small{display:inline;margin-left:4px}
+body[data-layout="split"][data-input="cards"] .pred-card.inline .pred-lock{font-size:12.5px;margin:0 0 2px;display:inline-block}
+body[data-layout="split"][data-input="cards"] .pred-card.inline .q{font-size:13px;margin:0}
+body[data-layout="split"][data-input="cards"] .pred-card.inline .q br{display:none}
+body[data-layout="split"][data-input="cards"] .pred-card.inline .q small{margin-left:4px}
+body[data-layout="split"][data-input="cards"] .pred-card.inline .pred-note{margin:0;font-size:13px}
+body[data-layout="split"][data-input="cards"] .run-lock{display:none}
+/* 常駐指令在手牌框內：去掉外框，只留一條分隔線 */
+body[data-layout="split"][data-input="cards"] #game-screen .b-hand > .b-cmd{border:0;border-top:1px dashed var(--line);border-radius:0;box-shadow:none;background:none;margin:8px 0 0;padding:6px 0 0;display:flex;align-items:center;gap:8px}
+/* 常駐指令一列：標題在左（直排兩行小字），按鈕在右；說明文字跟在名稱後面，不另起一行 */
+body[data-layout="split"][data-input="cards"] #game-screen .b-hand > .b-cmd > h2{flex:none;flex-direction:column;align-items:flex-start;gap:0;margin:0;font-size:13px;line-height:1.3;width:auto}
+body[data-layout="split"][data-input="cards"] #game-screen .b-hand > .b-cmd > h2::before{content:none}
+body[data-layout="split"][data-input="cards"] #game-screen .b-hand > .b-cmd .fixed{flex:1;min-width:0}
+body[data-layout="split"][data-input="cards"] #game-screen .b-hand > .b-cmd .cmd{min-height:40px;padding:4px 8px}
+body[data-layout="split"][data-input="cards"] #game-screen .b-hand > .b-cmd .cmd small{line-height:1.25}
+/* 程式區：標題列與程式之間、程式與預判之間的留白收緊 */
+body[data-layout="split"][data-input="cards"] .prog-head{min-height:0}
+body[data-layout="split"][data-input="cards"] .prog-head .turn-badge{padding-top:2px;padding-bottom:2px}
+body[data-layout="split"][data-input="cards"] .track-wrap{margin:0}
+/* 預判卡：重複的說明只留一份（標題已有「可略過・不影響分數」；第一次作答的鎖定說明已包含「在地圖上點一格作答」） */
+body[data-layout="split"][data-input="cards"] .pred-card.inline .pred-why small{display:none}
+body[data-layout="split"][data-input="cards"] .pred-card.inline:has(.pred-lock) .q small{display:none}
+/* 預判卡排成格子：第一列＝標題｜預判目標｜略過；其餘各占一列（#pred-body 只是容器，內容直接參與排版） */
+body[data-layout="split"][data-input="cards"] .pred-card.inline{display:grid;grid-template-columns:auto minmax(0,1fr) auto;column-gap:10px;align-items:center}
+body[data-layout="split"][data-input="cards"] .pred-card.inline > #pred-body{display:contents}
+body[data-layout="split"][data-input="cards"] .pred-card.inline > *,body[data-layout="split"][data-input="cards"] .pred-card.inline > #pred-body > *{grid-column:1 / -1}
+body[data-layout="split"][data-input="cards"] .pred-card.inline > h2{grid-column:1;grid-row:1;font-size:14px;margin:0;white-space:nowrap}
+body[data-layout="split"][data-input="cards"] .pred-card.inline > #pred-body > .pred-target{grid-column:2;grid-row:1;margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+body[data-layout="split"][data-input="cards"] .pred-card.inline > #pred-body > .pred-opts:has(> .skip:only-child){grid-column:3;grid-row:1}
+body[data-layout="split"][data-input="cards"] .pred-card.inline .pred-opts .skip{height:26px;width:auto;padding:0 10px;font-size:13px}
+/* 作答後（或略過）只有一句狀態：放在第一列右側，卡片只剩一行；RUN 之後的多行結果維持原樣 */
+body[data-layout="split"][data-input="cards"] .pred-card.inline > #pred-body > .pred-note:not(:has(small)){grid-column:3;grid-row:1;white-space:nowrap;display:flex;align-items:center;gap:6px}
+body[data-layout="split"][data-input="cards"] .pred-card.inline{padding:4px 10px;row-gap:1px}
+body[data-layout="split"][data-input="cards"] .pred-card.inline > h2{line-height:1.4}
+body[data-layout="split"][data-input="cards"] .pred-card.inline .pred-link{padding:1px 8px;line-height:1.35;min-height:0}
+body[data-layout="split"][data-input="cards"] .track{min-height:90px}

@@ -1,0 +1,1003 @@
+{
+ "name": "1-4-deck",
+ "level": "1-4",
+ "seed": 777,
+ "turns": [
+  {
+   "action": {
+    "swap": [
+     3
+    ]
+   },
+   "outcome": {
+    "turn": 1,
+    "ship": "G8:up",
+    "shipSnagged": false,
+    "bottles": [
+     [
+      0,
+      "C6",
+      "bottle",
+      null,
+      false
+     ],
+     [
+      1,
+      "F3",
+      "cup",
+      null,
+      false
+     ],
+     [
+      2,
+      "B4",
+      "bag",
+      null,
+      false
+     ],
+     [
+      3,
+      "D2",
+      "bag",
+      null,
+      false
+     ],
+     [
+      4,
+      "G4",
+      "plastic",
+      "clean",
+      false
+     ],
+     [
+      5,
+      "A6",
+      "plastic",
+      "dirty",
+      false
+     ]
+    ],
+    "cargo": [],
+    "delivered": 0,
+    "byZone": {
+     "A": 0,
+     "B": 0
+    },
+    "byKind": {},
+    "loopsUsed": 0,
+    "untangles": 0,
+    "shipUntangles": 0,
+    "execCount": 0,
+    "swapCount": 1,
+    "completed": false,
+    "completedStats": null,
+    "hintTitle": "換牌完成"
+   },
+   "cards": {
+    "hand": [
+     "turnLeft",
+     "turnRight",
+     "forward",
+     "turnRight",
+     "forward"
+    ],
+    "draw": 19,
+    "discard": 1
+   },
+   "settle": false
+  },
+  {
+   "action": {
+    "swap": [
+     0,
+     2
+    ]
+   },
+   "outcome": {
+    "turn": 2,
+    "ship": "G8:up",
+    "shipSnagged": false,
+    "bottles": [
+     [
+      0,
+      "C6",
+      "bottle",
+      null,
+      false
+     ],
+     [
+      1,
+      "F3",
+      "cup",
+      null,
+      false
+     ],
+     [
+      2,
+      "B4",
+      "bag",
+      null,
+      false
+     ],
+     [
+      3,
+      "D2",
+      "bag",
+      null,
+      false
+     ],
+     [
+      4,
+      "G4",
+      "plastic",
+      "clean",
+      false
+     ],
+     [
+      5,
+      "A6",
+      "plastic",
+      "dirty",
+      false
+     ]
+    ],
+    "cargo": [],
+    "delivered": 0,
+    "byZone": {
+     "A": 0,
+     "B": 0
+    },
+    "byKind": {},
+    "loopsUsed": 0,
+    "untangles": 0,
+    "shipUntangles": 0,
+    "execCount": 0,
+    "swapCount": 2,
+    "completed": false,
+    "completedStats": null,
+    "hintTitle": "換牌完成"
+   },
+   "cards": {
+    "hand": [
+     "turnLeft",
+     "turnRight",
+     "forward",
+     "turnRight",
+     "forward"
+    ],
+    "draw": 17,
+    "discard": 3
+   },
+   "settle": false
+  },
+  {
+   "action": {
+    "swap": [
+     0,
+     2
+    ]
+   },
+   "outcome": {
+    "turn": 3,
+    "ship": "G8:up",
+    "shipSnagged": false,
+    "bottles": [
+     [
+      0,
+      "C6",
+      "bottle",
+      null,
+      false
+     ],
+     [
+      1,
+      "F3",
+      "cup",
+      null,
+      false
+     ],
+     [
+      2,
+      "B4",
+      "bag",
+      null,
+      false
+     ],
+     [
+      3,
+      "D2",
+      "bag",
+      null,
+      false
+     ],
+     [
+      4,
+      "G4",
+      "plastic",
+      "clean",
+      false
+     ],
+     [
+      5,
+      "A6",
+      "plastic",
+      "dirty",
+      false
+     ]
+    ],
+    "cargo": [],
+    "delivered": 0,
+    "byZone": {
+     "A": 0,
+     "B": 0
+    },
+    "byKind": {},
+    "loopsUsed": 0,
+    "untangles": 0,
+    "shipUntangles": 0,
+    "execCount": 0,
+    "swapCount": 3,
+    "completed": false,
+    "completedStats": null,
+    "hintTitle": "換牌完成"
+   },
+   "cards": {
+    "hand": [
+     "backward",
+     "turnRight",
+     "turnRight",
+     "turnRight",
+     "forward"
+    ],
+    "draw": 15,
+    "discard": 5
+   },
+   "settle": false
+  },
+  {
+   "action": {
+    "handRun": [
+     3
+    ],
+    "cmds": [
+     "pickup"
+    ]
+   },
+   "entered": [
+    "turnRight",
+    "pickup"
+   ],
+   "answer": null,
+   "steps": [
+    [
+     "右轉",
+     "ok"
+    ],
+    [
+     "拾取",
+     "warn"
+    ]
+   ],
+   "prediction": null,
+   "outcome": {
+    "turn": 4,
+    "ship": "G8:right",
+    "shipSnagged": false,
+    "bottles": [
+     [
+      0,
+      "C6",
+      "bottle",
+      null,
+      false
+     ],
+     [
+      1,
+      "F3",
+      "cup",
+      null,
+      false
+     ],
+     [
+      2,
+      "B4",
+      "bag",
+      null,
+      false
+     ],
+     [
+      3,
+      "D2",
+      "bag",
+      null,
+      false
+     ],
+     [
+      4,
+      "G4",
+      "plastic",
+      "clean",
+      false
+     ],
+     [
+      5,
+      "A6",
+      "plastic",
+      "dirty",
+      false
+     ]
+    ],
+    "cargo": [],
+    "delivered": 0,
+    "byZone": {
+     "A": 0,
+     "B": 0
+    },
+    "byKind": {},
+    "loopsUsed": 0,
+    "untangles": 0,
+    "shipUntangles": 0,
+    "execCount": 2,
+    "swapCount": 3,
+    "completed": false,
+    "completedStats": null,
+    "hintTitle": "RUN 完成"
+   },
+   "cards": {
+    "hand": [
+     "backward",
+     "turnRight",
+     "turnRight",
+     "forward",
+     "forward"
+    ],
+    "draw": 14,
+    "discard": 6
+   },
+   "settle": false
+  },
+  {
+   "action": {
+    "handRun": [
+     1,
+     4
+    ],
+    "cmds": [
+     "pickup"
+    ]
+   },
+   "entered": [
+    "turnRight",
+    "forward",
+    "pickup"
+   ],
+   "answer": null,
+   "steps": [
+    [
+     "右轉",
+     "ok"
+    ],
+    [
+     "前進",
+     "fatal"
+    ],
+    [
+     "拾取",
+     "skipped"
+    ]
+   ],
+   "prediction": null,
+   "outcome": {
+    "turn": 5,
+    "ship": "G8:down",
+    "shipSnagged": false,
+    "bottles": [
+     [
+      0,
+      "C6",
+      "bottle",
+      null,
+      false
+     ],
+     [
+      1,
+      "F3",
+      "cup",
+      null,
+      false
+     ],
+     [
+      2,
+      "B4",
+      "bag",
+      null,
+      false
+     ],
+     [
+      3,
+      "D2",
+      "bag",
+      null,
+      false
+     ],
+     [
+      4,
+      "G4",
+      "plastic",
+      "clean",
+      false
+     ],
+     [
+      5,
+      "A6",
+      "plastic",
+      "dirty",
+      false
+     ]
+    ],
+    "cargo": [],
+    "delivered": 0,
+    "byZone": {
+     "A": 0,
+     "B": 0
+    },
+    "byKind": {},
+    "loopsUsed": 0,
+    "untangles": 0,
+    "shipUntangles": 0,
+    "execCount": 4,
+    "swapCount": 3,
+    "completed": false,
+    "completedStats": null,
+    "hintTitle": "重大錯誤"
+   },
+   "cards": {
+    "hand": [
+     "backward",
+     "turnLeft",
+     "turnRight",
+     "forward",
+     "forward"
+    ],
+    "draw": 12,
+    "discard": 8
+   },
+   "settle": false
+  },
+  {
+   "action": {
+    "handRun": [
+     1,
+     0,
+     2
+    ],
+    "cmds": [
+     "pickup"
+    ]
+   },
+   "entered": [
+    "turnLeft",
+    "backward",
+    "turnRight",
+    "pickup"
+   ],
+   "answer": null,
+   "steps": [
+    [
+     "左轉",
+     "ok"
+    ],
+    [
+     "後退",
+     "ok"
+    ],
+    [
+     "右轉",
+     "ok"
+    ],
+    [
+     "拾取",
+     "warn"
+    ]
+   ],
+   "prediction": null,
+   "outcome": {
+    "turn": 6,
+    "ship": "F8:down",
+    "shipSnagged": false,
+    "bottles": [
+     [
+      0,
+      "C6",
+      "bottle",
+      null,
+      false
+     ],
+     [
+      1,
+      "F3",
+      "cup",
+      null,
+      false
+     ],
+     [
+      2,
+      "B4",
+      "bag",
+      null,
+      false
+     ],
+     [
+      3,
+      "D2",
+      "bag",
+      null,
+      false
+     ],
+     [
+      4,
+      "G4",
+      "plastic",
+      "clean",
+      false
+     ],
+     [
+      5,
+      "A6",
+      "plastic",
+      "dirty",
+      false
+     ]
+    ],
+    "cargo": [],
+    "delivered": 0,
+    "byZone": {
+     "A": 0,
+     "B": 0
+    },
+    "byKind": {},
+    "loopsUsed": 0,
+    "untangles": 0,
+    "shipUntangles": 0,
+    "execCount": 8,
+    "swapCount": 3,
+    "completed": false,
+    "completedStats": null,
+    "hintTitle": "RUN 完成"
+   },
+   "cards": {
+    "hand": [
+     "turnLeft",
+     "backward",
+     "forward",
+     "forward",
+     "forward"
+    ],
+    "draw": 9,
+    "discard": 11
+   },
+   "settle": false
+  },
+  {
+   "action": {
+    "swap": [
+     0,
+     2
+    ]
+   },
+   "outcome": {
+    "turn": 7,
+    "ship": "F8:down",
+    "shipSnagged": false,
+    "bottles": [
+     [
+      0,
+      "C6",
+      "bottle",
+      null,
+      false
+     ],
+     [
+      1,
+      "F3",
+      "cup",
+      null,
+      false
+     ],
+     [
+      2,
+      "B4",
+      "bag",
+      null,
+      false
+     ],
+     [
+      3,
+      "D2",
+      "bag",
+      null,
+      false
+     ],
+     [
+      4,
+      "G4",
+      "plastic",
+      "clean",
+      false
+     ],
+     [
+      5,
+      "A6",
+      "plastic",
+      "dirty",
+      false
+     ]
+    ],
+    "cargo": [],
+    "delivered": 0,
+    "byZone": {
+     "A": 0,
+     "B": 0
+    },
+    "byKind": {},
+    "loopsUsed": 0,
+    "untangles": 0,
+    "shipUntangles": 0,
+    "execCount": 8,
+    "swapCount": 4,
+    "completed": false,
+    "completedStats": null,
+    "hintTitle": "換牌完成"
+   },
+   "cards": {
+    "hand": [
+     "loop",
+     "backward",
+     "turnRight",
+     "forward",
+     "forward"
+    ],
+    "draw": 7,
+    "discard": 13
+   },
+   "settle": false
+  },
+  {
+   "action": {
+    "handRun": [
+     3,
+     1
+    ],
+    "cmds": []
+   },
+   "entered": [
+    "forward",
+    "backward"
+   ],
+   "answer": null,
+   "steps": [
+    [
+     "前進",
+     "fatal"
+    ],
+    [
+     "後退",
+     "skipped"
+    ]
+   ],
+   "prediction": null,
+   "outcome": {
+    "turn": 8,
+    "ship": "F8:down",
+    "shipSnagged": false,
+    "bottles": [
+     [
+      0,
+      "C6",
+      "bottle",
+      null,
+      false
+     ],
+     [
+      1,
+      "F3",
+      "cup",
+      null,
+      false
+     ],
+     [
+      2,
+      "B4",
+      "bag",
+      null,
+      false
+     ],
+     [
+      3,
+      "D2",
+      "bag",
+      null,
+      false
+     ],
+     [
+      4,
+      "G4",
+      "plastic",
+      "clean",
+      false
+     ],
+     [
+      5,
+      "A6",
+      "plastic",
+      "dirty",
+      false
+     ]
+    ],
+    "cargo": [],
+    "delivered": 0,
+    "byZone": {
+     "A": 0,
+     "B": 0
+    },
+    "byKind": {},
+    "loopsUsed": 0,
+    "untangles": 0,
+    "shipUntangles": 0,
+    "execCount": 9,
+    "swapCount": 4,
+    "completed": false,
+    "completedStats": null,
+    "hintTitle": "重大錯誤"
+   },
+   "cards": {
+    "hand": [
+     "loop",
+     "loop",
+     "turnRight",
+     "forward",
+     "forward"
+    ],
+    "draw": 5,
+    "discard": 15
+   },
+   "settle": false
+  },
+  {
+   "action": {
+    "handRun": [
+     1,
+     4,
+     3
+    ],
+    "cmds": []
+   },
+   "entered": [
+    {
+     "loop": [
+      "forward"
+     ]
+    },
+    "forward"
+   ],
+   "answer": "F8",
+   "steps": [
+    [
+     "前進（迴圈第 1 次）",
+     "fatal"
+    ],
+    [
+     "前進",
+     "skipped"
+    ]
+   ],
+   "prediction": {
+    "no": 5,
+    "kind": "loopEnd",
+    "status": "answered",
+    "predicted": "F8",
+    "actual": "F8",
+    "match": true,
+    "targetId": null
+   },
+   "outcome": {
+    "turn": 9,
+    "ship": "F8:down",
+    "shipSnagged": false,
+    "bottles": [
+     [
+      0,
+      "C6",
+      "bottle",
+      null,
+      false
+     ],
+     [
+      1,
+      "F3",
+      "cup",
+      null,
+      false
+     ],
+     [
+      2,
+      "B4",
+      "bag",
+      null,
+      false
+     ],
+     [
+      3,
+      "D2",
+      "bag",
+      null,
+      false
+     ],
+     [
+      4,
+      "G4",
+      "plastic",
+      "clean",
+      false
+     ],
+     [
+      5,
+      "A6",
+      "plastic",
+      "dirty",
+      false
+     ]
+    ],
+    "cargo": [],
+    "delivered": 0,
+    "byZone": {
+     "A": 0,
+     "B": 0
+    },
+    "byKind": {},
+    "loopsUsed": 0,
+    "untangles": 0,
+    "shipUntangles": 0,
+    "execCount": 10,
+    "swapCount": 4,
+    "completed": false,
+    "completedStats": null,
+    "hintTitle": "重大錯誤"
+   },
+   "cards": {
+    "hand": [
+     "loop",
+     "turnLeft",
+     "turnRight",
+     "forward",
+     "backward"
+    ],
+    "draw": 2,
+    "discard": 18
+   },
+   "settle": false
+  },
+  {
+   "action": {
+    "handRun": [
+     1
+    ],
+    "cmds": [
+     "pickup"
+    ]
+   },
+   "entered": [
+    "turnLeft",
+    "pickup"
+   ],
+   "answer": null,
+   "steps": [
+    [
+     "左轉",
+     "ok"
+    ],
+    [
+     "拾取",
+     "warn"
+    ]
+   ],
+   "prediction": {
+    "no": 5,
+    "kind": "loopEnd",
+    "status": "answered",
+    "predicted": "F8",
+    "actual": "F8",
+    "match": true,
+    "targetId": null
+   },
+   "outcome": {
+    "turn": 10,
+    "ship": "F8:right",
+    "shipSnagged": false,
+    "bottles": [
+     [
+      0,
+      "C6",
+      "bottle",
+      null,
+      false
+     ],
+     [
+      1,
+      "F3",
+      "cup",
+      null,
+      false
+     ],
+     [
+      2,
+      "B4",
+      "bag",
+      null,
+      false
+     ],
+     [
+      3,
+      "D2",
+      "bag",
+      null,
+      false
+     ],
+     [
+      4,
+      "G4",
+      "plastic",
+      "clean",
+      false
+     ],
+     [
+      5,
+      "A6",
+      "plastic",
+      "dirty",
+      false
+     ]
+    ],
+    "cargo": [],
+    "delivered": 0,
+    "byZone": {
+     "A": 0,
+     "B": 0
+    },
+    "byKind": {},
+    "loopsUsed": 0,
+    "untangles": 0,
+    "shipUntangles": 0,
+    "execCount": 12,
+    "swapCount": 4,
+    "completed": false,
+    "completedStats": null,
+    "hintTitle": "RUN 完成"
+   },
+   "cards": {
+    "hand": [
+     "loop",
+     "loop",
+     "turnRight",
+     "forward",
+     "backward"
+    ],
+    "draw": 1,
+    "discard": 19
+   },
+   "settle": false
+  }
+ ],
+ "opening": {
+  "hand": [
+   "turnLeft",
+   "turnRight",
+   "forward",
+   "backward",
+   "forward"
+  ],
+  "draw": 20,
+  "discard": 0
+ },
+ "errors": []
+}

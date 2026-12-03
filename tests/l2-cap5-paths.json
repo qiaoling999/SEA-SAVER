@@ -1,0 +1,543 @@
+{
+ "說明": "階段 3.1 回歸依據：《Level 2 每回合指令上限研究報告》中每回合最多 5 張的過關路徑（已在正式遊戲重播驗證）。每回合預期的小船位置、海廢位置與過關回合來自該報告。（階段 3.3：2-4 改用方案 C 地圖，舊 2-4 路徑移到 baseline/history/level2-2-4-v1/；新 2-4 由 l2s33-2-4-route 檢查。）",
+ "2-1": [
+  {
+   "run": [
+    "forward",
+    "forward",
+    "forward",
+    "turnLeft"
+   ],
+   "expect": {
+    "ship": "E5:left",
+    "wastes": [
+     "E4",
+     "C5",
+     "A6",
+     "D4",
+     "E2"
+    ],
+    "completed": false,
+    "statuses": [
+     "ok",
+     "ok",
+     "ok",
+     "ok"
+    ]
+   }
+  },
+  {
+   "run": [
+    "pickup",
+    "turnLeft",
+    "backward",
+    "pickup",
+    "backward"
+   ],
+   "expect": {
+    "ship": "F3:down",
+    "wastes": [
+     "D5",
+     "B6",
+     "F2"
+    ],
+    "completed": false,
+    "statuses": [
+     "ok",
+     "ok",
+     "ok",
+     "ok",
+     "ok"
+    ]
+   }
+  },
+  {
+   "run": [
+    "turnRight",
+    "backward"
+   ],
+   "expect": {
+    "ship": "G2:left",
+    "wastes": [
+     "D4",
+     "B5",
+     "F1"
+    ],
+    "completed": false,
+    "statuses": [
+     "ok",
+     "ok"
+    ]
+   }
+  },
+  {
+   "run": [
+    "unload",
+    "forward",
+    "pickup",
+    "backward",
+    "unload"
+   ],
+   "expect": {
+    "ship": "F2:left",
+    "wastes": [
+     "C4",
+     "A5"
+    ],
+    "completed": true,
+    "statuses": [
+     "ok",
+     "ok",
+     "ok",
+     "ok",
+     "ok"
+    ]
+   }
+  }
+ ],
+ "2-2": [
+  {
+   "run": [
+    "forward",
+    "forward",
+    "turnLeft",
+    "forward",
+    "forward"
+   ],
+   "expect": {
+    "ship": "B5:left",
+    "wastes": [
+     "E3",
+     "A5",
+     "B4",
+     "H5",
+     "C4",
+     "D1"
+    ],
+    "completed": false,
+    "statuses": [
+     "ok",
+     "ok",
+     "ok",
+     "ok",
+     "ok"
+    ]
+   }
+  },
+  {
+   "run": [
+    "pickup",
+    "backward",
+    "pickup",
+    "backward",
+    "turnLeft"
+   ],
+   "expect": {
+    "ship": "E5:down",
+    "wastes": [
+     "F3",
+     "B5",
+     "A5",
+     "E1"
+    ],
+    "completed": false,
+    "statuses": [
+     "ok",
+     "ok",
+     "ok",
+     "ok",
+     "ok"
+    ]
+   }
+  },
+  {
+   "run": [
+    "backward",
+    "backward",
+    "backward",
+    "turnRight",
+    "pickup"
+   ],
+   "expect": {
+    "ship": "E1:left",
+    "wastes": [
+     "F2",
+     "B4",
+     "A4"
+    ],
+    "completed": false,
+    "statuses": [
+     "ok",
+     "ok",
+     "ok",
+     "ok",
+     "ok"
+    ]
+   }
+  },
+  {
+   "run": [
+    "backward",
+    "turnRight",
+    "unload"
+   ],
+   "expect": {
+    "ship": "E1:up",
+    "wastes": [
+     "E2",
+     "A4",
+     "H4"
+    ],
+    "completed": false,
+    "statuses": [
+     "ok",
+     "ok",
+     "ok"
+    ]
+   }
+  },
+  {
+   "run": [
+    "turnRight",
+    "pickup",
+    "forward",
+    "turnLeft",
+    "unload"
+   ],
+   "expect": {
+    "ship": "F1:up",
+    "wastes": [
+     "A3",
+     "H4"
+    ],
+    "completed": true,
+    "statuses": [
+     "ok",
+     "ok",
+     "ok",
+     "ok",
+     "ok"
+    ]
+   }
+  }
+ ],
+ "2-3": [
+  {
+   "run": [
+    "forward",
+    "forward"
+   ],
+   "expect": {
+    "ship": "D6:up",
+    "wastes": [
+     "E4",
+     "E4",
+     "C5",
+     "A6",
+     "D2",
+     "B6",
+     "E2"
+    ],
+    "completed": false,
+    "statuses": [
+     "ok",
+     "ok"
+    ]
+   }
+  },
+  {
+   "run": [
+    "forward",
+    "turnLeft",
+    "turnLeft",
+    "pickup",
+    "backward"
+   ],
+   "expect": {
+    "ship": "D3:down",
+    "wastes": [
+     "E3",
+     "E3",
+     "A5",
+     "D1",
+     "B5",
+     "E1"
+    ],
+    "completed": false,
+    "statuses": [
+     "ok",
+     "ok",
+     "ok",
+     "ok",
+     "ok"
+    ]
+   }
+  },
+  {
+   "run": [
+    "backward",
+    "turnRight",
+    "pickup",
+    "backward",
+    "pickup"
+   ],
+   "expect": {
+    "ship": "E1:left",
+    "wastes": [
+     "E2",
+     "E2",
+     "A4",
+     "B4"
+    ],
+    "completed": false,
+    "statuses": [
+     "ok",
+     "ok",
+     "ok",
+     "ok",
+     "ok"
+    ]
+   }
+  },
+  {
+   "run": [
+    "backward",
+    "turnRight",
+    "unload",
+    "turnRight",
+    "backward"
+   ],
+   "expect": {
+    "ship": "D1:right",
+    "wastes": [
+     "D2",
+     "D2",
+     "H4",
+     "A4"
+    ],
+    "completed": false,
+    "statuses": [
+     "ok",
+     "ok",
+     "ok",
+     "ok",
+     "ok"
+    ]
+   }
+  },
+  {
+   "run": [
+    "pickup",
+    "forward",
+    "forward",
+    "turnLeft",
+    "unload"
+   ],
+   "expect": {
+    "ship": "F1:up",
+    "wastes": [
+     "H5",
+     "A5"
+    ],
+    "completed": true,
+    "statuses": [
+     "ok",
+     "ok",
+     "ok",
+     "ok",
+     "ok"
+    ]
+   }
+  }
+ ],
+ "2-5": [
+  {
+   "run": [
+    "forward",
+    "turnLeft",
+    "pickup",
+    "turnRight",
+    "forward"
+   ],
+   "expect": {
+    "ship": "E6:up",
+    "wastes": [
+     "D4",
+     "F6",
+     "A3",
+     "C5",
+     "F5",
+     "A3",
+     "H7"
+    ],
+    "completed": false,
+    "statuses": [
+     "ok",
+     "ok",
+     "ok",
+     "ok",
+     "ok"
+    ]
+   }
+  },
+  {
+   "wait": true,
+   "expect": {
+    "ship": "E5:up",
+    "wastes": [
+     "D4",
+     "F5",
+     "A2",
+     "C4",
+     "F4",
+     "A2",
+     "H6"
+    ],
+    "completed": false
+   }
+  },
+  {
+   "run": [
+    "pickup",
+    "turnLeft"
+   ],
+   "expect": {
+    "ship": "D5:left",
+    "wastes": [
+     "C4",
+     "H2",
+     "B4",
+     "E4",
+     "H2",
+     "H6"
+    ],
+    "completed": false,
+    "statuses": [
+     "ok",
+     "ok"
+    ]
+   }
+  },
+  {
+   "run": [
+    "forward",
+    "pickup",
+    "forward",
+    "forward",
+    "turnRight"
+   ],
+   "expect": {
+    "ship": "A4:up",
+    "wastes": [
+     "H1",
+     "B4",
+     "E3",
+     "H1",
+     "H6"
+    ],
+    "completed": false,
+    "statuses": [
+     "ok",
+     "ok",
+     "ok",
+     "ok",
+     "ok"
+    ]
+   }
+  },
+  {
+   "run": [
+    "pickup",
+    "forward",
+    "forward",
+    "forward",
+    "turnLeft"
+   ],
+   "expect": {
+    "ship": "A1:left",
+    "wastes": [
+     "H1",
+     "E3",
+     "H1",
+     "A6"
+    ],
+    "completed": false,
+    "statuses": [
+     "ok",
+     "ok",
+     "ok",
+     "ok",
+     "ok"
+    ]
+   }
+  },
+  {
+   "run": [
+    "backward",
+    "backward",
+    "backward",
+    "backward",
+    "backward"
+   ],
+   "expect": {
+    "ship": "F2:left",
+    "wastes": [
+     "H2",
+     "E4",
+     "H2",
+     "A7"
+    ],
+    "completed": false,
+    "statuses": [
+     "ok",
+     "ok",
+     "ok",
+     "ok",
+     "ok"
+    ]
+   }
+  },
+  {
+   "run": [
+    "backward",
+    "unload",
+    "turnRight",
+    "pickup"
+   ],
+   "expect": {
+    "ship": "H2:up",
+    "wastes": [
+     "F4",
+     "B7"
+    ],
+    "completed": false,
+    "statuses": [
+     "ok",
+     "ok",
+     "ok",
+     "ok"
+    ]
+   }
+  },
+  {
+   "run": [
+    "turnLeft",
+    "forward",
+    "unload"
+   ],
+   "expect": {
+    "ship": "G2:left",
+    "wastes": [
+     "F4",
+     "B6"
+    ],
+    "completed": true,
+    "statuses": [
+     "ok",
+     "ok",
+     "ok"
+    ]
+   }
+  }
+ ]
+}
