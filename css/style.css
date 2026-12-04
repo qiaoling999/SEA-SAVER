@@ -1918,3 +1918,29 @@ body[data-input="cards"] .pslot.filled .why{position:absolute;left:-2px;right:-2
 body[data-input="cards"] .loop-head .loop-img{width:34px;height:auto;aspect-ratio:400/460;object-fit:contain}
 /* 常駐指令：小卡圖取代圖示，名稱與說明文字保留 */
 body[data-input="cards"] .cmd .cmd-img{width:28px;height:auto;aspect-ratio:400/460;flex:none;object-fit:contain;background:none;box-shadow:none;padding:0}
+
+/* ===== 階段 4.2：共用按鈕編輯器擴充（迴圈 ×2、解纏）。只有關卡設定 LEVEL.editor 時才出現；Level 2 正式關卡不受影響 ===== */
+.bcard[hidden]{display:none}
+/* 有擴充指令時：移動 4 張一列；拾取、卸載、解纏、迴圈在第二列（固定 4 欄，不用寬版的 4＋2 排法） */
+body[data-input="buttons"] .btn-cards.ext{grid-template-columns:repeat(4,minmax(0,1fr))}
+body[data-input="buttons"] .btn-cards.ext .bc-work .bcard:first-child{grid-column:1}
+body[data-input="buttons"] .bcard.not-in-loop:not(:disabled){opacity:.4}
+/* 迴圈區塊：紫色框＝標頭＋裡面的指令；編輯中是虛線框 */
+body[data-input="buttons"] .track.has-loop{height:auto;min-height:124px;overflow:visible}
+.bloop{position:relative;display:inline-flex;flex-wrap:wrap;align-items:center;gap:12px 8px;padding:12px 8px 6px 12px;border:2px solid #8e6cc9;border-radius:16px;background:#f5f0ff;max-width:100%}
+.bloop.open{border-style:dashed;border-color:#6b4fa3;background:#efe6ff;box-shadow:0 0 0 3px rgba(142,108,201,.18)}
+.bloop.active{box-shadow:0 0 0 3px rgba(42,157,143,.35)}
+.bloop.failed{border-color:#b3261e}
+.bloop .bslot.loophead .bno{background:#6b4fa3}
+.bloop .bslot.inloop .bno{background:#8e6cc9;font-size:11px}
+.bloop .bslot.next.inloop{border-color:#b9a3e3;background:#fff}
+.bloop .bslot.next.inloop .bno{background:#b9a3e3}
+.loop-act{font:inherit;font-size:13px;font-weight:700;min-height:34px;padding:0 10px;border-radius:17px;border:2px solid #6b4fa3;background:#fff;color:#4b3383;cursor:pointer;touch-action:manipulation;white-space:nowrap}
+.loop-act.add{min-width:34px;padding:0;font-size:18px;line-height:1}
+.loop-act:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+.loop-empty{font-size:12px;font-weight:700;color:#b3261e}
+.loop-pass{font-size:12px;font-weight:700;color:#4b3383;background:#fff;border-radius:10px;padding:2px 8px}
+@media (max-width:600px){ .bloop{gap:12px 6px;padding:12px 6px 6px 10px} .loop-act{font-size:12px;min-height:32px} }
+/* 有空迴圈時 RUN 旁的原因 */
+.loop-lock{display:none}
+body[data-input="buttons"] .loop-lock:not([hidden]){display:block;grid-column:1 / -1;font-size:12px;font-weight:700;color:#b3261e;background:#fdecea;border:1px solid #ef8a73;border-radius:8px;padding:4px 8px;text-align:center;line-height:1.5}

@@ -4,7 +4,7 @@
 
 
 
-  <link rel="stylesheet" href="css/style.css?v=20fb3605bf">
+  <link rel="stylesheet" href="css/style.css?v=2feec00f36">
 </head><body>
 <title>SEA SAVER｜海洋思考與問題解決挑戰</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -193,6 +193,7 @@
           <button class="btn wait" id="btn-wait" type="button">⏳ 等待一回合</button>
           <small class="run-cost">執行＝1 回合</small>
           <small class="run-lock" id="run-lock" hidden>請先完成下方的『出航前預判』，或選擇『略過』，才能出航。</small>
+          <small class="loop-lock" id="loop-lock" role="status" hidden>迴圈裡還沒有指令：請放入移動指令，或選取迴圈後按「刪除」，才能 RUN。</small>
         </div>
       </section>
     </div>
@@ -289,6 +290,8 @@
           <div class="bc-group bc-work" role="group" aria-label="作業">
             <button type="button" class="bcard" data-btn="pickup"><img src="assets/cards/SEA_SAVER_pickup_poster_button.webp" alt="拾取" width="400" height="460" draggable="false"></button>
             <button type="button" class="bcard" data-btn="unload"><img src="assets/cards/SEA_SAVER_unload_poster_button.webp" alt="卸載" width="400" height="460" draggable="false"></button>
+          </div>
+          <div class="bc-group bc-flow" id="bc-flow"><!-- 階段 4.2：迴圈 ×2 按鈕只在關卡設定 LEVEL.editor.loop 時由程式加入 -->
           </div>
         </div>
         <p class="bc-note">小船的<b>右側</b>是作業側：拾取、卸載的目標要在船的右邊相鄰格。</p>
@@ -484,7 +487,7 @@
 
 
 
-  <script src="js/levels.js?v=20fb3605bf"></script>
-  <script src="js/engine.js?v=20fb3605bf"></script>
-  <script src="js/script.js?v=20fb3605bf"></script>
+  <script src="js/levels.js?v=2feec00f36"></script>
+  <script src="js/engine.js?v=2feec00f36"></script>
+  <script src="js/script.js?v=2feec00f36"></script>
 </body></html>

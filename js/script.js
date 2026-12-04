@@ -794,11 +794,26 @@ const undoStack = [];        // 每次編輯前的程式（復原用）
 let longNoticeShown = false; // 超過 30 個指令的提醒：每次開始本關只出現一次
 let stopRequested = false;   // RUN 中按下「停止執行」
 const BTN_TYPES = ["forward", "backward", "turnLeft", "turnRight", "pickup", "unload"];
+// 階段 4.2：共用編輯器的擴充指令（迴圈 ×2、解纏）。由關卡設定 LEVEL.editor = { loop, untangle } 開啟；正式關卡目前都沒有設定 → 不顯示、不能加入
+const BTN_EXTRA = ["loop", "untangle"];
+const editorHas = f => !!(LEVEL.editor && LEVEL.editor[f]);
+const btnAllowed = t => BTN_TYPES.includes(t) || (BTN_EXTRA.includes(t) && editorHas(t));
+const LOOP_MIN_UNITS = 3;   // A2：迴圈標頭 1＋裡面至少 2 個移動指令 → 剩不到 3 個單位就不能開新迴圈
+const hasEmptyLoop = () => program.some(it => it.kind === "loop" && !it.body.length);
+/** 程式的複本（迴圈連同內容一起複製），復原紀錄不會被之後的編輯改到 */
+const cloneProgram = list => list.map(it => it.kind === "loop" ? { ...it, body: it.body.slice() } : it);
+/** 選取位置：數字＝主程式第幾個（迴圈整塊）；"i.j"＝第 i 個迴圈裡的第 j 個 */
+const selPath = () => selIdx == null ? null : typeof selIdx === "number" ? { i: selIdx, j: null } : (([a, b]) => ({ i: +a, j: +b }))(String(selIdx).split("."));
+function selExists() {
+  const p = selPath(); if (!p) return false;
+  const it = program[p.i]; if (!it) return false;
+  return p.j == null || (it.kind === "loop" && p.j >= 0 && p.j < it.body.length);
+}
 const BTN_IMG = { forward: "forward", backward: "backward", turnLeft: "turn_left", turnRight: "turn_right", pickup: "pickup", unload: "unload", loop: "loop_x2", untangle: "untangle" };   // 階段 3.4d-4：Level 1、3 也共用同一組官方卡圖（多了迴圈 ×2、解纏）
 const cardImg = type => `assets/cards/SEA_SAVER_${BTN_IMG[type]}_poster_button.webp`;
 const itemType = it => it.kind === "cmd" ? it.type : findCard(it.id).type;
 const itemText = it => it.kind === "cmd" ? CMD_LABEL[it.type] : ACTION_LABEL[findCard(it.id).type];
-function pushUndo() { undoStack.push({ program: program.slice(), sel: selIdx }); if (undoStack.length > UNDO_LIMIT) undoStack.shift(); }
+function pushUndo() { undoStack.push({ program: cloneProgram(program), sel: selIdx, open: openLoop ? program.indexOf(openLoop) : -1 }); if (undoStack.length > UNDO_LIMIT) undoStack.shift(); }
 /** Level 2（階段 3.1）：每回合最多幾張指令（Level 1、3 沒有上限） */
 const cmdLimit = () => isBtnMode() && LEVEL.cmdLimit ? LEVEL.cmdLimit : Infinity;
 /** 程式佔用的張數：每個指令 1 張；迴圈卡 1 張＋裡面每張 1 張（失敗的指令也佔額度） */
@@ -816,15 +831,61 @@ function refuseFullCard() {
   clearTimeout(refuseFullCard.t); refuseFullCard.t = setTimeout(() => { note.hidden = true; }, 3500);
   fullHintAt = Date.now();
 }
+/** 階段 4.2：編輯器的簡短原因（不加入時顯示；和「已滿」提示同一個位置，幾秒後自動收起） */
+function editorNote(title, msg) {
+  showHint("", title, msg);
+  const box = document.querySelector("section.prog");
+  if (box && !reduceMotion) { box.classList.remove("cap-shake"); void box.offsetWidth; box.classList.add("cap-shake"); }
+  const note = document.getElementById("cap-note");
+  note.textContent = msg; note.hidden = false;
+  clearTimeout(refuseFullCard.t); refuseFullCard.t = setTimeout(() => { note.hidden = true; }, 3500);
+}
+/** 結束迴圈（空的迴圈不能結束：請放入指令或刪除）；打開已結束的迴圈繼續加入 */
+function setLoopOpen(i, open) {
+  if (running || !isBtnMode()) return;
+  if (!open) {
+    if (!openLoop) return;
+    if (!openLoop.body.length) { editorNote("迴圈還是空的", "迴圈裡還沒有指令。請放入 2 個以上的移動指令，或選取迴圈後按「刪除」。"); return; }
+    const one = openLoop.body.length === 1;
+    openLoop = null;
+    showHint("", "迴圈已結束", one ? "迴圈裡只有 1 個指令。可以執行，但放 2 個以上的移動指令，才能真正重複一段路線。" : "迴圈結束了。後面加入的指令會放在迴圈外面。");
+  } else {
+    const it = program[i]; if (!it || it.kind !== "loop") return;
+    openLoop = it; selIdx = null;
+    showHint("", "繼續編輯迴圈", "點移動指令會放進這個迴圈，放好後按「結束迴圈」。");
+  }
+  clearSimCache(); renderCards();
+}
 function makeBtnItem(type) {
-  if (type === "pickup" || type === "unload") return { kind: "cmd", type };
+  if (type === "pickup" || type === "unload" || type === "untangle") return { kind: "cmd", type };
   const id = btnSeq++; btnCards.set(id, { id, type });
   return { kind: "card", id };
 }
 /** 點指令卡：加到程式最後（可重複點選） */
 function addButtonCard(type) {
-  if (running || !isBtnMode() || !BTN_TYPES.includes(type)) return;
-  if (cardCount(program) + 1 > cmdLimit()) { refuseFullCard(); return; }   // 所有加入指令的入口都經過這裡
+  if (running || !isBtnMode() || !btnAllowed(type)) return;
+  if (openLoop && !program.includes(openLoop)) openLoop = null;
+  const lim = cmdLimit(), used = cardCount(program);
+  if (type === "loop") {   // 階段 4.2：開新迴圈（A2：標頭佔 1 個單位）
+    if (openLoop) { editorNote("不能放進迴圈", "迴圈裡不能再放另一個迴圈。請先按「結束迴圈」。"); return; }
+    if (lim - used < LOOP_MIN_UNITS) { editorNote("放不下迴圈", `本回合只剩 ${lim - used} 個單位。迴圈要 3 個單位：迴圈 1 個＋裡面至少 2 個移動指令。`); return; }
+    pushUndo();
+    const id = btnSeq++; btnCards.set(id, { id, type: "loop" });
+    openLoop = { kind: "loop", id, body: [] };
+    program.push(openLoop);
+    selIdx = null; clearSimCache();
+    showHint("", "迴圈 ×2", "迴圈開好了。接著點 <b>2 個以上</b>的移動指令（前進、後退、左轉、右轉）放進迴圈，放好後按「結束迴圈」。");
+    renderCards();
+    return;
+  }
+  if (used + 1 > lim) { refuseFullCard(); return; }   // 所有加入指令的入口都經過這裡
+  if (openLoop) {   // 迴圈開著：移動指令放進迴圈；其他指令不能放
+    if (!MOVE_TYPES.includes(type)) { editorNote("不能放進迴圈", `「${CMD_LABEL[type] || ACTION_LABEL[type]}」不能放進迴圈，迴圈裡只能放前進、後退、左轉、右轉。請先按「結束迴圈」。`); return; }
+    pushUndo();
+    openLoop.body.push(makeBtnItem(type));
+    selIdx = null; clearSimCache(); renderCards();
+    return;
+  }
   pushUndo();
   program.push(makeBtnItem(type));
   selIdx = null;
@@ -842,15 +903,24 @@ function editProgram(op) {
     const u = undoStack.pop(); if (!u) return;
     // 防護：復原紀錄一定來自不超過上限的程式；萬一超過（例如上限改變），這筆不套用
     if (cardCount(u.program) > cmdLimit()) { clearSimCache(); renderCards(); return; }
-    program = u.program.slice(); selIdx = u.sel != null && u.sel < program.length ? u.sel : null;
+    program = cloneProgram(u.program); selIdx = u.sel;
+    openLoop = u.open >= 0 && program[u.open] && program[u.open].kind === "loop" ? program[u.open] : null;
+    if (!selExists()) selIdx = null;
   } else if (op === "clear") {
     if (!program.length) return;
-    pushUndo(); program = []; selIdx = null;
+    pushUndo(); program = []; selIdx = null; openLoop = null;
   } else {
-    if (selIdx == null || !program[selIdx]) return;
-    const j = op === "up" ? selIdx - 1 : op === "down" ? selIdx + 1 : null;
-    if (op === "del") { pushUndo(); program.splice(selIdx, 1); selIdx = program.length ? Math.min(selIdx, program.length - 1) : null; }
-    else { if (j < 0 || j >= program.length) return; pushUndo(); [program[selIdx], program[j]] = [program[j], program[selIdx]]; selIdx = j; }
+    if (!selExists()) return;
+    const { i, j } = selPath();
+    if (j == null) {   // 主程式的一個項目（迴圈整塊一起移動、刪除）
+      const k = op === "up" ? i - 1 : op === "down" ? i + 1 : null;
+      if (op === "del") { pushUndo(); if (program[i] === openLoop) openLoop = null; program.splice(i, 1); selIdx = program.length ? Math.min(i, program.length - 1) : null; }
+      else { if (k < 0 || k >= program.length) return; pushUndo(); [program[i], program[k]] = [program[k], program[i]]; selIdx = k; }
+    } else {           // 迴圈裡的指令：只在迴圈裡移動或刪除
+      const body = program[i].body, k = op === "up" ? j - 1 : op === "down" ? j + 1 : null;
+      if (op === "del") { pushUndo(); body.splice(j, 1); selIdx = body.length ? `${i}.${Math.min(j, body.length - 1)}` : i; }
+      else { if (k < 0 || k >= body.length) return; pushUndo(); [body[j], body[k]] = [body[k], body[j]]; selIdx = `${i}.${k}`; }
+    }
   }
   clearSimCache();
   renderCards();
@@ -858,6 +928,7 @@ function editProgram(op) {
 }
 function selectSlot(i) {
   if (running) return;
+  if (typeof i === "string" && !i.includes(".")) i = Number(i);   // "3" → 3；"3.1" 保持字串（迴圈裡的第 2 個）
   selIdx = selIdx === i ? null : i;
   renderProgram(); renderControls();
 }
@@ -875,28 +946,67 @@ function scrollActiveSlot() {
   if (top < tr.scrollTop || bottom > tr.scrollTop + tr.clientHeight) tr.scrollTop = Math.max(0, top - 12);
 }
 /** 程式排列區（按鈕模式）：正式卡牌圖片縮小版＋順序編號；點一下選取 */
-function renderProgramBtn(marks = {}, reasons = {}) {
+function renderProgramBtn(marks = {}, reasons = {}, loopPass = {}) {
   const dis = running ? "disabled" : "";
   const tr = document.getElementById("program");
+  if (openLoop && !program.includes(openLoop)) openLoop = null;
+  const slot = (it, key, label, cls = "") => {
+    const m = marks[key] || "", r = reasons[key];
+    const badge = m === "warn" ? `<span class="badge" aria-hidden="true">!</span>` : m === "failed" ? `<span class="badge" aria-hidden="true">✕</span>` : "";
+    const sel = String(selIdx) === key && !running ? " sel" : "";
+    return `<button type="button" class="bslot${cls} ${m}${sel}" data-path="${key}" ${dis} aria-pressed="${!!sel}" aria-label="第 ${label} 個：${itemText(it)}${r ? `（${r}）` : ""}"${r ? ` title="${r}"` : ""}><span class="bno">${label}</span>${badge}<img src="${cardImg(itemType(it))}" alt="" draggable="false"></button>`;
+  };
   const html = program.map((it, i) => {
-    const m = marks[i] || "", r = reasons[i];
-    const badge = m === "warn" ? `<span class="badge" aria-hidden="true">!</span>` : "";
-    const sel = i === selIdx && !running ? " sel" : "";
-    return `<button type="button" class="bslot ${m}${sel}" data-path="${i}" ${dis} aria-pressed="${!!sel}" aria-label="第 ${i + 1} 個：${itemText(it)}${r ? `（${r}）` : ""}"${r ? ` title="${r}"` : ""}><span class="bno">${i + 1}</span>${badge}<img src="${cardImg(itemType(it))}" alt="" draggable="false"></button>`;
-  }).join("") + (running || programFull() ? "" : `<div class="bslot next" aria-hidden="true"><span class="bno">${program.length + 1}</span></div>`);   // 已滿時不顯示下一格
+    if (it.kind !== "loop") return slot(it, String(i), i + 1);
+    // 階段 4.2：迴圈區塊＝標頭（1 個單位）＋裡面的指令（各 1 個單位）＋結束迴圈按鈕（不佔單位）
+    const open = it === openLoop && !running;
+    const inner = it.body.map((b, j) => slot(b, `${i}.${j}`, `${i + 1}-${j + 1}`, " inloop")).join("");
+    const hole = open && !programFull() ? `<div class="bslot next inloop" aria-hidden="true"><span class="bno">${i + 1}-${it.body.length + 1}</span></div>` : "";
+    const empty = !it.body.length && !open ? `<span class="loop-empty">迴圈是空的</span>` : "";
+    const pass = running && loopPass[i] ? `<span class="loop-pass">第 ${loopPass[i]}/${LOOP_TIMES} 次</span>` : "";
+    const act = running || (!open && programFull()) ? "" : open ? `<button type="button" class="loop-act" data-loopact="close">結束迴圈</button>`
+      : `<button type="button" class="loop-act add" data-loopact="open" data-loop="${i}" aria-label="在第 ${i + 1} 個迴圈裡繼續加入指令" title="在迴圈裡繼續加入指令">＋</button>`;
+    const m = marks[i] || "";
+    return `<div class="bloop${open ? " open" : ""}${m ? ` ${m}` : ""}" role="group" aria-label="第 ${i + 1} 個：迴圈 ×${LOOP_TIMES}，裡面有 ${it.body.length} 個指令${open ? "（編輯中）" : ""}">${slot(it, String(i), i + 1, " loophead")}${inner}${hole}${empty}${pass}${act}</div>`;
+  }).join("") + (running || programFull() || openLoop ? "" : `<div class="bslot next" aria-hidden="true"><span class="bno">${program.length + 1}</span></div>`);   // 已滿或迴圈編輯中時不顯示外面的下一格
   tr.innerHTML = html;
+  tr.classList.toggle("has-loop", program.some(it => it.kind === "loop"));
   const pc = document.getElementById("prog-count"), lim = cmdLimit(), n = cardCount(program);
   if (n < lim || running) { const note = document.getElementById("cap-note"); if (note) note.hidden = true; }   // 不再是滿的就收起「已滿」提示
   if (lim === Infinity) { pc.textContent = program.length ? `${program.length} 個指令` : "點指令卡加入"; pc.classList.remove("full"); }
+  else if (editorHas("loop")) {   // 階段 4.2：有迴圈的關卡顯示剩餘單位與迴圈編輯的下一步
+    const left = lim - n, ol = openLoop && !running ? openLoop.body.length : null;
+    const guide = ol == null ? "" : ol === 0 ? "｜迴圈：放入 2 個以上的移動指令" : ol === 1 ? "｜迴圈：再放 1 個移動指令" : left > 0 ? "｜迴圈：可以再放，或按「結束迴圈」" : "｜迴圈：請按「結束迴圈」";
+    pc.textContent = (n >= lim ? `本回合 ${lim}/${lim} 已滿` : `本回合 ${n}/${lim}・剩 ${left}`) + guide;
+    pc.classList.toggle("full", n >= lim);
+  }
   else { pc.textContent = n >= lim ? `本回合指令 ${lim}/${lim} 已滿` : `本回合指令 ${n}/${lim}`; pc.classList.toggle("full", n >= lim); }
 }
 /** 按鈕模式的按鈕狀態 */
+/** 階段 4.2：迴圈、解纏按鈕只在關卡設定開啟時才放進畫面（沒有設定的關卡完全沒有這兩個按鈕，也不會下載圖片） */
+function syncExtraButtons() {
+  const spots = { untangle: document.querySelector("#btn-cards .bc-work"), loop: document.getElementById("bc-flow") };
+  for (const t of BTN_EXTRA) {
+    const cur = document.querySelector(`#btn-cards [data-btn="${t}"]`);
+    if (editorHas(t) && !cur) spots[t].insertAdjacentHTML("beforeend", `<button type="button" class="bcard" data-btn="${t}"><img src="${cardImg(t)}" alt="${CMD_LABEL[t] || ACTION_LABEL[t]}" width="400" height="460" draggable="false"></button>`);
+    else if (!editorHas(t) && cur) cur.remove();
+  }
+}
 function renderBtnControls() {
   const busy = running;
-  document.querySelectorAll("#btn-cards .bcard").forEach(b => b.disabled = busy);
-  const has = selIdx != null && !!program[selIdx];
-  document.getElementById("pt-up").disabled = busy || !has || selIdx === 0;
-  document.getElementById("pt-down").disabled = busy || !has || selIdx === program.length - 1;
+  if (openLoop && !program.includes(openLoop)) openLoop = null;
+  syncExtraButtons();
+  document.querySelectorAll("#btn-cards .bcard").forEach(b => {
+    b.disabled = busy;
+    const t = b.dataset.btn;
+    b.classList.toggle("not-in-loop", !!openLoop && !MOVE_TYPES.includes(t));   // 迴圈編輯中：不能放進迴圈的指令變淡（仍可點，會說明原因）
+  });
+  document.getElementById("btn-cards").classList.toggle("ext", BTN_EXTRA.some(editorHas));
+  const has = selExists(), p = has ? selPath() : null;
+  const len = p && p.j != null ? program[p.i].body.length : program.length, at = p ? (p.j != null ? p.j : p.i) : -1;
+  document.getElementById("pt-up").disabled = busy || !has || at === 0;
+  document.getElementById("pt-down").disabled = busy || !has || at === len - 1;
+  document.getElementById("loop-lock").hidden = busy || !hasEmptyLoop();
   document.getElementById("pt-del").disabled = busy || !has;
   document.getElementById("pt-undo").disabled = busy || !undoStack.length;
   document.getElementById("pt-clear").disabled = busy || !program.length;
@@ -963,6 +1073,7 @@ function applyInputLayout() {
 }
 function resetBtnEditor() {
   btnCards.clear(); undoStack.length = 0; selIdx = null; longNoticeShown = false; stopRequested = false;
+  if (isBtnMode()) openLoop = null;
   if (isBtnMode()) { cards.hand = []; cards.drawPile = []; cards.discardPile = []; }   // Level 2 不使用抽牌、補牌、換牌
 }
 
@@ -1004,7 +1115,7 @@ function updateRunLock() {
   document.getElementById("pred-card").classList.toggle("lock-glow", locked);
 }
 function canRun() {
-  if (isBtnMode()) return !running && program.length > 0 && cardCount(program) <= cmdLimit();   // Level 2：1～5 張就能 RUN（不需要先預判）
+  if (isBtnMode()) return !running && program.length > 0 && cardCount(program) <= cmdLimit() && !hasEmptyLoop();   // Level 2：1～5 張就能 RUN（不需要先預判）；階段 4.2：有空迴圈不能 RUN
   if (running || swapMode || programCardIds().length === 0) return false;
   // Level 2：第一次預判必須作答或略過才能 RUN（之後不限制）
   if (LEVEL.predLockFirst && records.predictions.length === 0) { const p = currentPrediction(); if (p && p.answer === null) return false; }
@@ -1233,7 +1344,7 @@ async function runProgram() {
   await sleep(steps.some(st => st.status !== "ok") ? 1400 : 600);
   let added = [];
   if (isBtnMode()) {   // Level 2：沒有手牌與棄牌堆。程式清空，剛剛執行的程式可以用「復原」找回來修改
-    undoStack.push({ program: submitted, sel: null }); if (undoStack.length > UNDO_LIMIT) undoStack.shift();
+    undoStack.push({ program: cloneProgram(submitted), sel: null, open: -1 }); if (undoStack.length > UNDO_LIMIT) undoStack.shift();
     program = []; selIdx = null; renderProgram();
   } else {
   // 本次提交的手牌（含未執行到的）全部飛進棄牌堆；常駐指令不進棄牌堆
@@ -1706,7 +1817,7 @@ function renderHand(added = []) {
   renderPiles();
 }
 function renderProgram(marks = {}, reasons = {}, loopPass = {}) {
-  if (isBtnMode()) { renderProgramBtn(marks, reasons); return; }   // Level 2：按鈕模式的程式排列區
+  if (isBtnMode()) { renderProgramBtn(marks, reasons, loopPass); return; }   // Level 2：按鈕模式的程式排列區
   if (openLoop && !program.includes(openLoop)) openLoop = null;
   const slots = Math.max(8, program.length);
   const circled = n => n <= 20 ? String.fromCharCode(0x245f + n) : String(n);
@@ -1782,9 +1893,11 @@ function renderCards(added = []) {
 document.getElementById("hand").addEventListener("click", e => { const b = e.target.closest("button.card"); if (b) onHandClick(Number(b.dataset.id)); });
 document.getElementById("program").addEventListener("click", e => {
   if (e.target.closest('[data-action="close-loop"]')) { closeLoop(); return; }
+  const la = e.target.closest("[data-loopact]");   // 階段 4.2：按鈕模式的「結束迴圈」／「＋」繼續加入
+  if (la) { setLoopOpen(Number(la.dataset.loop), la.dataset.loopact === "open"); return; }
   const b = e.target.closest("[data-path]");
   if (!b) return;
-  if (isBtnMode()) selectSlot(Number(b.dataset.path));   // Level 2：點一下選取（再用工具列移動或刪除）
+  if (isBtnMode()) selectSlot(b.dataset.path);   // Level 2：點一下選取（再用工具列移動或刪除）；"i.j" 是迴圈裡的指令
   else removeFromProgram(b.dataset.path);
 });
 // Level 2（階段 3）：指令卡、程式編輯工具列、等待一回合、停止執行
