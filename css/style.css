@@ -1842,8 +1842,6 @@ body[data-layout="split"][data-input="cards"] .hand-head h2{font-size:16px}
 body[data-layout="split"][data-input="cards"] .hand-head .piles{margin-left:auto}
 body[data-layout="split"][data-input="cards"] .hand-head .hand-actions{margin:0;gap:6px}
 body[data-layout="split"][data-input="cards"] .hand-head .btn.swap,body[data-layout="split"][data-input="cards"] .hand-head .btn.cancel{min-height:36px;padding:4px 12px;font-size:14px}
-body[data-layout="split"][data-input="cards"] #hand .card{aspect-ratio:1/1.06}
-body[data-layout="split"][data-input="cards"] #hand .card svg{width:54%}
 /* 常駐指令：標題縮成一行小字，按鈕高度收緊 */
 body[data-layout="split"][data-input="cards"] .b-cmd h2{font-size:14px;margin:0 0 4px}
 body[data-layout="split"][data-input="cards"] .b-cmd .cmd{padding:5px 10px}
@@ -1891,3 +1889,32 @@ body[data-layout="split"][data-input="cards"] .pred-card.inline{padding:4px 10px
 body[data-layout="split"][data-input="cards"] .pred-card.inline > h2{line-height:1.4}
 body[data-layout="split"][data-input="cards"] .pred-card.inline .pred-link{padding:1px 8px;line-height:1.35;min-height:0}
 body[data-layout="split"][data-input="cards"] .track{min-height:90px}
+
+/* ===== 階段 3.4d-4：Level 1、3 指令卡改用官方插畫卡（與 Level 2 同一組 WebP；只作用在 body[data-input="cards"]） ===== */
+/* 手牌：卡圖本身印有名稱；狀態沿用 Level 2 的表現方式（選取＝黃色外框＋上移、已排入＝淡化、不可用＝游標停用） */
+body[data-input="cards"] #game-screen #hand .card{aspect-ratio:400/460;width:100%;max-width:96px;justify-self:center;padding:0;border:0;border-radius:22%;background:none;box-shadow:none;gap:0;overflow:visible;transition:transform .12s ease,opacity .12s ease}
+body[data-input="cards"] #hand .card img{display:block;width:100%;height:100%;object-fit:contain;pointer-events:none;user-select:none;-webkit-user-drag:none;filter:drop-shadow(0 3px 3px rgba(10,50,80,.28))}
+body[data-input="cards"] #hand .card:hover:not(:disabled){transform:translateY(-2px)}
+body[data-input="cards"] #hand .card:active:not(:disabled){transform:translateY(2px) scale(.97)}
+body[data-input="cards"] #hand .card:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+body[data-input="cards"] #game-screen #hand .card.used{opacity:.32;filter:grayscale(.55)}
+body[data-input="cards"] #game-screen #hand .card.sel{background:none;box-shadow:none;outline:4px solid var(--sun);outline-offset:1px;transform:translateY(-5px)}
+body[data-input="cards"] #game-screen #hand .card.sel::after{content:"✓";position:absolute;right:-6px;top:-8px;width:22px;height:22px;border-radius:50%;background:var(--sun-ink);color:#fff;font-size:13px;font-weight:700;line-height:22px;text-align:center}
+body[data-input="cards"] #hand .card{position:relative}
+/* 換牌模式：可選的牌加上虛線外框提示 */
+body[data-input="cards"] #game-screen .b-hand:has(#btn-cancel:not([hidden])) #hand .card:not(.sel){outline:2px dashed #d9b42f;outline-offset:1px}
+/* 棄牌堆最上面那張的小縮圖 */
+body[data-input="cards"] #discard-stack .top img{display:block;width:100%;height:100%;object-fit:contain}
+/* 程式排列區：插畫卡＋左上角序號（同 Level 2），執行狀態用外框表示 */
+body[data-input="cards"] .pslot.filled{border:0;background:none;box-shadow:none;padding:0;justify-content:flex-start}
+body[data-input="cards"] .pslot.filled img{display:block;width:100%;height:auto;aspect-ratio:400/460;object-fit:contain;pointer-events:none;user-select:none;filter:drop-shadow(0 2px 2px rgba(10,50,80,.25))}
+body[data-input="cards"] .pslot.filled .no{top:-7px;left:-6px;z-index:2;min-width:20px;height:20px;padding:0 4px;border-radius:10px;background:var(--ink);color:#fff;font-size:11px;line-height:20px;text-align:center;box-shadow:0 1px 2px rgba(0,0,0,.3)}
+body[data-input="cards"] .pslot.filled.active{background:none;box-shadow:none;outline:3px solid #2a9d8f;outline-offset:2px;border-radius:14px;transform:translateY(-3px)}
+body[data-input="cards"] .pslot.filled.warn{background:none;outline:3px solid #ef8a73;outline-offset:2px;border-radius:14px}
+body[data-input="cards"] .pslot.filled.failed{background:none;box-shadow:none;outline:3px solid #b3261e;outline-offset:2px;border-radius:14px}
+body[data-input="cards"] .pslot.filled.cmdslot{background:none;box-shadow:none}
+body[data-input="cards"] .pslot.filled .why{position:absolute;left:-2px;right:-2px;bottom:-2px;z-index:2;background:rgba(255,255,255,.94);border-radius:6px;padding:1px 2px}
+/* 迴圈標頭：小卡圖 */
+body[data-input="cards"] .loop-head .loop-img{width:34px;height:auto;aspect-ratio:400/460;object-fit:contain}
+/* 常駐指令：小卡圖取代圖示，名稱與說明文字保留 */
+body[data-input="cards"] .cmd .cmd-img{width:28px;height:auto;aspect-ratio:400/460;flex:none;object-fit:contain;background:none;box-shadow:none;padding:0}

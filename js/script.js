@@ -794,7 +794,7 @@ const undoStack = [];        // 每次編輯前的程式（復原用）
 let longNoticeShown = false; // 超過 30 個指令的提醒：每次開始本關只出現一次
 let stopRequested = false;   // RUN 中按下「停止執行」
 const BTN_TYPES = ["forward", "backward", "turnLeft", "turnRight", "pickup", "unload"];
-const BTN_IMG = { forward: "forward", backward: "backward", turnLeft: "turn_left", turnRight: "turn_right", pickup: "pickup", unload: "unload" };
+const BTN_IMG = { forward: "forward", backward: "backward", turnLeft: "turn_left", turnRight: "turn_right", pickup: "pickup", unload: "unload", loop: "loop_x2", untangle: "untangle" };   // 階段 3.4d-4：Level 1、3 也共用同一組官方卡圖（多了迴圈 ×2、解纏）
 const cardImg = type => `assets/cards/SEA_SAVER_${BTN_IMG[type]}_poster_button.webp`;
 const itemType = it => it.kind === "cmd" ? it.type : findCard(it.id).type;
 const itemText = it => it.kind === "cmd" ? CMD_LABEL[it.type] : ACTION_LABEL[findCard(it.id).type];
@@ -1692,7 +1692,7 @@ function renderPiles() {
   ds.classList.toggle("empty", d === 0);
   const top = cards.discardPile[x - 1];
   document.getElementById("discard-stack").innerHTML = top
-    ? `<span class="top"><svg viewBox="0 0 40 40"><use href="#${CARD_ICON[top.type]}"/></svg></span>` : "";
+    ? `<span class="top"><img src="${cardImg(top.type)}" alt="" draggable="false"></span>` : "";
   document.getElementById("discard-last").textContent = `最近：${top ? ACTION_LABEL[top.type] : "—"}`;
 }
 function renderHand(added = []) {
@@ -1700,7 +1700,8 @@ function renderHand(added = []) {
     const used = programCardIds().includes(c.id), sel = swapSel.has(c.id);
     const cls = `card t-${c.type}` + (used && !swapMode ? " used" : "") + (sel ? " sel" : "") + (added.includes(c.id) ? " drawn" : "");
     const dis = running || (used && !swapMode) ? "disabled" : "";
-    return `<button type="button" class="${cls}" data-id="${c.id}" ${dis}><svg viewBox="0 0 40 40"><use href="#${CARD_ICON[c.type]}"/></svg>${ACTION_LABEL[c.type]}</button>`;
+    // 階段 3.4d-4：插畫卡（與 Level 2 同一張 WebP，卡圖上已印有名稱）；名稱放在 aria-label
+    return `<button type="button" class="${cls}" data-id="${c.id}" ${dis} aria-label="${ACTION_LABEL[c.type]}${used ? "（已排入程式）" : ""}${sel ? "（已選取換牌）" : ""}"><img src="${cardImg(c.type)}" alt="" draggable="false"></button>`;
   }).join("");
   renderPiles();
 }
@@ -1718,9 +1719,9 @@ function renderProgram(marks = {}, reasons = {}, loopPass = {}) {
     const why = r ? `<span class="why">${r.length > 12 ? (m === "warn" ? "條件不成立" : r) : r}</span>` : "";
     const tip = r ? ` title="${r}"` : "";
     if (it.kind === "cmd")
-      return `<button type="button" class="pslot filled cmdslot ${m}" data-path="${key}" data-cmdslot="1" ${dis}${tip}><span class="no">${num}</span>${badge}<svg viewBox="0 0 40 40"><use href="#${CMD_ICON[it.type]}"/></svg>${CMD_LABEL[it.type]}${why}</button>`;
+      return `<button type="button" class="pslot filled cmdslot ${m}" data-path="${key}" data-cmdslot="1" ${dis}${tip}><span class="no">${num}</span>${badge}<img src="${cardImg(it.type)}" alt="${CMD_LABEL[it.type]}" draggable="false">${why}</button>`;
     const c = findCard(it.id);
-    return `<button type="button" class="pslot filled ${m}" data-path="${key}" data-cid="${it.id}" ${dis}${tip}><span class="no">${num}</span>${badge}<svg viewBox="0 0 40 40"><use href="#${CARD_ICON[c.type]}"/></svg>${ACTION_LABEL[c.type]}${why}</button>`;
+    return `<button type="button" class="pslot filled ${m}" data-path="${key}" data-cid="${it.id}" ${dis}${tip}><span class="no">${num}</span>${badge}<img src="${cardImg(c.type)}" alt="${ACTION_LABEL[c.type]}" draggable="false">${why}</button>`;
   };
   let html = "";
   for (let i = 0; i < slots; i++) {
@@ -1735,7 +1736,7 @@ function renderProgram(marks = {}, reasons = {}, loopPass = {}) {
     let inner = it.body.map((b, j) => (j ? arrow(false) : "") + slotHtml(b, `${i}.${j}`, `${circled(i + 1)}-${j + 1}`)).join("");
     if (open || !it.body.length) inner += (it.body.length ? arrow(true) : "") + `<div class="loop-hole">${open ? "點移動卡放進來" : "迴圈是空的"}</div>`;
     html += `<div class="loop-block ${m}${open ? " open" : ""}" role="group" aria-label="迴圈 ×${LOOP_TIMES}，裡面有 ${it.body.length} 張卡">
-      <button type="button" class="loop-head ${m === "active" ? "active" : ""}" data-path="${i}" data-cid="${it.id}" ${dis} title="點一下可拿回整個迴圈"><span class="no">${circled(i + 1)}</span>${badge}<svg viewBox="0 0 40 40"><use href="#i-loop"/></svg>迴圈 ×${LOOP_TIMES}${loopPass[i] ? `<small>第 ${loopPass[i]} 次</small>` : ""}</button>
+      <button type="button" class="loop-head ${m === "active" ? "active" : ""}" data-path="${i}" data-cid="${it.id}" ${dis} title="點一下可拿回整個迴圈"><span class="no">${circled(i + 1)}</span>${badge}<img class="loop-img" src="${cardImg("loop")}" alt="" draggable="false">迴圈 ×${LOOP_TIMES}${loopPass[i] ? `<small>第 ${loopPass[i]} 次</small>` : ""}</button>
       <div class="loop-body">${inner}</div>
       ${open ? `<button type="button" class="loop-close" data-action="close-loop">結束迴圈</button>` : ""}
     </div>`;
