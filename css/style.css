@@ -9,7 +9,7 @@
 .mapcard .board{position:relative;isolation:isolate;}
 .mapcard .board::before{
   content:"";position:absolute;left:25px;right:0;top:0;bottom:0;
-  background-image:var(--level-bg, url("../assets/map/ocean_board.png"));
+  background-image:var(--level-bg, url("../assets/map/ocean_board.webp"));
   background-size:100% 100%;background-repeat:no-repeat;background-position:center;
   border-radius:8px;z-index:0;pointer-events:none;
 }
@@ -933,7 +933,7 @@ body[data-theme="wind"] #game-screen .top{background:linear-gradient(135deg,#243
 }
 
 #game-screen .board::before{
-  background-image: url("../assets/map/ocean_board.png") !important;
+  background-image: url("../assets/map/ocean_board.webp") !important;
   background-size: 100% 100% !important;
   background-position: center !important;
   background-repeat: no-repeat !important;
@@ -1045,7 +1045,7 @@ body[data-theme="wind"] #game-screen .top{background:linear-gradient(135deg,#243
 /* ---------- 海洋底圖 ---------- */
 
 #game-screen .board::before{
-  background-image: url("../assets/map/ocean_board.png") !important;
+  background-image: url("../assets/map/ocean_board.webp") !important;
 }
 
 
@@ -1318,7 +1318,7 @@ body[data-theme="wind"] #game-screen .top{background:linear-gradient(135deg,#243
 
 /* ===== SEA SAVER 新背景 ===== */
 #game-screen .board::before{
-  background-image: url("../assets/map/ocean_board.png") !important;
+  background-image: url("../assets/map/ocean_board.webp") !important;
   background-size: 100% 100% !important;
   background-position: center !important;
   background-repeat: no-repeat !important;
