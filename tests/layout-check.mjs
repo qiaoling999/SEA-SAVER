@@ -129,18 +129,18 @@ for (const [w, h] of SIZES) {
   rows.push(`2-4 第 4 回合等待：前 ${JSON.stringify(before)}；後 ${JSON.stringify(after)}`);
   await ctx.close();
 }
-// 7. 切到 Level 1（階段 3.4b 起也是 split 版面）：仍是手牌＋換牌；程式區在右欄、任務在左欄、貨艙＋收合圖例在地圖下方；沒有指令卡與等待一回合
+// 7. 切到 Level 1（階段 3.4b 起也是 split 版面；階段 4.3B 起是按鈕輸入）：指令卡按鈕＋程式區在右欄、任務在左欄、貨艙＋收合圖例在地圖下方；沒有手牌、換牌、常駐指令框與等待一回合
 {
   const { ctx, pg } = await open(1440, 900, "2-2", true);
   await pg.evaluate(() => enterSelectedLevel("1-1")); await pg.waitForTimeout(500); while (await pg.isVisible("#tour-skip")) await pg.click("#tour-skip");
   const vis = s => { const e = document.querySelector(s); return !!e && getComputedStyle(e).display !== "none" && !e.closest("[hidden]"); };
-  const s = await pg.evaluate(v => { const vis = new Function("s", v); return { split: document.body.dataset.layout === "split", cardsInput: document.body.dataset.input === "cards", prog: !!document.querySelector("aside.side section.prog"), hand: vis(".b-hand"), cmd: vis(".b-cmd"), swap: vis("#btn-swap"), noBtnCards: !vis(".b-btncards"), noWait: !vis("#btn-wait"), legendFold: !!document.querySelector("#legend-fold .legend"), mission: !!document.querySelector(".main-col .b-mission"), cargo: !!document.querySelector("#map-bar .b-cargo"), cont: !!document.querySelector(".actions #btn-continue"), bar: !document.getElementById("map-bar").hidden }; },
+  const s = await pg.evaluate(v => { const vis = new Function("s", v); return { split: document.body.dataset.layout === "split", buttonsInput: document.body.dataset.input === "buttons", prog: !!document.querySelector("aside.side section.prog"), noHand: !vis(".b-hand"), noCmd: !vis(".b-cmd"), noSwap: !document.getElementById("btn-swap").offsetParent, btnCards: vis(".b-btncards"), noWait: !vis("#btn-wait"), legendFold: !!document.querySelector("#legend-fold .legend"), mission: !!document.querySelector(".main-col .b-mission"), cargo: !!document.querySelector("#map-bar .b-cargo"), cont: !!document.querySelector(".actions #btn-continue"), bar: !document.getElementById("map-bar").hidden }; },
     `const e = document.querySelector(s); return !!e && getComputedStyle(e).display !== "none" && !e.closest("[hidden]");`);
   for (const [k, v] of Object.entries(s)) if (!v) fails.push(`Level 1 split 版面不正確：${k}`);
   rows.push(`切到 Level 1-1：${JSON.stringify(s)}`);
   await ctx.close();
 }
-// 10. 階段 3.4b：Level 1、3 的 split 版面（抽牌輸入）五種尺寸：不溢出；座標與物件對齊；1366 寬以上地圖、手牌、程式區、RUN 同時可見；
+// 10. 階段 3.4b：Level 1、3 的 split 版面五種尺寸（階段 4.3B 起 Level 1 是按鈕輸入、Level 3 仍是抽牌輸入）：不溢出；座標與物件對齊；1366 寬以上地圖、手牌、程式區、RUN 同時可見；
 //     分類情報（1-4、1-5）在地圖下方；Level 3 預判卡在 RUN 上方（3.4c），1366 寬以上 RUN 底部至少留 16px；錯誤暫停時「繼續執行」在操作列，桌機不捲動，按繼續後地圖不移動
 for (const lv of ["1-1", "1-4", "1-5", "3-1", "3-2", "3-4"]) for (const [w, h] of SIZES) {
   const { ctx, pg } = await open(w, h, lv, false);
@@ -157,13 +157,15 @@ for (const lv of ["1-1", "1-4", "1-5", "3-1", "3-2", "3-4"]) for (const [w, h] o
   if (al.nCols !== 8 || al.cols > 2) bad(w, h, `${lv} 欄字母與格子沒有對齊（${al.cols.toFixed(1)}px）`);
   if (al.nRows !== 8 || al.rows > 2) bad(w, h, `${lv} 列號與格子沒有對齊（${al.rows.toFixed(1)}px）`);
   if (al.objs > 2) bad(w, h, `${lv} 小船或海廢不在格子中心（${al.objs.toFixed(1)}px）`);
-  const v = await pg.evaluate(() => ["#board", ".b-hand", "#program", "#btn-run"].map(s => { const r = document.querySelector(s).getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight + 1; }));
-  if (w >= 1366 && v.includes(false)) bad(w, h, `${lv} 地圖、手牌、程式區、RUN 沒有同時可見 ${JSON.stringify(v)}`);
+  const btnLv = await pg.evaluate(() => isBtnMode());   // 階段 4.3B：Level 1 是按鈕輸入 → 檢查指令卡區；Level 3 仍檢查手牌
+  const v = await pg.evaluate(sel => ["#board", sel, "#program", "#btn-run"].map(s => { const r = document.querySelector(s).getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight + 1; }), btnLv ? ".b-btncards" : ".b-hand");
+  if (w >= 1366 && v.includes(false)) bad(w, h, `${lv} 地圖、${btnLv ? "指令卡" : "手牌"}、程式區、RUN 沒有同時可見 ${JSON.stringify(v)}`);
   const pos = await pg.evaluate(() => ({ guideLeft: !document.getElementById("guide").offsetParent || !!document.querySelector(".main-col #guide"), predBelowRun: true }));
   if (!pos.guideLeft) bad(w, h, `${lv} 分類情報不在地圖下方`);
   if (w === 1366) await pg.screenshot({ path: path.join(HERE, "results", `layout-1366x768-${lv}.png`) });
-  // 錯誤暫停：排 1 張手牌＋拾取＋卸載（右側沒有海廢 → 條件不成立）
-  const hc = await pg.$$("#hand > *"); await hc[0].click(); await pg.click("#cmd-pickup"); await pg.click("#cmd-unload");
+  // 錯誤暫停：排 1 個移動＋拾取＋卸載（右側沒有海廢 → 條件不成立）。Level 1 用指令卡按鈕（左轉：原地，不會撞礁）；Level 3 用手牌
+  if (btnLv) { for (const t of ["turnLeft", "pickup", "unload"]) await pg.click(`#btn-cards [data-btn="${t}"]`); }
+  else { const hc = await pg.$$("#hand > *"); await hc[0].click(); await pg.click("#cmd-pickup"); await pg.click("#cmd-unload"); }
   // 階段 3.4c：學習順序＝選指令 → 出航前預判 → RUN；1366 寬以上，預判卡出現時 RUN 底部仍至少留 16px
   const pr = await pg.evaluate(() => { const p = document.getElementById("pred-card"), r = document.getElementById("btn-run").getBoundingClientRect(); return { above: !p.offsetParent || p.getBoundingClientRect().bottom <= r.top + 1, shown: !!p.offsetParent, gap: Math.round(innerHeight - r.bottom) }; });
   if (!pr.above) bad(w, h, `${lv} 預判卡不在 RUN 上方`);

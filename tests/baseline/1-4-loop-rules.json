@@ -5,6 +5,13 @@
  "turns": [
   {
    "action": {
+    "setup": {
+     "ship": {
+      "x": 7,
+      "y": 8,
+      "dir": "up"
+     }
+    },
     "run": [
      {
       "loop": [
@@ -14,6 +21,7 @@
      "turnLeft"
     ]
    },
+   "setupAt": "G8:up",
    "entered": [
     {
      "loop": [
@@ -632,14 +640,8 @@
   }
  ],
  "opening": {
-  "hand": [
-   "forward",
-   "forward",
-   "loop",
-   "backward",
-   "loop"
-  ],
-  "draw": 20,
+  "hand": [],
+  "draw": 0,
   "discard": 0
  },
  "errors": []

@@ -155,6 +155,7 @@ function createInitialState() {
     deliveredByZone: { A: 0, B: 0 },
     deliveredByKind: {},      // 依種類統計已正確卸載的數量（Level 2-1 的完成條件用）
     loopsUsed: 0,             // 成功完整執行的迴圈次數
+    loopsValid: 0,            // 階段 4.3B：合格迴圈次數（≥2 個移動指令、兩輪順利、位置改變）；任務「成功使用迴圈」看這個
     untangles: 0,              // 成功解纏海廢次數（Level 3 舊機制：塑膠袋纏礁＋解纏按鈕）
     reefHits: 0,               // Level 2：小船主動撞礁的次數（條件不成立，停在原格）
     currentReefBlocks: 0,      // Level 2：回合結束洋流把小船推向礁石、被礁石阻擋的次數
@@ -207,7 +208,7 @@ function deliveriesDone() {
   return state.delivered >= (LEVEL.goalTotal || LEVEL.wastes.length);
 }
 function isLevelGoalMet() {
-  if (LEVEL.requireLoop && !state.loopsUsed) return false;
+  if (LEVEL.requireLoop && !state.loopsValid) return false;   // 階段 4.3B：要「合格迴圈」，不是只要程式裡有迴圈
   if (LEVEL.requireUntangle && !state.untangles) return false;
   if (LEVEL.requirePredictionMatch && !records.predictions.some(p => p.match === true)) return false;
   if (LEVEL.requireFogPredictionMatch && !records.predictions.some(p => p.match === true && p.fog)) return false;
@@ -798,7 +799,14 @@ const BTN_TYPES = ["forward", "backward", "turnLeft", "turnRight", "pickup", "un
 const BTN_EXTRA = ["loop", "untangle"];
 const editorHas = f => !!(LEVEL.editor && LEVEL.editor[f]);
 const btnAllowed = t => BTN_TYPES.includes(t) || (BTN_EXTRA.includes(t) && editorHas(t));
-const LOOP_MIN_UNITS = 3;   // A2：迴圈標頭 1＋裡面至少 2 個移動指令 → 剩不到 3 個單位就不能開新迴圈
+const LOOP_MIN_UNITS = 3;
+// 階段 4.3B：合格迴圈的條件與不算的原因（學生看得到的文字）
+const LOOP_RULE_TEXT = "成功使用迴圈：迴圈裡至少放 2 個移動指令，兩次都順利執行（沒有被擋住），而且小船要移動到新的位置。";
+const LOOP_NOT_VALID = {
+  short: "迴圈裡至少要有 2 個移動指令喔！",
+  blocked: "小船在迴圈中遇到障礙，試著調整路線吧！",
+  still: "小船繞了一圈又回到原地，試試不同的移動方式！",
+};   // A2：迴圈標頭 1＋裡面至少 2 個移動指令 → 剩不到 3 個單位就不能開新迴圈
 const hasEmptyLoop = () => program.some(it => it.kind === "loop" && !it.body.length);
 /** 程式的複本（迴圈連同內容一起複製），復原紀錄不會被之後的編輯改到 */
 const cloneProgram = list => list.map(it => it.kind === "loop" ? { ...it, body: it.body.slice() } : it);
@@ -873,8 +881,11 @@ function addButtonCard(type) {
     const id = btnSeq++; btnCards.set(id, { id, type: "loop" });
     openLoop = { kind: "loop", id, body: [] };
     program.push(openLoop);
-    selIdx = null; clearSimCache();
-    showHint("", "迴圈 ×2", "迴圈開好了。接著點 <b>2 個以上</b>的移動指令（前進、後退、左轉、右轉）放進迴圈，放好後按「結束迴圈」。");
+    selIdx = null; invalidatePendingPrediction();
+    if (LEVEL.loopTutorial && !loopTutorialShown) {   // 1-4：第一次使用迴圈的一次性提示（沿用原文字）
+      loopTutorialShown = true;
+      showHint("", "第一次使用迴圈", `迴圈可以把一段「重複的移動」執行兩次。<br>試著找找地圖上有沒有重複的路徑。<br><small>操作方式：點【迴圈 ×2】→ 放入移動卡 → 點【結束迴圈】</small>${LEVEL.requireLoop ? `<br><small>${LOOP_RULE_TEXT}</small>` : ""}`);
+    } else showHint("", "迴圈 ×2", "迴圈開好了。接著點 <b>2 個以上</b>的移動指令（前進、後退、左轉、右轉）放進迴圈，放好後按「結束迴圈」。");
     renderCards();
     return;
   }
@@ -883,13 +894,13 @@ function addButtonCard(type) {
     if (!MOVE_TYPES.includes(type)) { editorNote("不能放進迴圈", `「${CMD_LABEL[type] || ACTION_LABEL[type]}」不能放進迴圈，迴圈裡只能放前進、後退、左轉、右轉。請先按「結束迴圈」。`); return; }
     pushUndo();
     openLoop.body.push(makeBtnItem(type));
-    selIdx = null; clearSimCache(); renderCards();
+    selIdx = null; invalidatePendingPrediction(); renderCards();
     return;
   }
   pushUndo();
   program.push(makeBtnItem(type));
   selIdx = null;
-  clearSimCache();
+  invalidatePendingPrediction();   // 階段 4.3A：程式一改，尚未送出的預判清掉（Level 2 沒有預判：等同 clearSimCache）
   if (program.length > LONG_PROGRAM && !longNoticeShown) {   // 非阻擋式提醒：只顯示一次，不禁止執行
     longNoticeShown = true;
     showHint("", "程式變長了", `目前已經有 ${program.length} 個指令。指令很多時，可以想想有沒有更短的路線；需要的話仍然可以直接 RUN。<br><small>RUN 時會自動加快每一步，也可以按「停止執行」提早結束。</small>`);
@@ -922,7 +933,7 @@ function editProgram(op) {
       else { if (k < 0 || k >= body.length) return; pushUndo(); [body[j], body[k]] = [body[k], body[j]]; selIdx = `${i}.${k}`; }
     }
   }
-  clearSimCache();
+  invalidatePendingPrediction();   // 階段 4.3A：改程式（含復原、清除）→ 清掉尚未送出的預判
   renderCards();
   keepSelVisible();
 }
@@ -1002,6 +1013,7 @@ function renderBtnControls() {
     b.classList.toggle("not-in-loop", !!openLoop && !MOVE_TYPES.includes(t));   // 迴圈編輯中：不能放進迴圈的指令變淡（仍可點，會說明原因）
   });
   document.getElementById("btn-cards").classList.toggle("ext", BTN_EXTRA.some(editorHas));
+  document.getElementById("btn-cards").classList.toggle("ext2", BTN_EXTRA.every(editorHas));   // 迴圈＋解纏都有：作業區 4 張
   const has = selExists(), p = has ? selPath() : null;
   const len = p && p.j != null ? program[p.i].body.length : program.length, at = p ? (p.j != null ? p.j : p.i) : -1;
   document.getElementById("pt-up").disabled = busy || !has || at === 0;
@@ -1011,11 +1023,12 @@ function renderBtnControls() {
   document.getElementById("pt-undo").disabled = busy || !undoStack.length;
   document.getElementById("pt-clear").disabled = busy || !program.length;
   document.getElementById("btn-wait").disabled = busy;
+  document.getElementById("btn-wait").hidden = !LEVEL.current;   // 階段 4.3A：Level 1 沒有環境變化，不顯示「等待一回合」
 }
 // ===== Level 2：等待一回合（程式保留、不執行；只有洋流推動，算 1 回合） =====
 const waitDlg = document.getElementById("wait-dlg");
 function openWaitDialog() {
-  if (running || !isBtnMode()) return;
+  if (running || !isBtnMode() || !LEVEL.current) return;
   waitDlg.hidden = false;
   document.getElementById("wait-cancel").focus();
 }
@@ -1068,6 +1081,7 @@ function applyInputLayout() {
     $("continue-home").after(cont); $("guide-home").after($("guide")); $("hand-actions-home").after(document.querySelector(".hand-actions")); $("cmd-home").after(document.querySelector(".b-cmd"));
   }
   document.getElementById("stat-swaps-label").textContent = btn ? "等待次數" : "換牌次數";
+  document.getElementById("stat-swaps").parentElement.hidden = btn && !LEVEL.current;   // 階段 4.3A：Level 1 按鈕模式沒有換牌也沒有等待
   hint.setAttribute("data-empty", "按 RUN 後，這裡會顯示本回合的結果。");   // Level 2：結果欄固定顯示，空白時的說明
   document.body.classList.remove("l2-paused");
 }
@@ -1115,7 +1129,7 @@ function updateRunLock() {
   document.getElementById("pred-card").classList.toggle("lock-glow", locked);
 }
 function canRun() {
-  if (isBtnMode()) return !running && program.length > 0 && cardCount(program) <= cmdLimit() && !hasEmptyLoop();   // Level 2：1～5 張就能 RUN（不需要先預判）；階段 4.2：有空迴圈不能 RUN
+  if (isBtnMode()) return !running && program.length > 0 && cardCount(program) <= cmdLimit() && !hasEmptyLoop() && !firstPredictionLocked();   // Level 2：1～5 張就能 RUN（不需要先預判）；階段 4.2：有空迴圈不能 RUN
   if (running || swapMode || programCardIds().length === 0) return false;
   // Level 2：第一次預判必須作答或略過才能 RUN（之後不限制）
   if (LEVEL.predLockFirst && records.predictions.length === 0) { const p = currentPrediction(); if (p && p.answer === null) return false; }
@@ -1144,6 +1158,7 @@ async function runProgram() {
   let loopEndCell = null;      // 1-4 預測用：這次 RUN 第一個迴圈結束（或停止）時船的位置
   let loopEndIncomplete = false;
   const runNotes = [];         // Level 2 一次性提示
+  const loopNotes = [];        // 階段 4.3B：本次 RUN 不算任務迴圈的原因
   let predFrom = pred && pred.targetId != null && pred.targetId !== "ship" ? (w => w ? cellName(w[0], w[1]) : null)(state.bottles.find(w => w.id === pred.targetId)) : null;
   renderControls();
   if (isBtnMode()) { const b = document.getElementById("btn-stop"); b.hidden = false; b.disabled = false; b.textContent = "⏹ 停止執行"; }
@@ -1166,7 +1181,7 @@ async function runProgram() {
   async function warnStop(title, html) {
     if (LEVEL.warnPauseOnce && warnPaused) { await sleep(ms(STEP_MS.after)); return; }
     warnPaused = true;
-    showHint("error", isBtnMode() ? `暫停中・${title}` : title, html + (isBtnMode() ? "<br><small>按「繼續執行」讀取下一個指令，或按「停止執行」結束這一回合（洋流仍會作用一次）。</small>" : "") + (LEVEL.warnPauseOnce ? "<br><small>這次 RUN 之後再遇到條件不成立，只會標記在程式列，不會再暫停。</small>" : ""));
+    showHint("error", isBtnMode() ? `暫停中・${title}` : title, html + (isBtnMode() ? `<br><small>按「繼續執行」讀取下一個指令，或按「停止執行」結束這一回合${LEVEL.current ? "（洋流仍會作用一次）" : ""}。</small>` : "") + (LEVEL.warnPauseOnce ? "<br><small>這次 RUN 之後再遇到條件不成立，只會標記在程式列，不會再暫停。</small>" : ""));
     await pause();
   }
   /** 重大錯誤後：後面還沒執行的項目全部標成未執行 */
@@ -1266,6 +1281,10 @@ async function runProgram() {
       } else if (e.result === "partial") {
         marks[i] = "warn"; reasons[i] = "迴圈未完整成功"; R();
         steps.push({ n, label: ACTION_LABEL.loop, status: "warn", reason: `迴圈沒有完整成功：重複時有 ${e.warns} 步條件不成立。後面的指令會繼續讀取。`, ...posNow() });
+      } else if (LEVEL.requireLoop && !e.valid) {   // 階段 4.3B：執行完成，但不算任務迴圈（不暫停、不算錯誤，只標示原因）
+        const why = LOOP_NOT_VALID[e.notValid];
+        marks[i] = "nq"; reasons[i] = "不算任務迴圈"; loopNotes.push(why); R();
+        steps.push({ n, label: ACTION_LABEL.loop, status: "ok", reason: `迴圈裡的 ${item.body.length} 張移動卡重複執行了 ${LOOP_TIMES} 次，但不算任務迴圈：${why}`, ...posNow() });
       } else {
         marks[i] = "done"; R();
         steps.push({ n, label: ACTION_LABEL.loop, status: "ok", reason: `迴圈裡的 ${item.body.length} 張移動卡重複執行了 ${LOOP_TIMES} 次。`, ...posNow() });
@@ -1282,7 +1301,7 @@ async function runProgram() {
   }
   if (stopAt != null) {
     for (let k = stopAt; k < submitted.length; k++) { marks[k] = "skipped"; steps.push({ n: k + 1, label: itemLabel(submitted[k]), status: "skipped", reason: "沒有執行（按下停止執行）" }); }
-    R(); runNotes.push(`⏹ 已停止剩下的指令。本回合仍然結束，洋流照常作用一次。（第 ${stopAt + 1} 個以後的 ${submitted.length - stopAt} 個指令沒有執行）`);
+    R(); runNotes.push(`⏹ 已停止剩下的指令。本回合仍然結束${LEVEL.current ? "，洋流照常作用一次" : ""}。（第 ${stopAt + 1} 個以後的 ${submitted.length - stopAt} 個指令沒有執行）`);
   } else ({ firstUnloadZone, firstFullCargo, loopEndCell, loopEndIncomplete } = next.value);
   stopRequested = false; document.getElementById("btn-stop").hidden = true;
   // Level 2：回合結束 → 洋流更新（重大錯誤停止也一樣）→ 再比較預判、判定任務
@@ -1359,9 +1378,12 @@ async function runProgram() {
   }
   if (LEVEL.current) await sleep(Math.max(0, TURN_END_HOLD - (Date.now() - turnEndAt)));   // 本回合結束至少停留 TURN_END_HOLD
   running = false;
-  if (!fatal && !LEVEL.current) showHint("ok", "RUN 完成", `小船停在 ${cellName(state.ship.x, state.ship.y)}，${DIR_LABEL[state.ship.dir]}。已補回手牌。`);
-  if (!fatal && LEVEL.requireLoop && !state.loopsUsed && !state.completed && deliveriesDone())
-    showHint("", "還差一步", "海廢已經卸載足夠了，還需要成功使用 1 次迴圈才能完成任務。");
+  // 階段 4.3B：有「必須使用迴圈」的關卡，迴圈執行了卻不算時，在結果裡說明原因（標題不變）
+  const loopNote = loopNotes.length && LEVEL.requireLoop && !state.loopsValid ? `<br><small>🔁 迴圈執行了 2 次，但還不算任務迴圈：${loopNotes[0]}</small>` : "";
+  if (!fatal && !LEVEL.current) showHint("ok", "RUN 完成", `小船停在 ${cellName(state.ship.x, state.ship.y)}，${DIR_LABEL[state.ship.dir]}。${isBtnMode() ? "程式已清空，可以按「復原」找回剛剛的程式。" : "已補回手牌。"}${loopNote}`);
+  if (!fatal && LEVEL.requireLoop && !state.loopsValid && !state.completed && deliveriesDone())
+    showHint("", "還差一步", `海廢已經卸載足夠了，還需要成功使用 1 次迴圈才能完成任務。<br><small>${LOOP_RULE_TEXT}</small>${loopNote}`);   // 這次迴圈不算的原因也保留
+  if (fatal && loopNote) document.getElementById("hint-msg").insertAdjacentHTML("beforeend", loopNote);   // 迴圈不算、之後又發生重大錯誤：在重大錯誤說明後面補上迴圈原因
   clearSimCache();   // RUN 完成：船、海廢、貨艙、程式都換了
   try {
     renderCards(added);   // 有 predTrigger 的關卡（1-2～1-5、2-1）這裡已經會 renderPrediction()＋renderBoard()
@@ -1860,6 +1882,7 @@ function renderControls(added = []) {
   const run = document.getElementById("btn-run"), swap = document.getElementById("btn-swap"), cancel = document.getElementById("btn-cancel");
   run.disabled = !canRun();
   if (isBtnMode()) {   // Level 2：沒有手牌與換牌
+    updateRunLock();   // 階段 4.3A：有第一次預判要求的關卡，按鈕模式也顯示 RUN 鎖（Level 2 沒有預判，維持隱藏）
     renderTurns(); renderBtnControls();
     document.querySelectorAll(".testbar button").forEach(b => b.disabled = running);
     return;
@@ -2076,9 +2099,9 @@ function renderLevelTexts() {
     [LEVEL.zoneNames.B, cellName(...LEVEL.zoneB)],
     ["貨艙容量", String(cargoCapacity())],
     isBtnMode()
-      ? ["指令輸入", `指令卡按鈕：前進、後退、左轉、右轉、拾取、卸載，可重複點選，不抽牌、不換牌；${cmdLimit() === Infinity ? `至少 1 個指令即可 RUN；指令數量不設上限（超過 ${LONG_PROGRAM} 個提醒一次、RUN 自動加快，可按「停止執行」）；` : `每回合 1～${cmdLimit()} 張即可 RUN（失敗的指令也佔額度；刪除後可重新加入；調整順序不佔額度）；`}「等待一回合」保留程式不執行，只有洋流推動，算 1 回合`]
+      ? ["指令輸入", `指令卡按鈕：前進、後退、左轉、右轉、拾取、卸載${editorHas("loop") ? "、迴圈 ×2（迴圈 1＋裡面每個指令 1，結束迴圈不計）" : ""}${editorHas("untangle") ? "、解纏" : ""}，可重複點選，不抽牌、不換牌；${cmdLimit() === Infinity ? `至少 1 個指令即可 RUN；指令數量不設上限（超過 ${LONG_PROGRAM} 個提醒一次、RUN 自動加快，可按「停止執行」）；` : `每回合 1～${cmdLimit()} 張即可 RUN（失敗的指令也佔額度；刪除後可重新加入；調整順序不佔額度）；`}「等待一回合」保留程式不執行，只有洋流推動，算 1 回合`]
       : ["牌庫", Object.entries(LEVEL.deck || DECK_RECIPE).map(([k, n]) => `${ACTION_LABEL[k]}×${n}`).join("、") + `，共 ${Object.values(LEVEL.deck || DECK_RECIPE).reduce((a, b) => a + b, 0)} 張；${LEVEL.openingGuarantee === false ? "不做第一手保底" : "第一手保底"}`],
-    ...(LEVEL.deck && LEVEL.deck.loop ? [["迴圈規則", `只能包前進／後退／左轉／右轉，不可放拾取、卸載或另一個迴圈；包住的序列重複 ${LOOP_TIMES} 次`]] : []),
+    ...(LEVEL.deck && LEVEL.deck.loop ? [["迴圈規則", `只能包前進／後退／左轉／右轉，不可放拾取、卸載或另一個迴圈；包住的序列重複 ${LOOP_TIMES} 次${LEVEL.requireLoop ? "；任務的「成功使用迴圈」只算合格迴圈：至少 2 個移動指令、兩輪都沒有被擋或重大錯誤、結束時小船位置改變" : ""}`]] : []),
     ...(LEVEL.currentSeq ? [["洋流預報", `依序循環：${LEVEL.currentSeq.map((c, i) => `第 ${i + 1} 回合 ${c.label}`).join("→")}；畫面同時顯示本回合與下一回合`]] : []),
     ...(LEVEL.shipDrift ? [["小船漂移", "回合結束時，小船和海廢被同一股洋流同時推 1 格（都依回合開始前的位置計算）；小船不跨邊界，遇到邊緣、礁石、處理區或沒有移走的海廢就停在原格；小船移走後，後面的海廢可以跟進空出的格子"]] : []),
     ...(LEVEL.current ? [["洋流", `${LEVEL.currentSeq ? "每回合方向依預報" : LEVEL.current.label}；每回合結束（${isBtnMode() ? "RUN 或等待一回合" : "RUN 或換牌"}）海上的海廢同步漂 1 格，超出邊界從另一側出現`],
@@ -2257,6 +2280,14 @@ const TOUR_STEPS_BTN = [
   { sel: "#btn-run",   title: "RUN", text: "準備好了就按 RUN！程式全部執行完，洋流推動一次，算 1 回合。<br>結果和你想的不一樣，就修正程式再試一次。" },
   { sel: "#btn-wait",  title: "等待一回合", text: "想讓洋流先幫忙推一下？可以「等待一回合」。<br>程式會保留、不執行，只有洋流推動，也算 1 回合。" },
 ];
+// 階段 4.3A：沒有洋流的按鈕關卡（Level 1）：不提洋流、不介紹等待一回合（完整教學留到 4.5）
+const TOUR_STEPS_BTN_CALM = [
+  { sel: ".b-mission", title: "任務", text: "先看看這一關要完成什麼。<br>每一關都有不同的任務目標，完成指定條件就能過關。" },
+  { sel: ".mapcard",   title: "海洋地圖", text: "地圖上有小船、海廢、礁石與處理區。<br>小船不能直接用滑鼠控制，只能透過指令行動。" },
+  TOUR_STEPS_BTN[2],
+  TOUR_STEPS_BTN[3],
+  { sel: "#btn-run",   title: "RUN", text: "準備好了就按 RUN！程式全部執行完，算 1 回合。<br>結果和你想的不一樣，就修正程式再試一次。" },
+];
 let tourSteps = TOUR_STEPS;
 let onboardingShown = false;   // 只記在這次開啟的網頁裡（不存 localStorage，共用電腦也不會影響下一位學生）
 let tourIndex = -1;
@@ -2264,7 +2295,7 @@ const tourEl = document.getElementById("tour");
 const tourOpen = () => !tourEl.hidden;
 function startTour(steps) {
   if (running) return;
-  tourSteps = Array.isArray(steps) ? steps : (isBtnMode() ? TOUR_STEPS_BTN : TOUR_STEPS);
+  tourSteps = Array.isArray(steps) ? steps : (isBtnMode() ? (LEVEL.current ? TOUR_STEPS_BTN : TOUR_STEPS_BTN_CALM) : TOUR_STEPS);
   setMenu(false);
   tourEl.hidden = false;
   document.querySelector(".wrap").inert = true;   // 導覽期間暫時不能點到遊戲（狀態完全不動）

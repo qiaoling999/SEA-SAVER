@@ -1944,3 +1944,27 @@ body[data-input="buttons"] .track.has-loop{height:auto;min-height:124px;overflow
 /* 有空迴圈時 RUN 旁的原因 */
 .loop-lock{display:none}
 body[data-input="buttons"] .loop-lock:not([hidden]){display:block;grid-column:1 / -1;font-size:12px;font-weight:700;color:#b3261e;background:#fdecea;border:1px solid #ef8a73;border-radius:8px;padding:4px 8px;text-align:center;line-height:1.5}
+
+/* ===== 階段 4.3A：Level 1 改用按鈕編輯器（沒有洋流：不顯示等待一回合；有第一次預判要求時顯示 RUN 鎖） ===== */
+body[data-input="buttons"] #btn-wait[hidden]{display:none}
+body[data-input="buttons"] .run-lock:not([hidden]){display:block;grid-column:1 / -1}
+
+/* 手機：程式裡有迴圈時，指令格稍微縮小、迴圈框更緊湊，避免迴圈換到下一行把 RUN 往下推 */
+@media (max-width:600px){
+  body[data-input="buttons"] .track.has-loop{gap:12px 6px;padding-left:6px;padding-right:4px}
+  body[data-input="buttons"] .track.has-loop .bslot{flex-basis:44px}
+  body[data-input="buttons"] .track.has-loop .bloop{gap:12px 5px;padding:12px 5px 5px 9px}
+  body[data-input="buttons"] .track.has-loop .loop-act{min-height:30px;padding:0 8px;font-size:12px}
+}
+
+/* ===== 階段 4.3B：迴圈執行完成但不算任務迴圈（不是錯誤：琥珀色虛線＋原因） ===== */
+.bloop.nq{border-color:#d99a00;border-style:dashed;background:#fff8e1}
+.bslot.nq{outline:3px dashed #d99a00;outline-offset:2px}
+.loop-block.nq{outline:3px dashed #d99a00;outline-offset:2px}
+
+/* 階段 4.3B：寬版指令卡區（≥500px）有迴圈時仍排成一列（移動 4 張｜作業＋迴圈 3 或 4 張），右欄不會多一列而讓錯誤暫停時需要捲動 */
+@container (min-width:500px){
+  body[data-input="buttons"] .btn-cards.ext{grid-template-columns:repeat(4,minmax(0,1fr)) 6px repeat(3,minmax(0,1fr))}
+  body[data-input="buttons"] .btn-cards.ext.ext2{grid-template-columns:repeat(4,minmax(0,1fr)) 6px repeat(4,minmax(0,1fr))}
+  body[data-input="buttons"] .btn-cards.ext .bc-work .bcard:first-child{grid-column:6}
+}

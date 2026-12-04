@@ -130,7 +130,7 @@
     completed: state.completed,
     completedStats: state.completedStats,
     hintTitle: document.getElementById("hint-title").textContent,
-    ...(LEVEL.inputMode === "buttons" ? { waitCount: state.waitCount } : {}),
+    ...(LEVEL.inputMode === "buttons" && LEVEL.current ? { waitCount: state.waitCount } : {}),   // 階段 4.3B：只有能「等待一回合」的關卡（有洋流）才記錄
     ...(LEVEL.reefBlock ? { reefHits: state.reefHits, currentReefBlocks: state.currentReefBlocks, warnCount: state.warnCount, loopsIncomplete: state.loopsIncomplete } : {}),   // 只在 Level 2 記錄，不影響 Level 1、3 的基準
     // 舊版 Level 2（v2）的欄位，用來跑歷史比較（--legacy v2）
     ...(LEVEL.reefSnag ? { reefHits: state.reefHits, snagCount: state.snagCount, loopsIncomplete: state.loopsIncomplete } : {}),

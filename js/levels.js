@@ -8,6 +8,7 @@ const CURRENT_DIRS = {
 const LEVELS = {
   "1-1": {
     id: "1-1", name: "Level 1-1",
+    inputMode: "buttons", cmdLimit: 5,   // 階段 4.3A：改用共用按鈕編輯器（每次 RUN 最多 5 個指令單位）
     // 地圖採「玩家在下方」視角：船從下方出發、船頭朝上，A/B 港口在上方（整張地圖 180° 對稱旋轉）
     ship: { x: 5, y: 8, dir: "up" },                                          // E8 朝上
     wastes: [[5,6,"bottle"],[6,4,"bottle"],[3,3,"bottle"]],                   // 寶特瓶 E6、F4、C3
@@ -22,6 +23,7 @@ const LEVELS = {
   },
   "1-2": {
     id: "1-2", name: "Level 1-2",
+    inputMode: "buttons", cmdLimit: 5,   // 階段 4.3A：改用共用按鈕編輯器（每次 RUN 最多 5 個指令單位）
     ship: { x: 5, y: 8, dir: "up" },                                          // E8 朝上
     wastes: [[6,6,"bottle"],[3,3,"bottle"],[3,6,"bag"],[6,4,"bag"]],          // 寶特瓶 F6、C3；食品包裝袋 C6、F4
     reefs:  [[4,6],[5,4],[6,2]],                                              // D6、E4、F2
@@ -36,6 +38,7 @@ completeText: "4 個海廢都分類正確，送到回收區和垃圾區了！",
   },
   "1-3": {
     id: "1-3", name: "Level 1-3",
+    inputMode: "buttons", cmdLimit: 5,   // 階段 4.3A：改用共用按鈕編輯器（每次 RUN 最多 5 個指令單位）
     ship: { x: 5, y: 8, dir: "up" },                                                      // E8 朝上
     wastes: [[6,6,"bottle"],[4,3,"bottle"],[7,3,"cup"],[3,6,"bag"],[5,5,"bag"]],           // 寶特瓶 F6、D3；紙飲料杯 G3；食品包裝袋 C6、E5
     reefs:  [[3,7],[6,4],[4,2]],                                                          // C7、F4、D2
@@ -52,7 +55,8 @@ completeText: "2 個可回收海廢、2 個一般垃圾都分類正確送到了�
   },
   "1-4": {
     id: "1-4", name: "Level 1-4",
-    ship: { x: 7, y: 8, dir: "up" },                                                      // G8 朝上
+    inputMode: "buttons", cmdLimit: 5, editor: { loop: true },   // 階段 4.3A：改用共用按鈕編輯器（每次 RUN 最多 5 個指令單位）；1-4、1-5 開放迴圈 ×2（合格迴圈判定待 4.3B）
+    ship: { x: 6, y: 8, dir: "up" },                                                      // F8 朝上（階段 4.3B：由 G8 改到 F8，讓迴圈在 5 單位上限下也能省 1 回合）
     wastes: [[3,6,"bottle"],[6,3,"cup"],[2,4,"bag"],[4,2,"bag"],
              [7,4,"plastic","clean"],[1,6,"plastic","dirty"]],                             // 寶特瓶 C6；紙飲料杯 F3；食品包裝袋 B4、D2；乾淨塑膠袋 G4；髒污塑膠袋 A6
     variantZones: { "plastic:clean": "A", "plastic:dirty": "B" },                         // 塑膠袋：乾淨 → A、髒污 → B
@@ -74,6 +78,7 @@ completeText: "2 個可回收海廢、2 個一般垃圾都分類正確送到了�
   },
   "1-5": {
     id: "1-5", name: "Level 1-5",
+    inputMode: "buttons", cmdLimit: 5, editor: { loop: true },   // 階段 4.3A：改用共用按鈕編輯器（每次 RUN 最多 5 個指令單位）；1-4、1-5 開放迴圈 ×2（合格迴圈判定待 4.3B）
     ship: { x: 2, y: 8, dir: "up" },                                                      // B8 朝上
     wastes: [[5,7,"bottle"],[7,5,"cup"],[4,4,"bag"],[1,3,"bag"],
              [6,4,"plastic","clean"],[2,3,"plastic","dirty"],

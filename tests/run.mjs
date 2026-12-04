@@ -22,12 +22,29 @@ const args = process.argv.slice(2);
 const UPDATE = args.includes("--update");
 const ONLY = args.includes("--only") ? args[args.indexOf("--only") + 1] : null;
 const SPEED = Number(process.env.TEST_SPEED || 20);
-const LEGACY_DIRS = { v1: "level2-v1", v2: "level2-v2-snag" };
+const LEGACY_DIRS = { v1: "level2-v1", v2: "level2-v2-snag", l1cards: "level1-cards" };
 const BASE_DIR = path.join(here, "baseline", ...(args.includes("--legacy") ? ["history", LEGACY_DIRS[args[args.indexOf("--legacy") + 1]] || "level2-v1"] : [])), OUT_DIR = path.join(here, "results");
 fs.mkdirSync(BASE_DIR, { recursive: true }); fs.mkdirSync(OUT_DIR, { recursive: true });
 
 // ---------- 情境 ----------
 const L1 = ["1-1", "1-2", "1-3", "1-4", "1-5"], L2 = ["2-1", "2-2", "2-3", "2-4", "2-5"], L3 = ["3-1", "3-2", "3-3", "3-4", "3-5"];
+// 階段 4.3B：Level 1 按鈕版的完整路線（跨回合求解器的最少 RUN 解法，已在真實遊戲重播過關；1-4 起點 F8↑）
+const L1_ROUTES = {
+  "1-1": [["forward", "turnLeft", "pickup", "turnLeft", "backward"], ["backward", "backward", "backward", "turnLeft", "backward"], ["turnRight", "pickup", "backward", "turnRight", "backward"], ["backward", "backward", "unload", "turnLeft", "forward"], ["forward", "pickup", "backward", "backward", "turnRight"], ["unload"]],
+  "1-2": [["forward", "forward", "pickup", "forward", "turnLeft"], ["forward", "turnLeft", "backward", "backward", "pickup"], ["turnLeft", "forward", "forward", "forward", "turnLeft"], ["forward", "turnLeft", "unload", "turnLeft", "forward"], ["forward", "pickup", "forward", "turnLeft", "backward"], ["backward", "backward", "backward", "pickup", "turnRight"], ["backward", "backward", "backward", "backward", "unload"]],
+  "1-3": [["forward", "forward", "turnLeft", "forward", "turnRight"], ["forward", "pickup", "turnRight", "backward", "pickup"], ["backward", "turnLeft", "forward", "forward", "forward"], ["turnLeft", "unload", "backward", "turnRight", "backward"], ["pickup", "turnLeft", "backward", "backward", "backward"], ["turnRight", "pickup", "forward", "forward", "unload"]],
+  "1-4": [[{ loop: ["forward", "turnLeft", "backward", "backward"] }], ["turnRight", "pickup", "turnLeft", "backward", "backward"], ["pickup", "backward", "turnRight", "unload", "forward"], ["forward", "turnLeft", "pickup", "turnRight", "forward"], ["forward", { loop: ["forward", "turnLeft"] }, "pickup"], ["turnLeft", "forward", "turnLeft", "unload"]],
+  "1-5": [["turnLeft", "backward", "backward", "backward", "pickup"], [{ loop: ["backward", "backward", "backward", "turnLeft"] }], ["turnRight", "pickup", { loop: ["backward", "backward"] }], ["unload", "turnRight", { loop: ["forward", "forward"] }], ["forward", { loop: ["forward", "turnLeft"] }, "pickup"], ["backward", "pickup", "turnLeft", "forward", "unload"]],
+};
+// 1-4 不用迴圈的最少 RUN 路線（7 次；送達 4 個，但沒有合格迴圈）
+const L1_NOLOOP_14 = [["forward", "turnLeft", "backward", "turnLeft", "backward"], ["backward", "turnRight", "pickup", "turnLeft", "backward"], ["backward", "pickup", "backward", "turnRight", "unload"], ["forward", "forward", "turnLeft", "pickup", "turnLeft"], ["backward", "backward", "backward", "turnLeft", "backward"], ["turnRight", "pickup", "turnLeft", "forward", "turnLeft"], ["unload"]];
+// 封存：Level 1 抽牌時代的情境（基準在 baseline/history/level1-cards/；Level 1 改成按鈕輸入後無法重播，只保留紀錄）
+const ARCHIVED_L1_CARDS = [
+  ...L1.map((id, i) => ({ name: `${id}-play`, level: id, seed: 1000 + i * 17, turns: 14, kind: "play" })),
+  { name: "1-1-deck", level: "1-1", seed: 4242, turns: 12, kind: "deck" },
+  { name: "1-4-deck", level: "1-4", seed: 777, turns: 10, kind: "deck" },
+  { name: "opening-guarantee", level: "1-1", seed: 9, kind: "deal" },
+];
 // ── Level 2 v1（階段 0～1：纏繞礁石＋撞礁重大錯誤）的情境與基準，只作歷史比較：node run.mjs --legacy v1
 // 基準在 baseline/history/level2-v1/。階段 2 起 Level 2 規則已改變，這些情境預期會失敗。
 const LEGACY_V1 = [
@@ -253,12 +270,18 @@ const L2V3 = [
 ];
 
 const LEGACY_ARG = args.includes("--legacy") ? (args[args.indexOf("--legacy") + 1] || "v1") : null;
-const SCENARIOS = LEGACY_ARG ? (LEGACY_ARG === "v2" ? LEGACY_V2 : LEGACY_V1) : [
-  ...[...L1, ...L3].map((id, i) => ({ name: `${id}-play`, level: id, seed: 1000 + i * 17, turns: id.startsWith("3") ? 16 : 14, kind: "play" })),
-  { name: "1-1-deck", level: "1-1", seed: 4242, turns: 12, kind: "deck" },
-  { name: "1-4-deck", level: "1-4", seed: 777, turns: 10, kind: "deck" },
+const SCENARIOS = LEGACY_ARG ? (LEGACY_ARG === "v2" ? LEGACY_V2 : LEGACY_ARG === "l1cards" ? ARCHIVED_L1_CARDS : LEGACY_V1) : [
+  // 階段 4.3B：Level 1 改成按鈕輸入。原本依賴抽牌的 1-x-play、1-1-deck、1-4-deck、opening-guarantee 封存到
+  //   baseline/history/level1-cards/（定義在 ARCHIVED_L1_CARDS），改由下面的按鈕版隨機遊玩與完整路線取代。
+  ...L3.map((id, i) => ({ name: `${id}-play`, level: id, seed: 1000 + (i + 5) * 17, turns: 16, kind: "play" })),
   { name: "3-2-deck", level: "3-2", seed: 31337, turns: 10, kind: "deck" },
-  { name: "opening-guarantee", level: "1-1", seed: 9, kind: "deal" },
+  ...L1.map((id, i) => ({ name: `l1b-${id}-play`, level: id, seed: 9000 + i * 37, turns: 14, kind: "play", trackPauses: true })),
+  // 完整路線：跨回合求解器找到的最少 RUN 解法（每次 RUN 最多 5 個單位；1-4、1-5 含合格迴圈），最後一回合必須過關
+  ...Object.entries(L1_ROUTES).map(([id, runs]) => ({ name: `l1b-${id}-route`, level: id, seed: 70, kind: "script", trackPauses: true,
+    actions: runs.map((r, k) => ({ run: r, ...(k === runs.length - 1 ? { expect: { completed: true } } : { expect: { completed: false } }) })) })),
+  // 1-4：海廢全部送達，但沒有合格迴圈 → 不能過關（不用迴圈、或迴圈結束時位置沒變）
+  { name: "l1b-1-4-noloop", level: "1-4", seed: 71, kind: "script", trackPauses: true, actions: L1_NOLOOP_14.map((r, k, a) => ({ run: r, ...(k === a.length - 1 ? { expect: { delivered: 4, completed: false } } : {}) })) },
+  { name: "l1b-1-4-still-loop", level: "1-4", seed: 72, kind: "script", trackPauses: true, actions: L1_NOLOOP_14.map((r, k, a) => ({ run: k === a.length - 1 ? [{ loop: ["turnLeft", "turnRight"] }, ...r] : r, ...(k === a.length - 1 ? { expect: { delivered: 4, completed: false, loopsUsed: 1 } } : {}) })) },
   ...L2V3,
   // ── 規則情境：固定操作，逐條檢查規則 ──
   { name: "1-1-rules", level: "1-1", seed: 11, kind: "script", actions: [
@@ -274,7 +297,7 @@ const SCENARIOS = LEGACY_ARG ? (LEGACY_ARG === "v2" ? LEGACY_V2 : LEGACY_V1) : [
     { setup: { ship: { x: 7, y: 2, dir: "left" } }, run: ["unload", "turnLeft", "turnRight"] },            // 三個都送到 → 過關
   ] },
   { name: "1-4-loop-rules", level: "1-4", seed: 12, kind: "script", actions: [
-    { run: [{ loop: ["forward"] }, "turnLeft"] },                                 // G8 → G6，左轉
+    { setup: { ship: { x: 7, y: 8, dir: "up" } }, run: [{ loop: ["forward"] }, "turnLeft"] },   // G8 → G6，左轉（階段 4.3B：1-4 起點改 F8，這裡明確放回 G8，維持原本要測的內容）
     { setup: { ship: { x: 6, y: 8, dir: "up" } }, run: [{ loop: ["forward"] }, "turnRight"] },   // F7 → 第 2 次撞 F6 礁石，迴圈中斷
     { setup: { ship: { x: 1, y: 8, dir: "up" } }, run: [{ loop: ["forward", "turnRight"] }, "forward"] },   // 迴圈包 2 張
     { setup: { ship: { x: 8, y: 8, dir: "up" } }, run: [{ loop: ["forward", "forward"] }, "pickup"] },
@@ -466,6 +489,7 @@ async function uiScenario(page) {
     count: document.getElementById("prog-count").textContent, countFull: document.getElementById("prog-count").classList.contains("full"),
     hintMsg: document.getElementById("hint-msg").textContent, phases: window.__phases || 0,
     capNote: !document.getElementById("cap-note").hidden, nextSlot: !!document.querySelector("#program .bslot.next"),
+    waitVisible: !!document.getElementById("btn-wait").offsetParent,
     cardsDisabled: [...document.querySelectorAll("#btn-cards .bcard")].some(b => b.disabled),
     undoMax: window.__undoMax || 0,
     imgs: [...document.querySelectorAll("#btn-cards img")].map(i => i.complete && i.naturalWidth === 400 && i.naturalHeight === 460).every(Boolean),
@@ -549,10 +573,10 @@ async function uiScenario(page) {
   const last = await page.evaluate(() => ({ st: (records.runHistory[0] && records.runHistory[0].steps || []).map(s => s.status), msg: document.getElementById("hint-msg").textContent }));
   recs.push({ action: { ui: "停止後的執行紀錄與提示" }, state: { executed: last.st.filter(x => x === "ok").length, skipped: last.st.filter(x => x === "skipped").length },
     expectFail: last.st.length === 5 && last.st.filter(x => x === "skipped").length >= 1 && last.msg.includes("已停止剩下的指令。本回合仍然結束，洋流照常作用一次。") ? undefined : [`停止後應有未執行的指令與提示文字，實際 ${JSON.stringify(last)}`] });
-  // Level 1 版面不受影響，切回來仍是指令卡版面
-  // 階段 3.4b：Level 1 也使用 split 版面（程式區在右欄），但仍是手牌＋換牌，不出現指令卡按鈕
-  await step("切到 Level 1-1：手牌版面（split，程式區在右欄）", () => page.evaluate(() => switchLevel("1-1")),
-    { handVisible: true, cardsVisible: false, swapVisible: true, progInSide: true });
+  // 階段 3.4b：Level 1 也使用 split 版面（程式區在右欄）
+  // 階段 4.3B：Level 1 改成按鈕輸入（指令卡按鈕、沒有手牌與換牌）；Level 1 沒有洋流，不顯示「等待一回合」
+  await step("切到 Level 1-1：按鈕輸入（split，程式區在右欄，沒有等待一回合）", () => page.evaluate(() => switchLevel("1-1")),
+    { handVisible: false, cardsVisible: true, swapVisible: false, waitVisible: false, progInSide: true, count: "本回合指令 0/5" });
   await step(`切回 ${lv}：指令卡版面`, async () => { await page.evaluate(l => switchLevel(l), lv); await closeOverlays(page); },
     { handVisible: false, cardsVisible: true, progInSide: true, program: [], predHidden: true, turn: 0, count: "本回合指令 0/5", "tools.undo": false });
   return recs;
@@ -639,7 +663,7 @@ async function runScenario(sc, baseline) {
           const hand = await page.evaluate(() => cards.hand.length);
           if (x < 0.25) act = { swap: [...new Set([Math.floor(r() * hand), Math.floor(r() * hand)])].sort() };
           else act = { handRun: [...new Set(Array.from({ length: 1 + Math.floor(r() * hand) }, () => Math.floor(r() * hand)))], cmds: r() < 0.4 ? ["pickup"] : [] };
-        } else if (x < 0.1) act = (await page.evaluate(() => isBtnMode())) ? { wait: true } : { swap: [0] };
+        } else if (x < 0.1 && await page.evaluate(() => !isBtnMode() || !!LEVEL.current)) act = (await page.evaluate(() => isBtnMode())) ? { wait: true } : { swap: [0] };   // 階段 4.3B：Level 1 按鈕模式沒有等待一回合 → 改成 RUN
         else if (x < 0.75) {
           const b = await page.evaluate(v => __T.botSpec(v), r());
           act = { run: b ? loopify(b, info) : randomSpec(r, info) };

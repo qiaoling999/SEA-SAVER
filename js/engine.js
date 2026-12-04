@@ -353,6 +353,7 @@ function* executeProgram(items, typeOf) {
       }
       // 迴圈：把包住的移動序列完整重複 LOOP_TIMES 次
       let fatalAt = null, warnInLoop = 0;
+      const sx = state.ship.x, sy = state.ship.y;   // 階段 4.3B：合格迴圈要比較迴圈前後的位置
       for (let pass = 1; pass <= LOOP_TIMES && !run.fatal; pass++) {
         yield { ev: "loopPass", i, pass };
         for (let j = 0; j < item.body.length; j++) {
@@ -363,14 +364,18 @@ function* executeProgram(items, typeOf) {
       }
       if (!run.loopEndCell) { run.loopEndCell = shipCell(); run.loopEndIncomplete = !!run.fatal; }
       if (run.fatal) { yield { ev: "loopEnd", i, n: i + 1, item, result: "fatal", fatalAt }; yield { ev: "stopped", i }; break; }
+      // 階段 4.3B：合格迴圈（任務「成功使用迴圈」用）＝裡面至少 2 個移動指令、兩輪都順利執行（沒有被擋、沒有重大錯誤）、
+      //           結束時小船的位置和迴圈開始前不同。loopsUsed 維持原意（執行完成、沒有重大錯誤），另外記 loopsValid
+      const notValid = item.body.length < 2 ? "short" : warnInLoop ? "blocked" : (state.ship.x === sx && state.ship.y === sy) ? "still" : null;
+      if (!notValid) state.loopsValid = (state.loopsValid || 0) + 1;
       // Level 2：迴圈裡有條件不成立（撞礁、海廢擋住、出界）→ 記為「未完整成功」，但 RUN 不中止，繼續讀取後面的指令
       if (LEVEL.reefBlock && warnInLoop) {
         state.loopsIncomplete++;
-        yield { ev: "loopEnd", i, n: i + 1, item, result: "partial", warns: warnInLoop };
+        yield { ev: "loopEnd", i, n: i + 1, item, result: "partial", warns: warnInLoop, valid: false, notValid };
         continue;
       }
       state.loopsUsed++;
-      yield { ev: "loopEnd", i, n: i + 1, item, result: "ok" };
+      yield { ev: "loopEnd", i, n: i + 1, item, result: "ok", valid: !notValid, notValid };
       continue;
     }
     const type = item.kind === "cmd" ? item.type : typeOf(item.id);
@@ -430,7 +435,7 @@ function commitPhase(ph, res) {
 }
 
 // ===== 預判模擬：程式＋回合結束，跑完後還原 state =====
-const SIM_FIELDS = ["ship", "bottles", "cargo", "delivered", "deliveredByZone", "deliveredByKind", "untangles", "reefHits", "currentReefBlocks", "warnCount", "loopsIncomplete", "execCount", "loopsUsed"];
+const SIM_FIELDS = ["ship", "bottles", "cargo", "delivered", "deliveredByZone", "deliveredByKind", "untangles", "reefHits", "currentReefBlocks", "warnCount", "loopsIncomplete", "execCount", "loopsUsed", "loopsValid"];
 function snapshotState() {
   const saved = {};
   SIM_FIELDS.forEach(k => { saved[k] = state[k]; });
