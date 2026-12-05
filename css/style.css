@@ -1968,3 +1968,39 @@ body[data-input="buttons"] .run-lock:not([hidden]){display:block;grid-column:1 /
   body[data-input="buttons"] .btn-cards.ext.ext2{grid-template-columns:repeat(4,minmax(0,1fr)) 6px repeat(4,minmax(0,1fr))}
   body[data-input="buttons"] .btn-cards.ext .bc-work .bcard:first-child{grid-column:6}
 }
+
+/* ===== 階段 4.4A：Level 3 改用按鈕輸入。3.4c 的精簡「出航前預判」卡樣式（原本只給抽牌輸入）同樣套用到按鈕輸入；Level 2 沒有預判卡，不受影響 ===== */
+body[data-layout="split"][data-input="buttons"] #pred-slot:not(:empty){margin-top:0}
+body[data-layout="split"][data-input="buttons"] .pred-card.inline{position:relative;margin-top:0;padding:6px 10px}
+body[data-layout="split"][data-input="buttons"] .pred-card.inline .pred-target{font-size:13px;margin:0 0 2px}
+body[data-layout="split"][data-input="buttons"] .pred-card.inline .pred-why{font-size:12.5px;margin:0 0 2px}
+body[data-layout="split"][data-input="buttons"] .pred-card.inline .pred-why small{display:inline;margin-left:4px}
+body[data-layout="split"][data-input="buttons"] .pred-card.inline .pred-lock{font-size:12.5px;margin:0 0 2px;display:inline-block}
+body[data-layout="split"][data-input="buttons"] .pred-card.inline .q{font-size:13px;margin:0}
+body[data-layout="split"][data-input="buttons"] .pred-card.inline .q br{display:none}
+body[data-layout="split"][data-input="buttons"] .pred-card.inline .q small{margin-left:4px}
+body[data-layout="split"][data-input="buttons"] .pred-card.inline .pred-note{margin:0;font-size:13px}
+body[data-layout="split"][data-input="buttons"] .pred-card.inline .pred-why small{display:none}
+body[data-layout="split"][data-input="buttons"] .pred-card.inline:has(.pred-lock) .q small{display:none}
+body[data-layout="split"][data-input="buttons"] .pred-card.inline{display:grid;grid-template-columns:auto minmax(0,1fr) auto;column-gap:10px;align-items:center}
+body[data-layout="split"][data-input="buttons"] .pred-card.inline > #pred-body{display:contents}
+body[data-layout="split"][data-input="buttons"] .pred-card.inline > *,body[data-layout="split"][data-input="buttons"] .pred-card.inline > #pred-body > *{grid-column:1 / -1}
+body[data-layout="split"][data-input="buttons"] .pred-card.inline > h2{grid-column:1;grid-row:1;font-size:14px;margin:0;white-space:nowrap}
+body[data-layout="split"][data-input="buttons"] .pred-card.inline > #pred-body > .pred-target{grid-column:2;grid-row:1;margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+body[data-layout="split"][data-input="buttons"] .pred-card.inline > #pred-body > .pred-opts:has(> .skip:only-child){grid-column:3;grid-row:1}
+body[data-layout="split"][data-input="buttons"] .pred-card.inline .pred-opts .skip{height:26px;width:auto;padding:0 10px;font-size:13px}
+body[data-layout="split"][data-input="buttons"] .pred-card.inline > #pred-body > .pred-note:not(:has(small)){grid-column:3;grid-row:1;white-space:nowrap;display:flex;align-items:center;gap:6px}
+body[data-layout="split"][data-input="buttons"] .pred-card.inline{padding:4px 10px;row-gap:1px}
+body[data-layout="split"][data-input="buttons"] .pred-card.inline > h2{line-height:1.4}
+body[data-layout="split"][data-input="buttons"] .pred-card.inline .pred-link{padding:1px 8px;line-height:1.35;min-height:0}
+/* 預判卡（嵌在程式區）已顯示鎖定說明時，不再重複顯示 RUN 下方的鎖定文字（和抽牌輸入相同） */
+body[data-layout="split"][data-input="buttons"]:has(.pred-card.inline) .run-lock{display:none}
+
+/* ===== 階段 4.4B：1024px 左右（右欄窄、指令卡排成兩列）時，Level 3 的 8 張指令卡＋出航前預判卡會把 RUN 推出畫面。
+   只在這個情況（分欄版面、預判卡嵌入的關卡、指令卡區 <500px）把卡片縮到和 1366px 寬版 3-1 相同的大小（70px 寬），仍排兩列。
+   Level 1、2 沒有嵌入式預判卡，不受影響；手機（≤860px）不受影響。 ===== */
+@media (min-width:861px){
+  @container (max-width:499px){
+    body[data-layout="split"][data-input="buttons"][data-pred-inline="1"] .bcard{max-width:70px}
+  }
+}

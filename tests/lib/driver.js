@@ -65,6 +65,18 @@
   T.programSpec = () => program.map(it => it.kind === "cmd" ? it.type
     : it.kind === "loop" ? { loop: it.body.map(b => findCard(b.id).type) } : findCard(it.id).type);
 
+  /** 階段 4.4B：Level 3 完整路線用——依遊戲自己的回合模擬（simulateTurn，和預判判定同一套）回答正確位置 */
+  T.answerCorrect = () => {
+    if (typeof currentPrediction !== "function") return null;
+    const p = currentPrediction();
+    if (!p || p.answer != null || LEVEL.prediction !== "wasteAfter") return null;
+    const fin = simulateTurn().final;
+    const w = p.targetId === "ship" ? [null, fin.ship.x, fin.ship.y] : fin.bottles.find(b => b[0] === p.targetId);
+    if (!w) return null;
+    const ans = cellName(w[1], w[2]);
+    answerPrediction(ans);
+    return ans;
+  };
   /** 有預判題就用固定規則作答，回傳作答內容 */
   T.answerPrediction = () => {
     if (typeof currentPrediction !== "function") return null;

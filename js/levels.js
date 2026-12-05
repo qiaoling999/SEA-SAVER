@@ -269,6 +269,7 @@ completeText: "2 個可回收海廢、2 個一般垃圾都分類正確，而且�
 
   // ===== Level 3：風與能見度 =====
   "3-1": {
+    inputMode: "buttons", cmdLimit: 5, editor: { loop: true },   // 階段 4.4A：改用共用按鈕編輯器（每次 RUN 最多 5 個指令單位）；換牌改為「等待一回合」
     id:"3-1", name:"Level 3-1", theme:"current", ship:{x:4,y:8,dir:"up"},
     wastes:[[5,5,"bottle"],[2,5,"bottle"],[7,6,"bottle"],[3,4,"cup"],[6,3,"cup"],[1,7,"plastic","clean"]],
     reefs:[[3,3],[6,5],[8,4],[5,2]], zoneA:[7,1], zoneB:[2,1], zoneNames:{A:"A 回收區",B:"B 垃圾區"},
@@ -285,6 +286,7 @@ completeText: "2 個可回收海廢、2 個一般垃圾都分類正確，而且�
     completeText:"你已經能同時判斷洋流與風向了！",
   },
   "3-2": {
+    inputMode: "buttons", cmdLimit: 5, editor: { loop: true },   // 階段 4.4A：改用共用按鈕編輯器（每次 RUN 最多 5 個指令單位）；換牌改為「等待一回合」
     id:"3-2", name:"Level 3-2", theme:"current", ship:{x:4,y:8,dir:"up"},
     wastes:[[4,5,"bottle"],[1,6,"bottle"],[7,5,"bottle"],[3,3,"cup"],[6,6,"cup"],[8,2,"plastic","clean"],[2,4,"cup"]],
     reefs:[[5,3],[7,4],[3,6],[6,2]], zoneA:[7,1], zoneB:[2,1], zoneNames:{A:"A 回收區",B:"B 垃圾區"},
@@ -304,6 +306,7 @@ completeText: "2 個可回收海廢、2 個一般垃圾都分類正確，而且�
     completeText:"你已經能把風力大小也算進規劃裡！",
   },
   "3-3": {
+    inputMode: "buttons", cmdLimit: 5, editor: { loop: true },   // 階段 4.4A：改用共用按鈕編輯器（每次 RUN 最多 5 個指令單位）；換牌改為「等待一回合」
     id:"3-3", name:"Level 3-3", theme:"current", ship:{x:4,y:8,dir:"up"},
     wastes:[[5,5,"bottle"],[2,4,"bottle"],[8,6,"bottle"],[3,3,"cup"],[6,6,"cup"],[1,7,"plastic","clean"],[7,3,"cup"]],
     reefs:[[4,3],[6,4],[3,6],[8,5]], zoneA:[7,1], zoneB:[2,1], zoneNames:{A:"A 回收區",B:"B 垃圾區"},
@@ -325,6 +328,7 @@ completeText: "2 個可回收海廢、2 個一般垃圾都分類正確，而且�
     completeText:"即使視野變差，你也能根據規則推理位置！",
   },
   "3-4": {
+    inputMode: "buttons", cmdLimit: 5, editor: { loop: true, untangle: true },   // 階段 4.4A：改用共用按鈕編輯器（每次 RUN 最多 5 個指令單位）；換牌改為「等待一回合」
     id:"3-4", name:"Level 3-4", theme:"current", ship:{x:4,y:8,dir:"up"},
     wastes:[[3,4,"plastic","clean"],[6,6,"plastic","clean"],[8,3,"bottle"],[2,5,"bottle"],[5,5,"bottle"],[1,3,"cup"],[4,6,"cup"],[7,7,"cup"]],
     reefs:[[4,3],[7,4],[3,6],[7,6],[5,2],[8,5]], zoneA:[7,1], zoneB:[2,1], zoneNames:{A:"A 回收區",B:"B 垃圾區"},
@@ -345,6 +349,7 @@ completeText: "2 個可回收海廢、2 個一般垃圾都分類正確，而且�
     completeText:"你已經能綜合判斷洋流、風、霧與纏繞！",
   },
   "3-5": {
+    inputMode: "buttons", cmdLimit: 5, editor: { loop: true, untangle: true },   // 階段 4.4A：改用共用按鈕編輯器（每次 RUN 最多 5 個指令單位）；換牌改為「等待一回合」
     id:"3-5", name:"Level 3-5", theme:"current", ship:{x:4,y:8,dir:"up"},
     wastes:[[2,4,"plastic","clean"],[6,6,"plastic","clean"],[8,3,"bottle"],[3,5,"bottle"],[5,4,"bottle"],[1,3,"cup"],[4,6,"cup"],[7,7,"cup"],[5,7,"cup"]],
     reefs:[[4,3],[7,4],[3,6],[7,6],[5,2],[8,5]], zoneA:[7,1], zoneB:[2,1], zoneNames:{A:"A 回收區",B:"B 垃圾區"},

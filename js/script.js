@@ -1027,8 +1027,11 @@ function renderBtnControls() {
 }
 // ===== Level 2：等待一回合（程式保留、不執行；只有洋流推動，算 1 回合） =====
 const waitDlg = document.getElementById("wait-dlg");
+/** 階段 4.4A：會在回合結束推動的環境（Level 2：洋流；Level 3：洋流和風） */
+const envMovers = () => (LEVEL.wind || LEVEL.weatherSeq) ? "洋流和風" : "洋流";
 function openWaitDialog() {
   if (running || !isBtnMode() || !LEVEL.current) return;
+  if (LEVEL.wind || LEVEL.weatherSeq) document.getElementById("wait-desc").innerHTML = `目前的程式會保留，不會執行。<br>這一回合只有${envMovers()}會推動海廢（小船不會被吹動），算 1 回合。`;
   waitDlg.hidden = false;
   document.getElementById("wait-cancel").focus();
 }
@@ -1040,13 +1043,13 @@ async function waitOneTurn() {
   state.turns++; state.waitCount++;
   renderTurns(); renderControls(); renderProgram();
   clearSimCache();
-  showHint("", "🌊 等待一回合", "這回合不執行程式。海廢和小船正在受到洋流影響漂移…");
+  showHint("", "🌊 等待一回合", LEVEL.wind || LEVEL.weatherSeq ? `這回合不執行程式。海廢正在受到${envMovers()}影響漂移…` : "這回合不執行程式。海廢和小船正在受到洋流影響漂移…");
   const eot = await playEndOfTurn();
   const notes = [...eot.current, ...eot.ship, ...eot.wind];
   records.runHistory.unshift({ wait: true, turn: state.turns, notes, freePlay: state.freePlay });
   records.runHistory = records.runHistory.slice(0, HISTORY_LIMIT);
   renderHistory();
-  showHint("ok", "本回合結束（等待）", `小船在 ${cellName(state.ship.x, state.ship.y)}，${DIR_LABEL[state.ship.dir]}。<br><small>🌊 洋流已更新。程式已保留，沒有執行${program.length ? `（${program.length} 個指令）` : ""}。</small>` + notes.map(t => `<br><small>${t}</small>`).join("") + nextForecastNote());
+  showHint("ok", "本回合結束（等待）", `小船在 ${cellName(state.ship.x, state.ship.y)}，${DIR_LABEL[state.ship.dir]}。<br><small>🌊 ${envMovers()}已更新。程式已保留，沒有執行${program.length ? `（${program.length} 個指令）` : ""}。</small>` + notes.map(t => `<br><small>${t}</small>`).join("") + nextForecastNote());
   await sleep(TURN_END_HOLD);
   running = false;
   clearSimCache();
@@ -1140,9 +1143,13 @@ async function runProgram() {
   if (!canRun()) return;
   const perfT0 = performance.now();
   running = true;
+  // 本次 RUN 若有預測題，鎖定學生的回答（沒回答也照常執行）。
+  // 階段 4.4B：必須在回合數 +1 之前取得——Level 3 的題目由 simulateTurn() 依「state.turns + 1＝這回合」的天氣選出；
+  //   先 +1 會改用下一回合的風重選目標，換成一題未作答的新題，學生已提交的答案就被記成「未作答」。
+  const pred = currentPrediction();
+  runPrediction = pred;   // 執行中固定這一題（見 currentPrediction）
   state.turns++;   // 按下 RUN 就算 1 回合（中途重大錯誤或條件不成立也一樣）
   renderTurns();
-  const pred = currentPrediction();   // 本次 RUN 若有預測題，鎖定學生的回答（沒回答也照常執行）
   renderPrediction();
   openLoop = null;   // RUN 時自動結束迴圈編輯
   const submitted = program.slice();
@@ -1181,7 +1188,7 @@ async function runProgram() {
   async function warnStop(title, html) {
     if (LEVEL.warnPauseOnce && warnPaused) { await sleep(ms(STEP_MS.after)); return; }
     warnPaused = true;
-    showHint("error", isBtnMode() ? `暫停中・${title}` : title, html + (isBtnMode() ? `<br><small>按「繼續執行」讀取下一個指令，或按「停止執行」結束這一回合${LEVEL.current ? "（洋流仍會作用一次）" : ""}。</small>` : "") + (LEVEL.warnPauseOnce ? "<br><small>這次 RUN 之後再遇到條件不成立，只會標記在程式列，不會再暫停。</small>" : ""));
+    showHint("error", isBtnMode() ? `暫停中・${title}` : title, html + (isBtnMode() ? `<br><small>按「繼續執行」讀取下一個指令，或按「停止執行」結束這一回合${LEVEL.current ? `（${envMovers()}仍會作用一次）` : ""}。</small>` : "") + (LEVEL.warnPauseOnce ? "<br><small>這次 RUN 之後再遇到條件不成立，只會標記在程式列，不會再暫停。</small>" : ""));
     await pause();
   }
   /** 重大錯誤後：後面還沒執行的項目全部標成未執行 */
@@ -1301,7 +1308,7 @@ async function runProgram() {
   }
   if (stopAt != null) {
     for (let k = stopAt; k < submitted.length; k++) { marks[k] = "skipped"; steps.push({ n: k + 1, label: itemLabel(submitted[k]), status: "skipped", reason: "沒有執行（按下停止執行）" }); }
-    R(); runNotes.push(`⏹ 已停止剩下的指令。本回合仍然結束${LEVEL.current ? "，洋流照常作用一次" : ""}。（第 ${stopAt + 1} 個以後的 ${submitted.length - stopAt} 個指令沒有執行）`);
+    R(); runNotes.push(`⏹ 已停止剩下的指令。本回合仍然結束${LEVEL.current ? `，${envMovers()}照常作用一次` : ""}。（第 ${stopAt + 1} 個以後的 ${submitted.length - stopAt} 個指令沒有執行）`);
   } else ({ firstUnloadZone, firstFullCargo, loopEndCell, loopEndIncomplete } = next.value);
   stopRequested = false; document.getElementById("btn-stop").hidden = true;
   // Level 2：回合結束 → 洋流更新（重大錯誤停止也一樣）→ 再比較預判、判定任務
@@ -1326,6 +1333,7 @@ async function runProgram() {
     : LEVEL.prediction === "endPose" ? `${cellName(state.ship.x, state.ship.y)}:${state.ship.dir}`
     : state.ship.dir;
   const no = ++records.runCount;
+  runPrediction = undefined;   // 本回合預判已寫入紀錄，之後的畫面更新改看下一題
   let prediction = null;
   if (pred) {
     const answered = predType().isAnswer ? predType().isAnswer(pred.answer) : predType().options.includes(pred.answer);
@@ -1602,12 +1610,15 @@ function setPoseDraft(part, value) {
   renderPrediction(); renderBoard();
 }
 let pendingPrediction = null;
+let runPrediction;   // 階段 4.4B：RUN 執行中固定的本回合預判（undefined＝沒有在執行；null＝這次 RUN 沒有題目）
 let lastPredGlow = null;   // { runNo, answer: null | "up"/"right"/"down"/"left" | "skip" }
 /** 下一次 RUN 若是出題回合，回傳那一題（同一回合只會有一題） */
 function currentPrediction() {
   if (LEVEL.noPrediction) { pendingPrediction = null; return null; }   // Level 2（階段 3 起）：不顯示獨立預判
   const next = records.runCount + 1;
   if (LEVEL.predTrigger === "currentEvent") {
+    // 階段 4.4B：RUN 執行中（小船、海廢、回合數都在變）不重新選題，固定按下 RUN 時的那一題，直到寫入紀錄
+    if (running && runPrediction !== undefined) return runPrediction;
     // Level 2：依這次程式＋洋流的模擬結果，挑一個有判斷價值的海廢當目標
     const c = chooseCurrentTarget();
     if (!c) return null;
@@ -2129,6 +2140,7 @@ function renderLevelTexts() {
   // Level 2：藍綠配色、洋流資訊列、背景箭頭、預判卡移到 RUN 上方
   document.body.dataset.theme = LEVEL.theme || "";
   document.body.dataset.untangle = LEVEL.untangleTool ? "1" : "0";
+  document.body.dataset.predInline = LEVEL.predInline ? "1" : "0";   // 階段 4.4B：Level 3（預判卡嵌在 RUN 上方）在中等寬度用較小的指令卡，讓 RUN 不被推出畫面
   document.getElementById("current-banner").hidden = !LEVEL.current;
   if (LEVEL.current) renderEnvironmentBanner();
   const bd = document.getElementById("board");
@@ -2188,7 +2200,7 @@ function restartLevel(msg) {
   program = []; swapMode = false; swapSel = new Set();
   dealOpeningHand();                                 // 牌庫重建洗牌、棄牌堆清空、第一手保底
   resetBtnEditor();                                  // Level 2：清空指令卡程式、復原紀錄（不使用手牌）
-  records.predictions = []; records.runHistory = []; records.runCount = 0; pendingPrediction = null;
+  records.predictions = []; records.runHistory = []; records.runCount = 0; pendingPrediction = null; runPrediction = undefined;
   renderMissionStatus();
   renderGuide();
   renderPrediction(); renderHistory();

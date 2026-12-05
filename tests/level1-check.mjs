@@ -165,7 +165,7 @@ console.log("9. Level 2、3 不受影響");
   await ctx.close();
   for (const lv of ["3-1", "3-4"]) {
     const o = await open(lv); const v = await ui(o.pg);
-    ok(v.input === "cards" && v.hand && v.swap, `${lv} 仍是抽牌輸入（手牌、換牌）`);
+    ok(v.input === "buttons" && v.wait && !v.hand && !v.swap && !v.cmdBox, `${lv} 是按鈕輸入（有等待一回合，沒有手牌、換牌）`);   // 階段 4.4：Level 3 改成按鈕輸入
     await o.ctx.close();
   }
 }

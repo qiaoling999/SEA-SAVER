@@ -22,11 +22,11 @@
    "prediction": {
     "no": 1,
     "kind": "wasteAfter",
-    "status": "unanswered",
-    "predicted": null,
-    "actual": "G6",
-    "match": null,
-    "targetId": 1
+    "status": "answered",
+    "predicted": "C4",
+    "actual": "D3",
+    "match": false,
+    "targetId": 0
    },
    "outcome": {
     "turn": 1,
@@ -104,7 +104,8 @@
     "swapCount": 0,
     "completed": false,
     "completedStats": null,
-    "hintTitle": "本回合結束"
+    "hintTitle": "本回合結束",
+    "waitCount": 0
    },
    "simCheck": {
     "match": true
@@ -212,7 +213,8 @@
     "swapCount": 0,
     "completed": false,
     "completedStats": null,
-    "hintTitle": "本回合結束"
+    "hintTitle": "本回合結束",
+    "waitCount": 0
    },
    "simCheck": {
     "match": true
@@ -336,7 +338,8 @@
     "swapCount": 0,
     "completed": false,
     "completedStats": null,
-    "hintTitle": "本回合結束"
+    "hintTitle": "本回合結束",
+    "waitCount": 0
    },
    "simCheck": {
     "match": true
@@ -461,7 +464,8 @@
     "swapCount": 0,
     "completed": false,
     "completedStats": null,
-    "hintTitle": "本回合結束"
+    "hintTitle": "本回合結束",
+    "waitCount": 0
    },
    "simCheck": {
     "match": true
@@ -584,7 +588,8 @@
     "swapCount": 0,
     "completed": false,
     "completedStats": null,
-    "hintTitle": "本回合結束"
+    "hintTitle": "本回合結束",
+    "waitCount": 0
    },
    "simCheck": {
     "match": true
@@ -697,7 +702,8 @@
     "swapCount": 0,
     "completed": false,
     "completedStats": null,
-    "hintTitle": "本回合結束"
+    "hintTitle": "本回合結束",
+    "waitCount": 0
    },
    "simCheck": {
     "match": true
@@ -706,14 +712,8 @@
   }
  ],
  "opening": {
-  "hand": [
-   "forward",
-   "backward",
-   "forward",
-   "turnRight",
-   "turnLeft"
-  ],
-  "draw": 20,
+  "hand": [],
+  "draw": 0,
   "discard": 0
  },
  "errors": []

@@ -22,7 +22,7 @@ const args = process.argv.slice(2);
 const UPDATE = args.includes("--update");
 const ONLY = args.includes("--only") ? args[args.indexOf("--only") + 1] : null;
 const SPEED = Number(process.env.TEST_SPEED || 20);
-const LEGACY_DIRS = { v1: "level2-v1", v2: "level2-v2-snag", l1cards: "level1-cards" };
+const LEGACY_DIRS = { v1: "level2-v1", v2: "level2-v2-snag", l1cards: "level1-cards", l3cards: "level3-cards" };
 const BASE_DIR = path.join(here, "baseline", ...(args.includes("--legacy") ? ["history", LEGACY_DIRS[args[args.indexOf("--legacy") + 1]] || "level2-v1"] : [])), OUT_DIR = path.join(here, "results");
 fs.mkdirSync(BASE_DIR, { recursive: true }); fs.mkdirSync(OUT_DIR, { recursive: true });
 
@@ -38,6 +38,19 @@ const L1_ROUTES = {
 };
 // 1-4 不用迴圈的最少 RUN 路線（7 次；送達 4 個，但沒有合格迴圈）
 const L1_NOLOOP_14 = [["forward", "turnLeft", "backward", "turnLeft", "backward"], ["backward", "turnRight", "pickup", "turnLeft", "backward"], ["backward", "pickup", "backward", "turnRight", "unload"], ["forward", "forward", "turnLeft", "pickup", "turnLeft"], ["backward", "backward", "backward", "turnLeft", "backward"], ["turnRight", "pickup", "turnLeft", "forward", "turnLeft"], ["unload"]];
+// 階段 4.4B：Level 3 按鈕版的完整過關路線（回合求解器找到、已在真實遊戲重播過關；每回合 ≤ 5 單位；預判一律答對）
+const L3_ROUTES = {
+  "3-1": [["forward", "forward", "turnLeft", "backward", "pickup"], ["backward", "backward", "turnRight", "forward", "pickup"], [{ loop: ["forward", "forward"] }, "pickup", "backward"], ["turnLeft", "turnLeft", "pickup", "turnRight", "unload"], ["turnLeft", "pickup", "turnRight", "unload"]],
+  "3-2": [["forward", "forward", "turnLeft", "pickup", "turnLeft"], [{ loop: ["backward", "backward"] }, "turnRight", "pickup"], ["turnLeft", "pickup", "backward", "backward", "pickup"], ["turnLeft", "forward", "forward", "turnLeft", "unload"], ["turnRight", { loop: ["backward", "backward"] }, "pickup"], [{ loop: ["forward", "forward"] }, "turnLeft", "unload"]],
+  "3-3": [[{ loop: ["turnLeft", "backward", "backward", "backward"] }], ["pickup", "turnLeft", "pickup", "backward", "backward"], ["turnRight", { loop: ["backward", "backward"] }, "pickup"], ["pickup", "turnLeft", "forward", "turnLeft", "unload"], ["turnRight", "backward", "backward", "backward", "pickup"], ["forward", "forward", "forward", "turnLeft", "unload"]],
+  "3-4": [["forward", "turnLeft", "pickup", "turnLeft", "backward"], ["backward", "backward", "turnRight", "untangle", "pickup"], ["turnRight", { loop: ["turnRight", "backward", "backward"] }], ["backward", "pickup", "turnLeft", "forward", "forward"], ["forward", "forward", "turnLeft", "unload", "turnRight"], ["pickup", { loop: ["backward", "backward"] }, "pickup"], [{ loop: ["forward", "forward"] }, "turnLeft", "unload"]],
+  "3-5": [["forward", "pickup", "turnLeft", "pickup", "backward"], ["backward", "turnRight", "forward", "untangle", "pickup"], ["forward", { loop: ["forward", "forward"] }, "unload"], ["turnRight", "pickup", "backward", "backward", "turnLeft"], ["backward", "turnRight", "untangle", "pickup", "backward"], ["pickup", "turnRight", "pickup", "backward", "turnLeft"], ["forward", "forward", "forward", "turnLeft", "unload"]],
+};
+// 封存：Level 3 抽牌時代的情境（基準在 baseline/history/level3-cards/；改成按鈕輸入後無法重播，只保留紀錄）
+const ARCHIVED_L3_CARDS = [
+  ...L3.map((id, i) => ({ name: `${id}-play`, level: id, seed: 1000 + (i + 5) * 17, turns: 16, kind: "play" })),
+  { name: "3-2-deck", level: "3-2", seed: 31337, turns: 10, kind: "deck" },
+];
 // 封存：Level 1 抽牌時代的情境（基準在 baseline/history/level1-cards/；Level 1 改成按鈕輸入後無法重播，只保留紀錄）
 const ARCHIVED_L1_CARDS = [
   ...L1.map((id, i) => ({ name: `${id}-play`, level: id, seed: 1000 + i * 17, turns: 14, kind: "play" })),
@@ -270,11 +283,14 @@ const L2V3 = [
 ];
 
 const LEGACY_ARG = args.includes("--legacy") ? (args[args.indexOf("--legacy") + 1] || "v1") : null;
-const SCENARIOS = LEGACY_ARG ? (LEGACY_ARG === "v2" ? LEGACY_V2 : LEGACY_ARG === "l1cards" ? ARCHIVED_L1_CARDS : LEGACY_V1) : [
+const SCENARIOS = LEGACY_ARG ? (LEGACY_ARG === "v2" ? LEGACY_V2 : LEGACY_ARG === "l1cards" ? ARCHIVED_L1_CARDS : LEGACY_ARG === "l3cards" ? ARCHIVED_L3_CARDS : LEGACY_V1) : [
   // 階段 4.3B：Level 1 改成按鈕輸入。原本依賴抽牌的 1-x-play、1-1-deck、1-4-deck、opening-guarantee 封存到
   //   baseline/history/level1-cards/（定義在 ARCHIVED_L1_CARDS），改由下面的按鈕版隨機遊玩與完整路線取代。
-  ...L3.map((id, i) => ({ name: `${id}-play`, level: id, seed: 1000 + (i + 5) * 17, turns: 16, kind: "play" })),
-  { name: "3-2-deck", level: "3-2", seed: 31337, turns: 10, kind: "deck" },
+  // 階段 4.4B：Level 3 改成按鈕輸入。原本依賴抽牌的 3-x-play、3-2-deck 封存到 baseline/history/level3-cards/（定義在 ARCHIVED_L3_CARDS），
+  //   改由下面的按鈕版隨機遊玩（含等待一回合）與完整過關路線（含預判、霧天預判、解纏、迴圈）取代。
+  ...L3.map((id, i) => ({ name: `l3b-${id}-play`, level: id, seed: 9500 + i * 41, turns: 16, kind: "play", trackPauses: true })),
+  ...Object.entries(L3_ROUTES).map(([id, runs]) => ({ name: `l3b-${id}-route`, level: id, seed: 80, kind: "script", trackPauses: true,
+    actions: runs.map((r, k) => ({ run: r, answer: "correct", expect: { completed: k === runs.length - 1 } })) })),
   ...L1.map((id, i) => ({ name: `l1b-${id}-play`, level: id, seed: 9000 + i * 37, turns: 14, kind: "play", trackPauses: true })),
   // 完整路線：跨回合求解器找到的最少 RUN 解法（每次 RUN 最多 5 個單位；1-4、1-5 含合格迴圈），最後一回合必須過關
   ...Object.entries(L1_ROUTES).map(([id, runs]) => ({ name: `l1b-${id}-route`, level: id, seed: 70, kind: "script", trackPauses: true,
@@ -307,7 +323,7 @@ const SCENARIOS = LEGACY_ARG ? (LEGACY_ARG === "v2" ? LEGACY_V2 : LEGACY_ARG ===
     { run: ["turnLeft"] },                                                        // 原地：看洋流＋風
     { setup: { ship: { x: 8, y: 8, dir: "right" } }, run: ["forward", "turnLeft"] },   // 出界重大錯誤，環境仍更新
     { setup: { ship: { x: 6, y: 7, dir: "up" } }, run: ["forward", "forward", "turnLeft"] },   // F6 → 撞 F5 礁石：重大錯誤，環境仍更新
-    { swap: [0] },                                                                // 換牌也會更新環境
+    { wait: true },                                                               // 等待一回合也會更新環境（階段 4.4B：抽牌時代是「換牌」，基準另存於 history/level3-cards）
     { setup: { faceWaste: 5 }, run: ["pickup", "turnLeft", "turnRight"] },
     { run: ["turnLeft", "turnLeft"] },
   ] },
@@ -405,7 +421,7 @@ async function doAction(page, act, sc) {
       for (const c of cmds || []) addCommandToProgram(c);
       return __T.programSpec();
     }, { idx: act.handRun, cmds: act.cmds });
-    rec.answer = await page.evaluate(() => __T.answerPrediction());
+    rec.answer = await page.evaluate(a => a === "correct" ? __T.answerCorrect() : __T.answerPrediction(), act.answer);   // 階段 4.4B：answer:"correct" 依模擬回答正確位置（完整路線用）
     rec.sim = await page.evaluate(() => LEVEL.current ? __T.simulateFull() : null);
     const can = await page.evaluate(() => canRun());
     if (!can) { rec.skipped = "canRun=false"; delete rec.sim; rec.outcome = await page.evaluate(() => __T.outcome()); return rec; }

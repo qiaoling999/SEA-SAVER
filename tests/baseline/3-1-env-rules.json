@@ -90,7 +90,8 @@
     "swapCount": 0,
     "completed": false,
     "completedStats": null,
-    "hintTitle": "本回合結束"
+    "hintTitle": "本回合結束",
+    "waitCount": 0
    },
    "simCheck": {
     "match": true
@@ -198,7 +199,8 @@
     "swapCount": 0,
     "completed": false,
     "completedStats": null,
-    "hintTitle": "本回合結束"
+    "hintTitle": "本回合結束",
+    "waitCount": 0
    },
    "simCheck": {
     "match": true
@@ -312,7 +314,8 @@
     "swapCount": 0,
     "completed": false,
     "completedStats": null,
-    "hintTitle": "本回合結束"
+    "hintTitle": "本回合結束",
+    "waitCount": 0
    },
    "simCheck": {
     "match": true
@@ -321,10 +324,9 @@
   },
   {
    "action": {
-    "swap": [
-     0
-    ]
+    "wait": true
    },
+   "waited": true,
    "outcome": {
     "turn": 4,
     "ship": "F6:up",
@@ -384,10 +386,11 @@
     "untangles": 0,
     "shipUntangles": 0,
     "execCount": 4,
-    "swapCount": 1,
+    "swapCount": 0,
     "completed": false,
     "completedStats": null,
-    "hintTitle": "本回合結束"
+    "hintTitle": "本回合結束（等待）",
+    "waitCount": 1
    },
    "settle": false
   },
@@ -486,10 +489,11 @@
     "untangles": 0,
     "shipUntangles": 0,
     "execCount": 7,
-    "swapCount": 1,
+    "swapCount": 0,
     "completed": false,
     "completedStats": null,
-    "hintTitle": "本回合結束"
+    "hintTitle": "本回合結束",
+    "waitCount": 1
    },
    "simCheck": {
     "match": true
@@ -581,10 +585,11 @@
     "untangles": 0,
     "shipUntangles": 0,
     "execCount": 9,
-    "swapCount": 1,
+    "swapCount": 0,
     "completed": false,
     "completedStats": null,
-    "hintTitle": "本回合結束"
+    "hintTitle": "本回合結束",
+    "waitCount": 1
    },
    "simCheck": {
     "match": true
@@ -593,14 +598,8 @@
   }
  ],
  "opening": {
-  "hand": [
-   "loop",
-   "loop",
-   "forward",
-   "backward",
-   "turnLeft"
-  ],
-  "draw": 20,
+  "hand": [],
+  "draw": 0,
   "discard": 0
  },
  "errors": []
