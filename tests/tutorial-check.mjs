@@ -47,7 +47,9 @@ const PROTECT = ["#btn-run", "#btn-wait", "#btn-continue", "#btn-stop", "#pred-c
   // 4.5B-3 最終驗收：地圖、小船、貨艙、目前顯示的圖例也不能被浮動提示蓋住
   "#board-stage", ".board .ship-img", ".b-cargo", "#map-bar", ".mapcard .legend", "#legend-fold",
   // 4.5B-3 最後驗收：標題列（遊戲標題、關卡標籤）與任務說明
-  "header.top", ".b-mission"];
+  "header.top", ".b-mission",
+  // 4.5B-4：洋流預報條、「本關小提醒」、等待一回合
+  "#current-banner", "#rules-fold > summary", "#btn-wait"];
 const HEAD_SEL = ["header.top", ".b-mission"];
 const MAP_SEL = ["#board-stage", ".board .ship-img", ".b-cargo", "#map-bar", ".mapcard .legend", "#legend-fold"];
 /** 提示卡有沒有蓋住重要操作；高亮框能不能攔截點擊；有沒有橫向捲動 */
@@ -1076,7 +1078,7 @@ console.log("28. 迴圈教學與情境提示的文案");
 {
   const { ctx, pg } = await open("1-4", { guide: true, tips: true });
   const T = await pg.evaluate(() => SeaTutorial.guideTexts("guide-1-4"));
-  const tips = await pg.evaluate(() => SeaTutorial.tipTexts());
+  const tips = (await pg.evaluate(() => SeaTutorial.tipTexts())).filter(x => !x.id.startsWith("tip-l2"));   // 4.5B-4：Level 2 的提示在第 37 節檢查
   const all = [...T.flatMap(t => [t.title, t.text, ...t.variants, t.wait, t.ok]), ...tips.flatMap(t => [t.title, t.text])].filter(Boolean).map(x => x.replace(/<[^>]+>/g, ""));
   const CMD = "(前進|後退|左轉|右轉|拾取|卸載|解纏)";
   const leaks = all.filter(t => /[A-H]\s?[1-8](?![0-9])/.test(t) || /第\s*\d+\s*回合/.test(t) || new RegExp(`${CMD}\\s*(→|➜|>|，?再|然後|接著)\\s*${CMD}`).test(t)
@@ -1086,6 +1088,315 @@ console.log("28. 迴圈教學與情境提示的文案");
   ok(!all.some(t => /算數.*(前進|後退|左轉|右轉).*(前進|後退|左轉|右轉)/.test(t)), "迴圈的說明沒有給出可以算數的指令組合");
   const reasons = await pg.evaluate(() => Object.values(LOOP_NOT_VALID));
   ok(!all.some(t => reasons.some(r => t.includes(r))), "「迴圈的結果」不重複 RUN 結果裡的完整錯誤原因");
+  await ctx.close();
+}
+
+// ══════════ 4.5B-4：Level 2 情境教學 ══════════
+const L2_STEP_REEF = ["turnRight", "forward", "turnLeft", "forward", "forward"];   // 2-1：第 5 步前方是礁石（程式步驟撞礁，測試用）
+const L2_ENV_REEF = ["forward", "forward"];                                        // 2-1：程式正常；回合結束洋流（→）把小船推向礁石（環境阻擋，測試用）
+const L2_OUT = ["backward"];                                                        // 2-1：開出地圖（條件不成立，但不是礁石，測試用）
+const L2_SAFE = ["turnLeft", "turnRight"];                                          // 不移動的程式
+const prog = async (pg, cmds) => { for (const c of cmds) await btn(pg, c); };
+const l2run = async (pg, cmds) => { await prog(pg, cmds); await runToEnd(pg); await pg.waitForTimeout(150); };
+const doWait = async pg => { await pg.click("#btn-wait"); await pg.waitForTimeout(80); await pg.click("#wait-ok"); const t0 = Date.now(); while (Date.now() - t0 < 20000 && await pg.evaluate(() => running)) await pg.waitForTimeout(40); await pg.waitForTimeout(200); };
+const coachText = pg => pg.evaluate(() => document.getElementById("coach-text").textContent);
+const openTips = async (pg, max = 4) => { const out = []; for (let i = 0; i < max; i++) { const s = await snap(pg); if (!s.visible || !s.current) break; out.push(s.current); await ok1(pg); await pg.waitForTimeout(80); } return out; };
+
+console.log("29. Level 2 開場：不鎖畫面的教學卡取代原本的導覽");
+for (const [lv, id] of [["2-1", "tip-l2-open"], ["2-2", "tip-l2-2open"], ["2-3", "tip-l2-3open"]]) {
+  const { ctx, pg, errs } = await open("2-1", { tips: true });
+  if (lv !== "2-1") { await openTips(pg); await pg.evaluate(l => switchLevel(l), lv); await pg.waitForTimeout(500); }
+  const s = await snap(pg);
+  const st = await pg.evaluate(() => ({ tour: !document.getElementById("tour").hidden, inert: !!document.querySelector(".wrap").inert, intro: LEVEL.intro[0].text.replace(/<[^>]+>/g, "") }));
+  const tx = await coachText(pg);
+  ok(!st.tour && !st.inert && s.current === id && tx === st.intro, `${lv}：沒有鎖畫面導覽（#tour 隱藏、畫面可操作）；顯示「${id}」，文字和關卡原本的開場相同 ${J({ cur: s.current, tour: st.tour, inert: st.inert })}`);
+  await btn(pg, "turnLeft"); await pg.waitForTimeout(60);
+  ok((await pg.evaluate(() => __T.programSpec().length)) === 1, `${lv}：提示卡顯示時仍可加入指令（不鎖畫面）`);
+  ok(errs.length === 0, `${lv}：沒有頁面錯誤 ${errs.join(" ")}`);
+  await ctx.close();
+}
+{
+  const { ctx, pg } = await open("2-1", { tips: true });
+  await openTips(pg); await pg.evaluate(() => switchLevel("2-4")); await pg.waitForTimeout(500);
+  ok((await snap(pg)).current === "tip-l2-think" && !(await pg.evaluate(() => document.getElementById("rules-fold").open)), "2-4：出現「思考提示」，指向「本關小提醒」；教學不替學生打開摺疊區");
+  await ok1(pg); await pg.evaluate(() => switchLevel("2-5")); await pg.waitForTimeout(500);
+  ok(!(await snap(pg)).visible && !(await pg.isVisible("#tour")), "2-5：沒有自動提示，也沒有導覽");
+  await ctx.close();
+}
+for (const lv of ["2-1", "2-2", "2-3"]) {
+  // 教學層停用（既有測試的情境）與教師關閉提示：照舊播放原本的鎖畫面導覽
+  const { ctx, pg } = await open(lv, { tut: false, keepTour: true });
+  const off = await pg.evaluate(() => ({ tour: !document.getElementById("tour").hidden, inert: !!document.querySelector(".wrap").inert, title: document.getElementById("tour-title").textContent, intro: LEVEL.intro[0].title }));
+  ok(off.tour && off.inert && off.title === off.intro, `${lv} 教學層停用：照舊播放原本的導覽（鎖畫面）${J(off)}`);
+  await ctx.close();
+}
+{
+  const { ctx, pg } = await open("1-1", { tips: true });
+  await pg.evaluate(() => SeaTutorial.setEnabled(false));
+  await pg.evaluate(() => switchLevel("2-1")); await pg.waitForTimeout(500);
+  ok(await pg.isVisible("#tour") && !(await snap(pg)).visible, "教師關閉教學提示：2-1 照舊播放原本的導覽");
+  await ctx.close();
+}
+
+console.log("30. 預報與結果（L2-look）");
+{
+  const { ctx, pg, errs } = await open("2-1", { tips: true });
+  await openTips(pg);
+  await prog(pg, L2_SAFE); await pg.click("#btn-run"); await pg.waitForTimeout(150);
+  ok(!(await snap(pg)).visible, "RUN 進行中不出現");
+  while (await pg.evaluate(() => running)) await pg.waitForTimeout(40); await pg.waitForTimeout(200);
+  const s = await snap(pg), tx = await coachText(pg);
+  ok(s.current === "tip-l2-look" && await pg.evaluate(() => { const c = document.getElementById("coach"); return c.classList.contains("inline") && c.previousElementSibling && c.previousElementSibling.id === "hint"; }), "第一次 RUN 結束：出現「預報與結果」，嵌入在 RUN 結果下面");
+  ok(tx.includes("本回合") && tx.includes("如果沒有") && tx.includes("擋住") && tx.includes("往下捲"), `文案：回想本回合方向、可能被擋住、結果欄可以往下捲 ${J(tx)}`);
+  ok(!/一定|都會|全部都/.test(tx), "文案沒有說「一定」會跟著洋流移動");
+  await ok1(pg);
+  const later = [];
+  for (let i = 0; i < 2; i++) { await l2run(pg, L2_SAFE); later.push(...await openTips(pg)); }
+  ok(!later.includes("tip-l2-look"), `之後的 RUN 不再出現 ${J(later)}`);
+  ok(errs.length === 0, `沒有頁面錯誤 ${errs.join(" ")}`);
+  await ctx.close();
+}
+{
+  // 洋流方向正確，但小船被礁石擋住：文案不會說「小船一定被推動」，而是請學生找擋住的原因
+  const { ctx, pg } = await open("2-1", { tips: true });
+  await openTips(pg);
+  await l2run(pg, L2_ENV_REEF);
+  const s = await snap(pg), tx = await coachText(pg);
+  const ship = await pg.evaluate(() => cellName(state.ship.x, state.ship.y));
+  ok(s.l2.envReef && !s.l2.stepReef && ship === "D6" && s.current === "tip-l2-look", `洋流往右但小船被礁石擋住（留在 D6）：顯示「預報與結果」${J({ l2: s.l2, ship })}`);
+  ok(tx.includes("如果沒有") && tx.includes("可能被什麼擋住"), "文案引導找出擋住的原因，不誤導成小船一定會移動");
+  ok(s.current !== "tip-l2-reef" && !s.queue.includes("tip-l2-reef"), "洋流造成的阻擋不會觸發「礁石的規則不一樣了」");
+  await ctx.close();
+}
+
+console.log("31. 礁石的規則不一樣了（L2-reef）：只在程式步驟撞礁時出現");
+{
+  const { ctx, pg, errs } = await open("2-1", { tips: true });
+  await openTips(pg);
+  let pausedShown = null;
+  await prog(pg, L2_STEP_REEF);
+  await runToEnd(pg, async () => { pausedShown = (await snap(pg)).visible; });
+  await pg.waitForTimeout(150);
+  const s = await snap(pg);
+  ok(pausedShown === false, "撞礁暫停時：教學卡不插話（暫停說明已經很完整）");
+  ok(s.l2.stepReef && !s.l2.envReef && s.current === "tip-l2-reef" && !s.queue.includes("tip-l2-look"), `程式步驟撞礁：RUN 結束後出現「礁石的規則不一樣了」；「預報與結果」延到下一次 RUN ${J({ l2: s.l2, q: s.queue })}`);
+  const tx = await coachText(pg);
+  ok(tx.includes("Level 1") && tx.includes("不會停止") && tx.includes("想一想"), `文案：對照 Level 1、引導問句 ${J(tx)}`);
+  ok(await pg.evaluate(() => /礁石/.test(document.getElementById("hint").textContent) || records.runHistory[0].steps.some(x => x.status === "warn")), "RUN 結果與執行紀錄照舊保留（遊戲判定不變）");
+  await ok1(pg);
+  await l2run(pg, L2_SAFE);
+  ok((await snap(pg)).current === "tip-l2-look", "下一次 RUN 結束：才出現「預報與結果」（不連續彈出）");
+  await ok1(pg);
+  await pg.evaluate(() => restartLevel()); await pg.waitForTimeout(100);
+  await l2run(pg, L2_STEP_REEF);
+  ok(!/^tip-l2-reef/.test((await snap(pg)).current || ""), "再撞礁：不再出現");
+  ok(errs.length === 0, `沒有頁面錯誤 ${errs.join(" ")}`);
+  await ctx.close();
+}
+{
+  const { ctx, pg } = await open("2-1", { tips: true });
+  await openTips(pg);
+  await l2run(pg, L2_OUT);
+  const s = await snap(pg);
+  ok(!s.l2.stepReef && s.current !== "tip-l2-reef" && !s.seen.includes("tip-l2-reef"), `開出地圖（條件不成立，但不是礁石）：不出現礁石說明 ${J(s.l2)}`);
+  await ctx.close();
+}
+{
+  // 事件來源：指令撞礁只增加 reefHits，洋流阻擋只增加 currentReefBlocks（引擎的結構化狀態）
+  const { ctx, pg } = await open("2-1", { tips: true });
+  await openTips(pg);
+  const c0 = await pg.evaluate(() => [state.reefHits, state.currentReefBlocks]);
+  await l2run(pg, L2_ENV_REEF); await openTips(pg);
+  const c1 = await pg.evaluate(() => [state.reefHits, state.currentReefBlocks]);
+  await pg.evaluate(() => restartLevel()); await pg.waitForTimeout(100);
+  const c2 = await pg.evaluate(() => [state.reefHits, state.currentReefBlocks]);
+  await l2run(pg, L2_STEP_REEF);
+  const c3 = await pg.evaluate(() => [state.reefHits, state.currentReefBlocks]);
+  ok(c1[0] === c0[0] && c1[1] === c0[1] + 1 && c3[0] === c2[0] + 1, `指令撞礁（reefHits ${c2[0]}→${c3[0]}）與洋流阻擋（currentReefBlocks ${c0[1]}→${c1[1]}）分開計算`);
+  await ctx.close();
+}
+
+console.log("32. 等待一回合（L2-wait、L2-wait2）");
+{
+  const { ctx, pg, errs } = await open("2-1", { tips: true });
+  await openTips(pg);
+  await l2run(pg, L2_SAFE);
+  const s1 = await snap(pg);
+  ok(s1.current === "tip-l2-look" && !s1.queue.includes("tip-l2-wait"), "第一次 RUN 後：只有「預報與結果」，不會接著彈出等待說明");
+  await ok1(pg); await pg.waitForTimeout(120);
+  ok(!(await snap(pg)).visible, "按「知道了」後沒有下一張卡");
+  await l2run(pg, L2_SAFE);
+  ok((await snap(pg)).current === "tip-l2-wait", "Level 2 第二次 RUN 結束、還沒等待過：出現「等待一回合」");
+  ok(await pg.evaluate(() => { const r = document.getElementById("coach-ring").getBoundingClientRect(), b = document.getElementById("btn-wait").getBoundingClientRect(); return !document.getElementById("coach-ring").hidden && r.left <= b.left && r.right >= b.right && r.top <= b.top && r.bottom >= b.bottom; }), "高亮框圍住「等待一回合」按鈕");
+  await ok1(pg);
+  // 等待：保留程式、算 1 回合
+  await prog(pg, ["forward", "turnLeft"]);
+  const before = await pg.evaluate(() => ({ turns: state.turns, waits: state.waitCount, prog: JSON.stringify(__T.programSpec()) }));
+  await pg.click("#btn-wait"); await pg.waitForTimeout(80);
+  ok((await snap(pg)).blocked === "wait-dlg" && !(await snap(pg)).visible, "等待確認視窗開著時，教學卡等待");
+  await pg.click("#wait-ok"); while (await pg.evaluate(() => running)) await pg.waitForTimeout(40); await pg.waitForTimeout(200);
+  const after = await pg.evaluate(() => ({ turns: state.turns, waits: state.waitCount, prog: JSON.stringify(__T.programSpec()) }));
+  ok(after.turns === before.turns + 1 && after.waits === before.waits + 1 && after.prog === before.prog, `等待：用掉 1 回合、程式保留沒有執行 ${J({ before, after })}`);
+  const s2 = await snap(pg), tx = await coachText(pg);
+  ok(s2.current === "tip-l2-wait2" && tx.includes("等待也會用掉一回合") && !/一定|比較快|更省/.test(tx), `第一次等待後：出現「等待之後」，不暗示等待一定比較好 ${J(tx)}`);
+  await ok1(pg); await doWait(pg);
+  ok(!(await snap(pg)).visible, "再等待：不再出現");
+  ok(errs.length === 0, `沒有頁面錯誤 ${errs.join(" ")}`);
+  await ctx.close();
+}
+{
+  const { ctx, pg } = await open("2-1", { tips: true });
+  await openTips(pg);
+  await doWait(pg); await openTips(pg);
+  await l2run(pg, L2_SAFE); await openTips(pg); await l2run(pg, L2_SAFE);
+  ok(!(await snap(pg)).seen.includes("tip-l2-wait"), "學生已經自己用過等待：不出現「等待一回合」說明");
+  await ctx.close();
+}
+
+console.log("33. 跳關、重新開始與教學回顧");
+{
+  // 4.5B-4 最終驗收：直接進入 2-3 → 只出現「洋流預報」；關掉後不立刻接著出現本關開場，
+  // 等學生在本關第一次 RUN（或等待）結束時才出現「兩回合一起想」；「預報與結果」再往後一次
+  const { ctx, pg, errs } = await open("2-3", { tips: true });
+  const s1 = await snap(pg);
+  ok(s1.current === "tip-l2-open" && s1.queue.length === 0 && s1.l2.deferOpen === "2-3" && !(await pg.isVisible("#tour")), `直接進入 2-3：只顯示「洋流預報」，本關開場延後（沒有排在後面）${J({ cur: s1.current, q: s1.queue, d: s1.l2.deferOpen })}`);
+  await prog(pg, L2_SAFE);
+  ok((await pg.evaluate(() => __T.programSpec().length)) === 2 && !(await pg.evaluate(() => document.getElementById("btn-run").disabled)), "提示卡顯示時可以加指令、RUN 沒有被鎖");
+  await ok1(pg); await pg.waitForTimeout(400);
+  ok(!(await snap(pg)).visible, "關掉「洋流預報」後：不會立刻接著出現第二張開場卡，學生可以先觀察、操作");
+  await runToEnd(pg); await pg.waitForTimeout(200);
+  let s2 = await snap(pg);
+  ok(s2.current === "tip-l2-3open" && !s2.queue.includes("tip-l2-look"), `本關第一次 RUN 結束：才出現「兩回合一起想」，同一次不再加「預報與結果」${J({ cur: s2.current, q: s2.queue })}`);
+  await ok1(pg); await pg.waitForTimeout(200);
+  ok(!(await snap(pg)).visible, "按「知道了」後沒有下一張卡");
+  await l2run(pg, L2_SAFE);
+  ok((await snap(pg)).current === "tip-l2-look", "下一次 RUN 結束：才出現「預報與結果」");
+  await ok1(pg); await l2run(pg, L2_SAFE);
+  ok((await snap(pg)).current === "tip-l2-wait", "再下一次：才出現「等待一回合」（一次回合結束最多一張）");
+  ok(errs.length === 0, `沒有頁面錯誤 ${errs.join(" ")}`);
+  await ctx.close();
+  const { ctx: c2, pg: p2 } = await open("2-3", { tips: true });
+  await ok1(p2); await doWait(p2);
+  ok((await snap(p2)).current === "tip-l2-3open" && !(await snap(p2)).queue.includes("tip-l2-wait2"), "延後的本關開場：第一次「等待」結束也可以（同一次不加「等待之後」）");
+  {
+    const { ctx: c4, pg: p4 } = await open("2-4", { tips: true });
+    const a4 = await snap(p4);
+    await ok1(p4); await p4.waitForTimeout(300);
+    const b4 = (await snap(p4)).visible;
+    await l2run(p4, L2_SAFE);
+    ok(a4.current === "tip-l2-open" && !b4 && (await snap(p4)).current === "tip-l2-think", "直接進入 2-4：先「洋流預報」，「思考提示」延到第一次 RUN 結束");
+    await c4.close();
+  }
+  await ok1(p2);
+  await p2.evaluate(() => restartLevel()); await p2.waitForTimeout(200);
+  ok(!(await snap(p2)).visible, "重新開始本關：開場卡不再出現");
+  const fp0 = await gameFp(p2), sn0 = J((await snap(p2)).seen);
+  await p2.click("#more-btn"); await p2.click("#menu-review");
+  const items = await p2.evaluate(() => [...document.querySelectorAll("#tut-review-list .tut-item")].map(b => b.dataset.tut));
+  ok(["tip-l2-open", "tip-l2-3open", "tip-l2-look", "tip-l2-wait"].every(x => items.includes(x)) && !items.includes("guide-1-4") && !items.includes("tip-limit"), `2-3 教學回顧：列出 Level 2 的說明；沒有迴圈教學與 Level 1 上限提示 ${J(items)}`);
+  await p2.click('#tut-review [data-tut="tip-l2-look"]'); await p2.waitForTimeout(60);
+  ok((await snap(p2)).review && (await coachText(p2)).includes("本回合"), "從回顧重看「預報與結果」");
+  await p2.click("#coach-ok"); await p2.waitForTimeout(60);
+  ok((await gameFp(p2)) === fp0 && J((await snap(p2)).seen) === sn0, "回顧不改遊戲狀態，也不改教學紀錄");
+  await p2.evaluate(() => SeaTutorial.reset()); await p2.waitForTimeout(100);
+  await p2.evaluate(() => switchLevel("2-1")); await p2.waitForTimeout(500);
+  ok((await snap(p2)).current === "tip-l2-open", "教師重設教學紀錄：開場卡可以再出現");
+  ok(errs.length === 0, `沒有頁面錯誤 ${errs.join(" ")}`);
+  await c2.close();
+}
+{
+  // 2-2 開場：已經看過指令撞礁說明 → 只講洋流把小船推向礁石
+  const { ctx, pg } = await open("2-1", { tips: true });
+  await openTips(pg); await l2run(pg, L2_STEP_REEF); await openTips(pg);
+  await pg.evaluate(() => switchLevel("2-2")); await pg.waitForTimeout(500);
+  const tx = await coachText(pg);
+  ok((await snap(pg)).current === "tip-l2-2open" && tx.includes("洋流把小船推向礁石") && !tx.includes("條件不成立"), `看過「礁石的規則不一樣了」後，2-2 開場用精簡版 ${J(tx)}`);
+  await ctx.close();
+  const { ctx: c2, pg: p2 } = await open("2-1", { tips: true });
+  await openTips(p2); await p2.evaluate(() => switchLevel("2-2")); await p2.waitForTimeout(500);
+  ok((await coachText(p2)) === (await p2.evaluate(() => LEVEL.intro[0].text.replace(/<[^>]+>/g, ""))), "沒看過：2-2 開場用完整版（和原本的開場相同）");
+  await c2.close();
+}
+
+console.log("34. Level 1 的提示不出現在 Level 2；Level 2 的提示也不出現在 Level 1、3");
+{
+  const { ctx, pg } = await open("2-1", { tips: true, guide: true });
+  await openTips(pg);
+  for (let i = 0; i < 6; i++) await btn(pg, "turnLeft");
+  await pg.waitForTimeout(150);
+  const s = await snap(pg);
+  ok(!s.seen.some(x => /^tip-(limit|pred)|^guide-1-4/.test(x)) && !/^tip-(limit|pred)/.test(s.current || ""), `Level 2 碰到上限、RUN：沒有 Level 1 的上限、預測、迴圈提示 ${J(s.seen)}`);
+  await ctx.close();
+  for (const lv of ["1-1", "3-1"]) {
+    const { ctx: c, pg: p } = await open(lv, { tips: true });
+    await openTips(p);
+    if (lv === "1-1") { await turnsOnly(p); await runToEnd(p); await p.waitForTimeout(150); }
+    else await doWait(p);   // 3-1：第一次預判作答前 RUN 是鎖住的，用等待一回合觸發回合結束
+    await openTips(p);
+    ok(!(await snap(p)).seen.some(x => x.startsWith("tip-l2")), `${lv}：RUN／等待後沒有 Level 2 的提示 ${J((await snap(p)).seen)}`);
+    await c.close();
+  }
+  const { ctx: c3, pg: p3 } = await open("3-1", { tips: true, keepTour: true });
+  ok(await p3.isVisible("#tour"), "3-1 開場仍是原本的導覽（Level 3 留到 4.5B-5）");
+  await c3.close();
+}
+
+console.log("35. 遊戲判定不變：同一組操作，教學開與關結果相同");
+{
+  const play = async tut => {
+    const { ctx, pg } = await open("2-1", { tut, tips: tut });
+    if (await pg.isVisible("#tour-skip")) await pg.click("#tour-skip");
+    for (let i = 0; i < 4; i++) { if (!tut) break; const s = await snap(pg); if (!s.visible) break; await ok1(pg); }
+    await l2run(pg, L2_ENV_REEF); await l2run(pg, L2_STEP_REEF); await doWait(pg); await l2run(pg, L2_OUT);
+    const r = await pg.evaluate(() => JSON.stringify({ state, runCount: records.runCount, hist: records.runHistory.map(h => h.wait ? "wait" : h.steps.map(x => x.status + x.reason)) }));
+    await ctx.close(); return r;
+  };
+  ok((await play(true)) === (await play(false)), "2-1：船、海廢、回合、等待次數、撞礁與洋流阻擋次數、執行紀錄完全相同");
+}
+
+console.log("36. 五種寬度：Level 2 提示不遮擋、捲動小、高亮框對準");
+for (const [w, h] of SIZES) {
+  const { ctx, pg, errs } = await open("2-1", { tips: true, vp: { width: w, height: h }, mobile: w <= 820 });
+  const res = [];
+  const chk = async (label, anchorSel, shot) => {
+    await pg.waitForTimeout(w <= 820 ? 700 : 300);
+    const s = await snap(pg); const L = await layoutCheck(pg, anchorSel);
+    const ring = await pg.evaluate(a => { const r = document.getElementById("coach-ring"), t = document.querySelector(a); if (r.hidden || !t) return 99; const x = r.getBoundingClientRect(), b = t.getBoundingClientRect();
+      return Math.max(Math.abs(x.left - (b.left - 4)), Math.abs(x.top - (b.top - 4)), Math.abs(x.right - (b.right + 4)), Math.abs(x.bottom - (b.bottom + 4))); }, anchorSel);
+    res.push({ label, cur: s.current, hits: L.hits, hscroll: L.hscroll, inView: L.inView, ring: Math.round(ring), mode: L.mode });
+    if (SHOTS && shot && [1366, 390].includes(w)) await pg.screenshot({ path: path.join(SHOTS, `4.5b4-${shot}-${w}.png`) });
+  };
+  await chk("open", ".current-banner", "open"); await ok1(pg);
+  const y0 = await pg.evaluate(() => scrollY);
+  await l2run(pg, L2_STEP_REEF); await chk("reef", "#hint", "reef"); await ok1(pg);
+  await l2run(pg, L2_SAFE); await chk("look", "#hint", "look"); await ok1(pg);
+  await l2run(pg, L2_SAFE); await chk("wait", "#btn-wait", "wait"); await ok1(pg);
+  await doWait(pg); await chk("wait2", "#hint", "wait2"); await ok1(pg);
+  await pg.evaluate(() => switchLevel("2-4")); await pg.waitForTimeout(500); await chk("think", "#rules-fold > summary", "think");
+  const bad = res.filter(r => !r.cur || r.hits.length || r.hscroll > 0 || !r.inView || r.ring > 2);
+  ok(res.length === 6 && bad.length === 0, `2-1／2-4 ${w}×${h}：6 張 Level 2 提示都沒有遮住標題、任務、預報、地圖、貨艙、圖例、指令卡、程式排列、RUN、等待、結果；完整可見；高亮框對準 ${bad.length ? J(bad) : J(res.map(r => r.label + ":" + r.mode))}`);
+  ok(errs.length === 0, `${w}：沒有頁面錯誤 ${errs.join(" ")}`);
+  await ctx.close();
+  // 捲動：和沒有提示的同一組操作比較
+  const scrollOf = async tips => { const { ctx: c, pg: p } = await open("2-1", { tips, vp: { width: w, height: h }, mobile: w <= 820 });
+    if (await p.isVisible("#tour-skip")) await p.click("#tour-skip"); if (tips) await openTips(p);
+    await prog(p, L2_SAFE); const a = await p.evaluate(() => scrollY); await runToEnd(p); await p.waitForTimeout(w <= 820 ? 700 : 300); const b = await p.evaluate(() => scrollY); await c.close(); return Math.round(b - a); };
+  const dTip = await scrollOf(true), dNo = await scrollOf(false);
+  ok(Math.abs(dTip - dNo) <= h * 0.5, `${w}：第一次 RUN 後「預報與結果」額外造成的捲動不大（${dTip - dNo}px；有提示 ${dTip}、沒有提示 ${dNo}）`);
+}
+
+console.log("37. Level 2 提示的文案");
+{
+  const { ctx, pg } = await open("2-1", { tips: true });
+  const tips = (await pg.evaluate(() => SeaTutorial.tipTexts())).filter(t => /^(洋流預報|提醒：礁石|兩回合|思考提示|礁石的規則|預報與結果|等待)/.test(t.title));
+  const extra = ["回合結束時，洋流把小船推向礁石，小船也會被擋住、留在原地。"];
+  const all = [...tips.flatMap(t => [t.title, t.text]), ...extra].filter(Boolean).map(x => x.replace(/<[^>]+>/g, ""));
+  const CMD = "(前進|後退|左轉|右轉|拾取|卸載|解纏)";
+  const leaks = all.filter(t => /[A-H]\s?[1-8](?![0-9])/.test(t) || /第\s*\d+\s*回合/.test(t) || new RegExp(`${CMD}\\s*(→|➜|>|，?再|然後|接著)\\s*${CMD}`).test(t)
+    || new RegExp(`${CMD}\\s*\\d+\\s*(次|格|步)|\\d+\\s*(次|格|步)\\s*${CMD}`).test(t) || /(抽牌|換牌|手牌|牌庫|補牌|洗牌|最多 5 張)/.test(t));
+  ok(tips.length === 8 && leaks.length === 0, `Level 2 提示 8 則：沒有座標、回合編號、指令順序或次數、舊用語 ${J(leaks)} ${tips.length}`);
+  ok(all.every(t => t.length <= 90), `每段 ≤ 90 字 ${J(all.map(t => t.length).filter(n => n > 90))}`);
+  ok(!all.some(t => /等待.*(一定|比較快|更省|才能)/.test(t)), "沒有暗示等待一定比較好");
   await ctx.close();
 }
 

@@ -2279,7 +2279,8 @@ restartLevel(`已切換到 ${LEVEL.name}。`);
 
   if (LEVEL.intro && !lv2.introShown[LEVEL.id]) {
     lv2.introShown[LEVEL.id] = true;
-    setTimeout(() => startTour(LEVEL.intro), 300);
+    // 階段 4.5B-4：教學層啟用時，2-1～2-3 的開場改由不鎖畫面的教學卡說明；停用時照舊播放原本的導覽
+    if (!(window.SeaTutorial && window.SeaTutorial.handlesLevelIntro(LEVEL.id))) setTimeout(() => startTour(LEVEL.intro), 300);
   }
   tutEmit("levelEnter", { id: LEVEL.id, via: "switch" });
 }

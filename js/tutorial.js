@@ -21,6 +21,8 @@
   // kind：info＝看完按按鈕；action＝等學生真的做到（done(facts) 成立就自動前進）；after＝主流程結束後、事情發生時才出現（when(facts)）
   const MOVES = ["forward", "backward", "turnLeft", "turnRight"];
   const LV1 = ["1-1", "1-2", "1-3", "1-4", "1-5"];
+  const LV2 = ["2-1", "2-2", "2-3", "2-4", "2-5"];
+  const L2_INTRO = ["2-1", "2-2", "2-3"];   // 4.5B-4：這幾關的鎖畫面開場改由教學卡負責（教學層啟用時）
   // 4.5B-2：Level 1-1 九步新手教學（4.5A 第 3 節＋第 11.2、11.3 節）
   const GUIDE11 = {
     id: "guide-1-1", level: "1-1", title: "Level 1-1 基本操作", reviewSub: "新手教學，可以一步一步看",
@@ -216,7 +218,8 @@
     if (moved) host.parentNode.insertBefore(card, host);
     const bp = boxParent(host), ps = bp ? getComputedStyle(bp).display : "", hs = getComputedStyle(host);
     card.style.order = /grid|flex/.test(ps) ? hs.order : "";
-    card.style.gridColumn = /grid/.test(ps) ? hs.gridColumn : "";
+    // 4.5B-4：任務說明裡（預報條、本關小提醒並排的格線）：提示卡獨佔一整列，不和預報條擠在同一格
+    card.style.gridColumn = /grid/.test(ps) ? (bp && bp.classList.contains("b-mission") ? "1 / -1" : hs.gridColumn) : "";
     return moved;
   }
   /** 嵌入在指定區塊的正後方（沿用它的 order 與欄位，畫面上緊接在它下面） */
@@ -483,6 +486,72 @@
         + (hasLoopEditor() ? "<br>迴圈本身算 1 個，裡面每個指令各 1 個；迴圈會做兩輪，但只算一次。" : "") },
   );
 
+  // ===== 4.5B-4：Level 2 的情境提示（洋流預報、礁石規則、等待一回合、思考提示） =====
+  // 只讀引擎的結構化狀態，不比對中文文字：
+  //   state.reefHits          ：程式步驟撞到礁石（引擎 move 事件 code "REEF"）才會增加
+  //   state.currentReefBlocks ：回合結束時洋流把小船推向礁石、被擋住（環境造成）才會增加
+  const l2 = { runs: 0, waited: false, reef0: 0, cur0: 0, stepReef: false, envReef: false, acted: false, ev: null, deferOpen: null };
+  const readState = k => { try { return (typeof state === "object" && state && state[k]) || 0; } catch (e) { return 0; } };
+  function l2Observe(name, data) {
+    const lv = levelId();
+    l2.ev = name;
+    if (name === "levelEnter" || name === "levelRestart") l2.acted = false;
+    if (name === "levelEnter" && l2.deferOpen !== lv) l2.deferOpen = null;
+    if (!LV2.includes(lv)) return;
+    if (name === "programChange" && (data.items || 0) > 0) l2.acted = true;
+    else if (name === "runStart") { l2.acted = true; l2.reef0 = readState("reefHits"); l2.cur0 = readState("currentReefBlocks"); }
+    else if (name === "runEnd") {
+      l2.runs++;
+      l2.stepReef = readState("reefHits") > l2.reef0;          // 這次 RUN 有指令撞礁（程式步驟條件不成立）
+      l2.envReef = readState("currentReefBlocks") > l2.cur0;   // 這次回合結束時洋流把小船推向礁石（環境阻擋）
+    } else if (name === "waitEnd") { l2.acted = true; l2.waited = true; }
+  }
+  const introOf = id => { try { return LEVELS[id].intro[0]; } catch (e) { return { title: "", text: "" }; } };
+  const pendingId = id => (current && current.def.id === id) || (suspended && suspended.def.id === id) || queue.some(q => q.def.id === id);
+  // 4.5B-4 最終驗收：直接跳到 2-2～2-4、還沒看過「洋流預報」時，進入只出現「洋流預報」；
+  // 本關開場延到學生在本關第一次 RUN 或等待結束時才出現，不在關掉第一張後立刻接著打斷操作。
+  const OPEN_BY_LV = { "2-2": "tip-l2-2open", "2-3": "tip-l2-3open", "2-4": "tip-l2-think" };
+  const openPending = () => Object.values(OPEN_BY_LV).some(pendingId);
+  const reefFirstNow = () => l2.stepReef && !mem.seen.has("tip-l2-reef");   // 這次回合結束要先說明指令撞礁
+  function openingWhen() {
+    const lv = levelId();
+    if (l2.ev === "levelEnter") {
+      if (pendingId("tip-l2-open")) { l2.deferOpen = lv; return false; }   // 這次進入先看「洋流預報」，本關開場延後
+      return true;
+    }
+    return l2.deferOpen === lv && !reefFirstNow();   // 延後的開場：本關第一次 RUN／等待結束（同一次有撞礁說明時再往後）
+  }
+  if (TIPS_ON) TUTORIALS.push(
+    { id: "tip-l2-open", builtin: true, levels: LV2, on: "levelEnter", anchor: ".current-banner", title: introOf("2-1").title || "洋流預報",
+      text: () => introOf("2-1").text },
+    { id: "tip-l2-2open", builtin: true, levels: ["2-2"], on: ["levelEnter", "runEnd", "waitEnd"], anchor: ".mapcard", title: introOf("2-2").title,
+      when: openingWhen,
+      // 已經在指令撞礁時看過「礁石的規則不一樣了」：只講洋流把小船推向礁石的情況，避免重複
+      text: () => mem.seen.has("tip-l2-reef") ? "回合結束時，洋流把小船推向礁石，小船也會被擋住、留在原地。" : introOf("2-2").text },
+    { id: "tip-l2-3open", builtin: true, levels: ["2-3"], on: ["levelEnter", "runEnd", "waitEnd"], anchor: ".current-banner", title: introOf("2-3").title,
+      when: openingWhen, text: () => introOf("2-3").text },
+    { id: "tip-l2-think", builtin: true, levels: ["2-4"], on: ["levelEnter", "runEnd", "waitEnd"], anchor: "#rules-fold > summary", title: "思考提示",
+      when: openingWhen, valid: () => visible($("rules-fold")),
+      text: "想不出來的時候，可以打開「<b>本關小提醒</b>」，裡面有思考提示。一次只看一層，先自己想想，再看下一層。" },
+    // 第一次「程式步驟」撞礁（不是洋流造成的阻擋）：RUN 結束後才說明（暫停時已有完整說明，不插話）
+    { id: "tip-l2-reef", builtin: true, levels: LV2, on: "runEnd", anchor: "#hint", inlineAfter: "#hint", title: "礁石的規則不一樣了",
+      when: () => l2.stepReef,
+      text: "和 Level 1 不一樣：在這裡撞到礁石，RUN <b>不會停止</b>。想一想：小船停在原格之後，後面的指令還會帶它到你想去的地方嗎？" },
+    // 第一次 RUN 結束：比較預報與結果（同一次 RUN 先出現撞礁說明時，延到下一次 RUN）
+    { id: "tip-l2-look", builtin: true, levels: LV2, on: "runEnd", anchor: "#hint", inlineAfter: "#hint", title: "預報與結果",
+      when: () => !reefFirstNow() && !pendingId("tip-l2-reef") && !openPending(),
+      text: "回想剛才的「本回合」洋流方向。小船和海廢都往那個方向移動了嗎？如果沒有，可能被什麼擋住了？結果欄可以往下捲，看完整說明。" },
+    // Level 2 第二次（以後）RUN 結束、還沒用過等待：介紹等待一回合（不和其他 RUN 後的說明連續出現）
+    { id: "tip-l2-wait", builtin: true, levels: LV2, on: "runEnd", anchor: "#btn-wait", title: "等待一回合",
+      when: () => l2.runs >= 2 && !l2.waited && mem.seen.has("tip-l2-look") && !pendingId("tip-l2-look") && !pendingId("tip-l2-reef")
+        && !reefFirstNow() && !openPending(),
+      valid: () => !l2.waited,
+      text: "不想移動時，可以按「<b>等待一回合</b>」。程式會保留、不執行，只有洋流推動一次，也算 1 回合。" },
+    { id: "tip-l2-wait2", builtin: true, levels: LV2, on: "waitEnd", anchor: "#hint", inlineAfter: "#hint", title: "等待之後",
+      when: () => !openPending(),
+      text: "看看等待後，小船和海廢的位置有什麼變化。和直接出發相比，等待有幫助嗎？別忘了，等待也會用掉一回合。" },
+  );
+
   // ----- 排隊與顯示時機 -----
   function flushSoon() { setTimeout(flush, 0); }
   function pending() { return queue.length > 0 || !!suspended || guideWant() >= 0; }
@@ -521,7 +590,7 @@
   function stopPoll() { if (pollTimer) { clearInterval(pollTimer); pollTimer = null; } }
 
   function matches(def, ev, data) {
-    if (def.on !== ev) return false;
+    if (![].concat(def.on).includes(ev)) return false;   // 4.5B-4：on 可以是一個或多個事件
     const lv = levelId();
     if (def.levels && def.levels !== "*" && !def.levels.includes(lv)) return false;
     try { return def.when ? !!def.when(data || {}) : true; } catch (e) { return false; }
@@ -556,6 +625,7 @@
         startGuide(guideFor(lv), "levelEnter");
       }
       guideObserve(name, data);
+      l2Observe(name, data);
       if (mem.enabled) for (const def of TUTORIALS) if (matches(def, name, data)) enqueue(def, data, name);
       flush();
     } catch (e) { if (TEST) console.error("[tutorial]", e); }
@@ -607,6 +677,7 @@
   function reset() {   // 只重設教學紀錄，不動遊戲進度、程式或關卡完成狀態
     mem.seen.clear(); queue = []; suspended = null;
     for (const gd of GUIDES) Object.assign(GS[gd.id], newState());
+    Object.assign(l2, { runs: 0, waited: false, stepReef: false, envReef: false, deferOpen: null });   // Level 2：重設後「第一次 RUN／等待」的提示可以再出現
     if (current) { current = null; hide(); }
     startGuide(guideFor(levelId()), "reset");   // 正在有引導的關卡：重設後立刻重新開始
     updateTeacherItems(true);
@@ -642,6 +713,8 @@
     handlesOnboarding: () => GUIDE_ON && mem.enabled,
     /** 1-4 第一次按「迴圈 ×2」：教學層啟用時由迴圈教學負責，舊的「第一次使用迴圈」提示不再同時出現 */
     handlesLoopTutorial: () => GUIDE_ON && mem.enabled,
+    // 4.5B-4：2-1～2-3 的鎖畫面開場改用不鎖畫面的教學卡（教學層與情境提示都啟用時）；停用時照舊播放原本的導覽
+    handlesLevelIntro: id => TIPS_ON && mem.enabled && L2_INTRO.includes(id),
     /** 登錄情境提示（4.5B-3～5 使用；測試也用它登錄測試提示） */
     register(defs) { for (const d of [].concat(defs)) { const i = TUTORIALS.findIndex(x => x.id === d.id); if (i >= 0) TUTORIALS[i] = d; else TUTORIALS.push(d); } },
     unregisterAll() { for (let i = TUTORIALS.length - 1; i >= 0; i--) if (!TUTORIALS[i].builtin) TUTORIALS.splice(i, 1); queue = []; suspended = null; if (current) { current = null; hide(); } },
@@ -659,7 +732,8 @@
         guide: { status: g.status, step: g.step + 1, showing: current && current.guide && !current.review ? current.guide.index + 1 : null, auto: g.auto.slice(),
           completed: g.completed.slice(), dismissed: g.dismissed.slice(), skippedAt: g.skippedAt, seenSteps: [...mem.seen].filter(x => x.startsWith(GUIDE11.id + ":")).map(x => +x.split(":")[1]).sort((a, b) => a - b), facts: { ...g.facts } },
         guides: Object.fromEntries(GUIDES.map(gd => { const st = GS[gd.id]; return [gd.id, { status: st.status, step: st.step + 1, auto: st.auto.slice(), completed: st.completed.slice(), dismissed: st.dismissed.slice(), skippedAt: st.skippedAt,
-          seenSteps: [...mem.seen].filter(x => x.startsWith(gd.id + ":")).map(x => +x.split(":")[1]).sort((a, b) => a - b), facts: { ...st.facts } }]; })) };
+          seenSteps: [...mem.seen].filter(x => x.startsWith(gd.id + ":")).map(x => +x.split(":")[1]).sort((a, b) => a - b), facts: { ...st.facts } }]; })),
+        l2: { ...l2 } };
     },
     log: () => eventLog.slice(),
   };
