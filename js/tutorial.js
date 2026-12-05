@@ -1,0 +1,666 @@
+// ===== 階段 4.5B：混合式教學層 =====
+// 4.5B-1：事件入口、排隊、提示卡、看過的紀錄、教學回顧、教師開關。
+// 4.5B-2：Level 1-1 九步新手教學（同一個流程 GUIDE11，不是九則獨立提示）。
+// 原則：
+//   1. 只讀取遊戲狀態（LEVEL、state、program、running…），絕不修改船、海廢、程式、回合、預判、紀錄或任何判定。
+//   2. 提示不寫進 #hint 提示區（測試基準會記錄提示區的標題與文字）。
+//   3. 教學紀錄只放在這次開啟的網頁記憶體裡（不用 localStorage、sessionStorage）。
+//   4. 自動化測試（window.__TEST_CONFIG 存在）預設關閉整個教學層；只有 __TEST_CONFIG.tutorials === true 才開啟。
+//      教學專屬測試若不想讓引導流程自動開始，可再加 __TEST_CONFIG.guide = false；不想出現正式情境提示，加 __TEST_CONFIG.tips = false。
+(function () {
+  "use strict";
+  const TEST = typeof window.__TEST_CONFIG === "object" && window.__TEST_CONFIG !== null;
+  const ACTIVE = !TEST || window.__TEST_CONFIG.tutorials === true;   // 測試中預設整個教學層不運作
+  const GUIDE_ON = ACTIVE && !(TEST && window.__TEST_CONFIG.guide === false);
+  const TIPS_ON = ACTIVE && !(TEST && window.__TEST_CONFIG.tips === false);   // 教學專屬測試的元件測試可以關掉正式情境提示
+
+  /** 情境提示登錄表：{ id, title, text, anchor?, levels?: ["1-4"] | "*", on: "事件名", when?(data) → bool } */
+  const TUTORIALS = [];
+
+  // ===== 引導流程（GUIDES）：同一套流程管理，每關最多一個 =====
+  // kind：info＝看完按按鈕；action＝等學生真的做到（done(facts) 成立就自動前進）；after＝主流程結束後、事情發生時才出現（when(facts)）
+  const MOVES = ["forward", "backward", "turnLeft", "turnRight"];
+  const LV1 = ["1-1", "1-2", "1-3", "1-4", "1-5"];
+  // 4.5B-2：Level 1-1 九步新手教學（4.5A 第 3 節＋第 11.2、11.3 節）
+  const GUIDE11 = {
+    id: "guide-1-1", level: "1-1", title: "Level 1-1 基本操作", reviewSub: "新手教學，可以一步一步看",
+    tag: (i, n) => `🧭 新手教學 ${i}／${n}`, tagAfter: "🧭 新手教學", reviewTag: "📘 教學回顧・基本操作", xLabel: "關閉並跳過新手教學",
+    note: "按 ✕ 或「跳過教學」會結束新手教學，之後仍可從「更多 → 教學回顧」重新查看。",
+    steps: [
+      { key: "welcome", kind: "info", anchor: ".b-mission", title: "歡迎來到 SEA SAVER！",
+        text: "這一關的任務是：把寶特瓶送到<b>回收區</b>。先跟著幾個小步驟，認識怎麼操作。", ok: "開始" },
+      { key: "ship", kind: "info", anchor: ".board .ship-img", title: "這是你的小船",
+        text: "<b>船頭朝哪裡</b>，「前進」就往哪裡走。小船只能用指令移動，不能直接拖。" },
+      { key: "addCmd", kind: "action", anchor: ".b-btncards", title: "加入一個指令", done: f => f.moveAdded,
+        text: "點<b>任何一張</b>移動指令（前進、後退、左轉、右轉），把它加入程式。", wait: "加入後會自動進到下一步。" },
+      { key: "program", kind: "info", anchor: ".prog", title: "看懂程式排列區",
+        text: "指令出現在<b>程式排列區</b>了！編號 1 會最先執行，接著是 2、3……每回合最多 <b>5 個單位</b>。想加更多指令也可以，排好再往下。" },
+      { key: "run", kind: "action", anchor: "#btn-run", title: "先想，再 RUN", done: f => f.runs > 0,
+        text: "按 RUN 之前，先在心裡走一遍：小船最後會停在哪一格？想好了就按 <b>RUN</b>。", wait: "RUN 結束後會自動進到下一步。" },
+      // 第 6 步：一律嵌入式，放在「RUN 結果」下面（不蓋住任務、地圖、小船、結果、程式排列與按鈕）
+      { key: "compare", kind: "info", anchor: "#pt-undo", title: "比較結果，再修改", inlineAfter: "#hint",
+        text: f => f && f.lastRunIssue
+          ? "剛剛有一步<b>沒有成功</b>。看看執行結果：那時小船在哪一格、船頭朝哪裡？<br>按「<b>復原</b>」把程式拿回來，再改改看。"
+          : "小船停的位置和你想的一樣嗎？<br>RUN 之後程式會清空。想修改的話，按「<b>復原</b>」把剛剛的程式拿回來，再調整你覺得要改的地方。" },
+      { key: "rightSide", kind: "info", anchor: "#btn-cards [data-btn=\"pickup\"]", title: "小船的右邊是作業側",
+        text: "拾取時，寶特瓶要在小船的<b>右邊相鄰格</b>。想一想：怎麼讓寶特瓶出現在小船的右邊？", ok: "自己試試看" },
+      { key: "pickupOk", kind: "after", when: f => f.pickupOk, anchor: ".b-cargo", title: "撿到了！",
+        text: "寶特瓶進了<b>貨艙</b>。貨艙最多放 2 個，裝好後要送到<b>回收區</b>。" },
+      { key: "unloadOk", kind: "after", when: f => f.unloadOk, anchor: ".board .dock-a", title: "送達！",
+        text: "卸載時，回收區也要在小船的<b>右邊</b>。繼續完成任務吧！" },
+    ],
+  };
+  // 4.5B-3：Level 1-4 迴圈 ×2 動手教學（4.5A 第 4.2 節＋第 11.4 節）。
+  //   「迴圈操作教學完成」只看操作事件（打開、放進 2 個移動、結束迴圈）；「有效迴圈」只讀引擎在 RUN 中的判定（runEnd.loops），不自己判斷。
+  // 迴圈的結果（4.5B-3 最終驗收）：完整的錯誤原因已經寫在上方的 RUN 結果裡，這裡不重複，只給引導問句
+  const LOOP_OK = "這次的迴圈<b>算數</b>！重複的路線交給迴圈，程式就變短了。";
+  const LOOP_NOT_YET = "這次的迴圈還沒有符合任務要求。看看上方的 RUN 結果，想一想：哪些指令<b>重複執行</b>了？小船每次都成功移動嗎？";
+  const LOOP_STOPPED = "RUN 在迴圈做完兩輪<b>之前</b>就停止了，所以迴圈沒有完整執行。看看上方的 RUN 結果，想一想：小船在哪一步停下來？那一步為什麼走不過去？";
+  const GUIDE14 = {
+    id: "guide-1-4", level: "1-4", title: "迴圈 ×2 的用法", reviewSub: "怎麼打開、放指令、結束迴圈",
+    tag: (i, n) => `🔁 迴圈教學 ${i}／${n}`, tagAfter: "🔁 迴圈教學", reviewTag: "📘 教學回顧・迴圈 ×2", xLabel: "關閉並跳過迴圈教學",
+    note: "按 ✕ 或「跳過教學」會結束迴圈教學，之後仍可從「更多 → 教學回顧」重新查看。",
+    steps: [
+      { key: "meet", kind: "info", anchor: "#btn-cards [data-btn=\"loop\"]", title: "新的指令：迴圈 ×2",
+        text: "<b>迴圈 ×2</b> 會把放在裡面的移動指令<b>重複做兩次</b>。這一關要成功使用 1 次迴圈。" },
+      { key: "open", kind: "action", anchor: "#btn-cards [data-btn=\"loop\"]", title: "打開迴圈", done: f => f.loopOpened,
+        text: "按「<b>迴圈 ×2</b>」，程式排列區會出現一個迴圈框。", wait: "打開後會自動進到下一步。" },
+      { key: "fill", kind: "action", anchor: "#program .bloop", title: "在迴圈裡放指令", done: f => f.loopFilled || f.loopClosed,
+        text: "把至少 <b>2 個移動指令</b>放進迴圈。<br>迴圈本身算 1 個單位，裡面每個指令各算 1 個，「結束迴圈」不算。", wait: "放好 2 個後會自動進到下一步。" },
+      { key: "close", kind: "action", anchor: ".loop-act[data-loopact=\"close\"]", title: "結束迴圈", done: f => f.loopClosed,
+        text: "放好了就按「<b>結束迴圈</b>」。迴圈外面還可以再加其他指令。", wait: "按下後會自動進到下一步。" },
+      { key: "think", kind: "info", anchor: "#program .bloop", title: "RUN 時會做兩輪",
+        text: "RUN 時，迴圈裡的指令會<b>做完一輪再做一輪</b>，但單位只算一次。小船最後會停在哪裡？" },
+      { key: "result", kind: "after", when: f => f.loopRuns > 0, anchor: "#hint", inlineAfter: "#hint", title: "迴圈的結果",
+        text: f => !f || f.lastLoop == null ? "RUN 之後，會告訴你這次的迴圈算不算數。"
+          : f.lastLoop.valid ? LOOP_OK : f.lastLoop.fatal ? LOOP_STOPPED : LOOP_NOT_YET,
+        lint: () => [LOOP_OK, LOOP_STOPPED, LOOP_NOT_YET] },
+      // 第一次不算數、之後才成功：再告訴學生一次（第一次就成功的話不需要這一步）
+      { key: "valid", kind: "after", when: f => f.loopValid, skipIf: f => f.firstLoopValid === true, anchor: "#hint", inlineAfter: "#hint", title: "迴圈算數了！",
+        text: "這次的迴圈<b>算數</b>了！你找到了可以重複的路線。" },
+    ],
+  };
+  const GUIDES = [GUIDE11, GUIDE14];
+  GUIDES.forEach(gd => { gd.mainEnd = gd.steps.findIndex(s => s.kind === "after"); if (gd.mainEnd < 0) gd.mainEnd = gd.steps.length; });
+  const guideFor = lv => GUIDES.find(gd => gd.level === lv) || null;
+  const MAIN_END = GUIDE11.mainEnd;
+  // 引導進行時，學生正在操作的地方也不要蓋住：程式排列、指令卡、地圖上的小船
+  // 4.5B-3 最終驗收：教學卡與情境提示都不遮住地圖、小船、貨艙與目前顯示的圖例
+  const MAP_AVOID = ["#board-stage", ".board .ship-img", ".b-cargo", "#map-bar", ".mapcard .legend", "#legend-fold"];
+  // 4.5B-3 最後驗收：也不遮住標題列（遊戲標題、關卡標籤）與任務說明
+  MAP_AVOID.push("header.top", ".b-mission");
+  const GUIDE_AVOID = ["#program", ".b-btncards"].concat(MAP_AVOID);
+  // 情境提示：另外不遮住程式排列區（含「本回合指令」與「已使用回合」）與指令卡
+  const TIP_AVOID = MAP_AVOID.concat(["section.prog", ".b-btncards"]);
+  const stepIdOf = (gd, i) => `${gd.id}:${i + 1}`;
+  const freshFacts = () => ({
+    // 1-1
+    moveAdded: false,       // 程式裡出現過任何移動指令
+    runs: 0,                // 在這一關 RUN 過幾次
+    lastRunIssue: false,    // 最近一次 RUN 有沒有暫停或重大錯誤
+    undoAfterRun: false,    // 已成功復原程式（把清空的程式拿回來）
+    modified: false,        // 復原後，真的改變了指令排列
+    reRun: false,           // 改過之後又 RUN 了一次（不是完成條件）
+    compareSeen: false,     // 已看過第 6 步「比較結果，再修改」
+    pickupOk: false, unloadOk: false,
+    // 1-4（迴圈）
+    loopOpened: false,      // 打開過迴圈
+    loopFilled: false,      // 迴圈框裡放了 2 個以上的移動指令
+    loopClosed: false,      // 關上了一個有 2 個以上指令的迴圈（＝迴圈操作教學完成）
+    loopRuns: 0,            // 有迴圈被執行的 RUN 次數
+    lastLoop: null,         // 最近一次執行的迴圈結果（引擎判定）：{ valid, notValid, fatal }
+    firstLoopValid: null,   // 第一次執行的迴圈是否算數（null＝還沒執行過）
+    loopValid: false,       // 曾經有一次迴圈算數（引擎判定）
+  });
+  const newState = () => ({ status: "idle", step: 0, facts: freshFacts(), auto: [], completed: [], dismissed: [], skippedAt: null, restoredSpec: null, runAfterModify: false });
+  const GS = Object.fromEntries(GUIDES.map(gd => [gd.id, newState()]));
+  const g = GS[GUIDE11.id];   // 1-1 的狀態（測試沿用）
+  // 三種紀錄分開：看過（mem.seen，實際顯示時）／完成（completed，學生按了繼續或真的做到）／跳過（status = "skipped"，skippedAt＝在第幾步跳過）
+  // status：idle（還沒開始）→ active（進行中）→ done（主流程完成）／skipped（跳過）→ complete（之後的步驟也結束）
+
+  // ----- 教學紀錄（只在這次開啟的網頁） -----
+  const mem = {
+    enabled: true,                 // 教師可以關閉自動提示
+    seen: new Set(),               // 已經「實際顯示過」的提示 id（含 guide-1-1:n）
+  };
+  let queue = [];                  // 排隊中的提示：{ def, level, data }
+  let current = null;              // 目前顯示中的提示：{ def, level, review, guide?: { index } }
+  let suspended = null;            // 被 RUN、視窗收起、還沒按「知道了」的情境提示（之後原樣再顯示，不重複記錄）
+  let pollTimer = null;
+
+  // ----- 讀取遊戲狀態（唯讀） -----
+  const $ = id => document.getElementById(id);
+  const visible = el => !!el && !el.hidden && el.offsetParent !== null;
+  const levelId = () => (typeof LEVEL === "object" && LEVEL ? LEVEL.id : null);
+  const isRunning = () => typeof running !== "undefined" && running;
+  const progNow = () => (typeof program !== "undefined" && Array.isArray(program) ? program : []);
+  /** 指令種類（沿用遊戲的 itemType；只讀） */
+  const typeOf = it => { try { return typeof itemType === "function" ? itemType(it) : it.type; } catch (e) { return null; } };
+  const progSpec = () => JSON.stringify(progNow().map(it => it.kind === "loop" ? ["loop", (it.body || []).map(typeOf)] : typeOf(it)));
+  const hasMove = () => progNow().some(it => it.kind === "loop" ? (it.body || []).length > 0 : MOVES.includes(typeOf(it)));
+  /** 目前不能顯示提示的情況：RUN／等待中、暫停等「繼續執行」、各種視窗、操作導覽、選單、不在遊戲畫面 */
+  function blocked() {
+    if (visible($("btn-continue"))) return "paused";   // 暫停也在 RUN 之中，先回報「暫停」
+    if (isRunning()) return "running";
+    const gs = $("game-screen"); if (!gs || gs.hidden) return "not-game";
+    if ($("tour") && !$("tour").hidden) return "tour";
+    for (const id of ["settle-dlg", "restart-dlg", "teacher-dlg", "wait-dlg", "tut-review"]) if ($(id) && !$(id).hidden) return id;
+    if ($("more-menu") && !$("more-menu").hidden) return "menu";
+    return null;
+  }
+
+  // ----- 提示卡元件 -----
+  let card, ring;
+  function buildDom() {
+    card = document.createElement("section");
+    card.className = "coach"; card.id = "coach"; card.hidden = true;
+    card.setAttribute("role", "region"); card.setAttribute("aria-label", "教學提示");
+    card.innerHTML = `<button type="button" class="coach-x" id="coach-x" aria-label="關閉提示">✕</button>
+      <p class="coach-tag" id="coach-tag">💡 小提示</p>
+      <h3 class="coach-title" id="coach-title"></h3>
+      <div class="coach-text" id="coach-text" aria-live="polite"></div>
+      <p class="coach-wait" id="coach-wait" hidden></p>
+      <div class="coach-actions" id="coach-actions"></div>
+      <p class="coach-note" id="coach-note" hidden></p>`;
+    document.body.appendChild(card);
+    ring = document.createElement("div");
+    ring.className = "coach-ring"; ring.id = "coach-ring"; ring.hidden = true; ring.setAttribute("aria-hidden", "true");
+    document.body.appendChild(ring);
+    $("coach-actions").addEventListener("click", e => { const b = e.target.closest("[data-act]"); if (b) onAct(b.dataset.act); });
+    $("coach-x").addEventListener("click", () => onAct("x"));
+    document.addEventListener("keydown", e => {
+      if (e.key !== "Escape" || card.hidden) return;
+      if (blocked()) return;   // 其他視窗開著時交給它們處理 Esc
+      if (e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
+      onAct("x");
+    });
+    window.addEventListener("resize", schedulePlace);
+    window.addEventListener("scroll", schedulePlace, true);
+    // 版面高度改變但沒有捲動時（例如 RUN 結束後上方區塊收起），高亮框與提示卡也要跟著重新定位
+    if (typeof ResizeObserver === "function") new ResizeObserver(schedulePlace).observe(document.body);
+  }
+
+  /** 不能被浮動提示卡蓋住的地方（看得見的才算）：操作按鈕、預判卡與鎖定說明、工具列，
+   *  以及「這次 RUN 的結果與錯誤原因」（#hint）、最新一筆展開的執行紀錄（歷史紀錄不全部列入） */
+  const PROTECT = ["#btn-run", "#btn-wait", "#btn-continue", "#btn-stop", "#pred-card", "#run-lock", ".prog-tools", "#cap-note", "#hint", "#history > details:first-child"];
+  function protectedRects(extra) {
+    const out = [];
+    for (const s of PROTECT.concat(extra || [])) document.querySelectorAll(s).forEach(el => { if (visible(el) && !foldedAway(el)) { const r = el.getBoundingClientRect(); if (r.width && r.height) out.push(r); } });
+    return out;
+  }
+  /** 收合中的圖例（<details> 沒有打開）只看得到標題列，裡面的內容不算「目前顯示」 */
+  const foldedAway = el => { const d = el.closest("details:not([open])"); return !!(d && d !== el && !el.closest("summary")); };
+  const overlap = (a, b) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
+  const isInline = () => innerWidth <= 860;   // 手機、平板直向：嵌入頁面，不浮動
+
+  function anchorEl(def) { return def && def.anchor ? document.querySelector(def.anchor) : null; }
+  /** 嵌入式提示要插在哪個區塊前面（由近到遠：RUN 那一排、預判卡位置、一般面板；找不到就放在地圖區最前面） */
+  function inlineHost(a) {
+    return (a && a.closest(".actions, #pred-slot, .box, section, .mapcard, .b-mission, .current-banner, .fold")) || document.querySelector(".mapcard") || document.querySelector(".game");
+  }
+  /** 實際排版的父層（跳過 display:contents 的外框） */
+  function boxParent(el) { let p = el.parentElement; while (p && getComputedStyle(p).display === "contents") p = p.parentElement; return p; }
+  /** 嵌入式：插在目標區塊正前方。父層是 grid／flex 時沿用目標的 order 與欄位，畫面上才會緊貼在目標前面 */
+  function placeInline(a) {
+    card.classList.add("inline"); card.classList.remove("floating");
+    card.style.left = card.style.top = "";
+    let host = inlineHost(a); if (!host || !host.parentNode) return;
+    // 地圖格子裡的目標（小船、回收區）：插在整個地圖區前面
+    if (host.closest && host.closest(".board")) host = host.closest(".mapcard") || host;
+    // 橫向 flex 裡（例如地圖下方的貨艙列）插進去會變成並排：改插在整列前面
+    for (let k = 0; k < 3; k++) {
+      const bp = boxParent(host), cs = bp && getComputedStyle(bp);
+      if (cs && /flex/.test(cs.display) && !/column/.test(cs.flexDirection) && bp.parentNode) host = bp; else break;
+    }
+    const moved = card.nextElementSibling !== host;
+    if (moved) host.parentNode.insertBefore(card, host);
+    const bp = boxParent(host), ps = bp ? getComputedStyle(bp).display : "", hs = getComputedStyle(host);
+    card.style.order = /grid|flex/.test(ps) ? hs.order : "";
+    card.style.gridColumn = /grid/.test(ps) ? hs.gridColumn : "";
+    return moved;
+  }
+  /** 嵌入在指定區塊的正後方（沿用它的 order 與欄位，畫面上緊接在它下面） */
+  function placeInlineAfter(el) {
+    card.classList.add("inline"); card.classList.remove("floating");
+    card.style.left = card.style.top = "";
+    const moved = card.previousElementSibling !== el;
+    if (moved) el.parentNode.insertBefore(card, el.nextSibling);
+    const bp = boxParent(el), ps = bp ? getComputedStyle(bp).display : "", hs = getComputedStyle(el);
+    card.style.order = /grid|flex/.test(ps) ? hs.order : "";
+    card.style.gridColumn = /grid/.test(ps) ? hs.gridColumn : "";
+    return moved;
+  }
+  /** 桌面版找不到安全的浮動位置時（4.5B-3 最後驗收）：
+   *  目標在右欄（RUN、預測卡、程式…）→ 嵌入在左欄「目前畫面上看得到的」第一個區塊前面。
+   *  這樣 RUN、預測卡不會被推動，提示卡也不必大幅捲動就看得到。目標在左欄時沿用原本的嵌入方式。 */
+  function placeInlineDesktop(a) {
+    const mc = document.querySelector(".game .main-col");
+    if (!mc || !a || mc.contains(a)) return placeInline(a);
+    if (card.parentNode === mc && card.classList.contains("inline")) {   // 已經在左欄而且看得到：不要跟著捲動跳來跳去
+      const c = card.getBoundingClientRect();
+      if (c.bottom > 0 && c.top < innerHeight) return false;
+    }
+    const kids = [...mc.children].filter(el => el !== card && visible(el) && el.getBoundingClientRect().height > 0);
+    const host = kids.find(el => el.getBoundingClientRect().top >= 0) || kids[kids.length - 1];
+    if (!host) return placeInline(a);
+    card.classList.add("inline"); card.classList.remove("floating");
+    card.style.left = card.style.top = "";
+    const moved = card.nextElementSibling !== host;
+    if (moved) mc.insertBefore(card, host);
+    const ps = getComputedStyle(mc).display, hs = getComputedStyle(host);
+    card.style.order = /grid|flex/.test(ps) ? hs.order : "";
+    card.style.gridColumn = /grid/.test(ps) ? hs.gridColumn : "";
+    return moved;
+  }
+  let placeQueued = false;
+  // 重新定位時改成嵌入式（或換了位置）：做一次幅度小的捲動，讓提示卡完整出現
+  function schedulePlace() { if (placeQueued || !card || card.hidden) return; placeQueued = true; requestAnimationFrame(() => { placeQueued = false; if (place() && current) gentleScroll(anchorEl(current.def)); }); }
+  // 先決定提示卡的位置，再畫高亮框：嵌入式會把版面往下推，高亮框要跟著目標最後的位置
+  function place() { const moved = placeCard(); drawRing(); return moved; }
+  function drawRing() {   // 高亮：只畫外框，pointer-events:none，不攔截任何操作
+    if (!current) return;
+    const a = anchorEl(current.def), ar = a && visible(a) ? a.getBoundingClientRect() : null;
+    if (ar && ar.width && ar.height) {
+      const pad = 4;
+      Object.assign(ring.style, { left: `${ar.left - pad}px`, top: `${ar.top - pad}px`, width: `${ar.width + pad * 2}px`, height: `${ar.height + pad * 2}px` });
+      ring.hidden = false;
+    } else ring.hidden = true;
+  }
+  function placeCard() {
+    if (!current) return;
+    const a = anchorEl(current.def);
+    const ar = a && visible(a) ? a.getBoundingClientRect() : null;
+    if (current.def.inlineAfter) {   // 指定嵌入在某個區塊後面（所有寬度）
+      const after = document.querySelector(current.def.inlineAfter);
+      if (after && visible(after)) return placeInlineAfter(after);
+    }
+    if (isInline()) return placeInline(a);
+    card.classList.add("floating"); card.classList.remove("inline");
+    card.style.order = card.style.gridColumn = "";
+    if (card.parentNode !== document.body) document.body.appendChild(card);
+    const m = 12, vw = document.documentElement.clientWidth, vh = innerHeight;
+    const pw = card.offsetWidth, ph = card.offsetHeight;
+    const prot = protectedRects(current.def.avoid || TIP_AVOID);
+    const fits = (l, t) => {
+      const r = { left: l, top: t, right: l + pw, bottom: t + ph };
+      if (l < m || t < m || r.right > vw - m || r.bottom > vh - m) return false;
+      if (ar && overlap(r, ar)) return false;
+      return !prot.some(p => overlap(r, p));
+    };
+    const cands = [];
+    if (ar) {
+      const cx = ar.left + ar.width / 2 - pw / 2, cy = ar.top + ar.height / 2 - ph / 2;
+      cands.push([cx, ar.bottom + m], [cx, ar.top - m - ph], [ar.right + m, cy], [ar.left - m - pw, cy],
+        [ar.left, ar.bottom + m], [ar.right - pw, ar.bottom + m], [ar.left, ar.top - m - ph], [ar.right - pw, ar.top - m - ph]);
+    }
+    // 退路：左欄（地圖欄）下方、左上、畫面左下角，最後才是右下角
+    const mc = document.querySelector(".game .main-col");
+    if (mc) { const r = mc.getBoundingClientRect(); cands.push([r.left + 8, Math.min(vh - ph - m, r.bottom - ph - 8)], [r.left + 8, Math.max(m, r.top + 8)]); }
+    cands.push([m, vh - ph - m], [m, m], [vw - pw - m, vh - ph - m], [vw - pw - m, m]);
+    const pick = cands.find(([l, t]) => fits(Math.round(l), Math.round(t)));
+    if (!pick) return placeInlineDesktop(a);   // 沒有安全的浮動位置：改用嵌入式，絕不蓋住按鈕與結果
+    card.style.left = `${Math.round(pick[0])}px`; card.style.top = `${Math.round(pick[1])}px`;
+    return false;
+  }
+  /** 嵌入式出現時的捲動：只做必要、幅度小的捲動 */
+  function gentleScroll(a) {
+    if (!card.classList.contains("inline")) {
+      if (a && visible(a)) { const r = a.getBoundingClientRect(); if (r.bottom < 0 || r.top > innerHeight) a.scrollIntoView({ block: "nearest" }); }
+      return;
+    }
+    const behavior = matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
+    const c = card.getBoundingClientRect(), r = a && visible(a) ? a.getBoundingClientRect() : c, m = 12, vh = innerHeight;
+    const cardIn = c.top >= m && c.bottom <= vh - m;
+    const top = Math.min(c.top, r.top), bottom = Math.max(c.bottom, r.bottom);
+    let dy = 0;
+    if (bottom - top <= vh - 2 * m) {   // 提示卡和目標放得下：讓兩者一起出現
+      if (bottom > vh - m) dy = bottom - vh + m;
+      if (top - dy < m) dy = top - m;
+    } else if (!cardIn) {                // 放不下：只讓提示卡完整出現（目標緊接在下面）
+      dy = c.bottom > vh - m ? c.bottom - vh + m : c.top - m;
+    }
+    // 提示卡已經看得到時，不做大於半個畫面的捲動（避免突兀）
+    if (cardIn && Math.abs(dy) > vh * 0.5) dy = 0;
+    if (Math.abs(dy) > 1) window.scrollBy({ top: dy, behavior });
+  }
+
+  function renderActions(acts) {
+    $("coach-actions").innerHTML = acts.map(x => `<button type="button" class="${x.primary ? "coach-ok" : "coach-sub"}" data-act="${x.act}"${x.primary ? ' id="coach-ok"' : ""}>${x.label}</button>`).join("");
+  }
+  function show(item, opts = {}) {
+    current = { def: item.def, level: item.level, review: !!opts.review, guide: opts.guide || null, data: item.data };
+    $("coach-tag").textContent = opts.tag || (opts.review ? "📘 教學回顧" : "💡 小提示");
+    $("coach-title").textContent = item.def.title || "";
+    $("coach-text").innerHTML = (typeof item.def.text === "function" ? item.def.text(item.data || null) : item.def.text) || "";
+    const w = $("coach-wait"); w.textContent = item.def.wait || ""; w.hidden = !item.def.wait;
+    const nt = $("coach-note"); nt.textContent = item.def.note || ""; nt.hidden = !item.def.note;
+    renderActions(opts.actions || [{ label: "知道了", act: "ok", primary: true }]);
+    $("coach-x").setAttribute("aria-label", opts.xLabel || "關閉提示");
+    $("coach-x").title = opts.xLabel || "關閉提示";
+    card.classList.toggle("is-guide", !!opts.guide);
+    card.hidden = false;
+    place();
+    // 「實際顯示」才記錄為看過；教學回顧、恢復顯示不改變紀錄
+    if (!opts.review && !opts.resume) mem.seen.add(item.def.id);
+    log("show", item.def.id, opts.review ? "review" : opts.resume ? "resume" : "auto");
+    gentleScroll(anchorEl(item.def));
+  }
+  function hide() { if (card) { card.hidden = true; ring.hidden = true; } }
+  function dismiss(how) {
+    if (!current) return;
+    log("dismiss", current.def.id, how);
+    current = null; hide();
+    flushSoon();
+  }
+
+  // ===== 引導流程管理（九步教學、迴圈教學共用） =====
+  function autoAdvance(gd) {
+    const st = GS[gd.id];
+    while (st.status === "active" && st.step < gd.mainEnd && gd.steps[st.step].kind === "action" && gd.steps[st.step].done(st.facts)) {
+      st.auto.push(st.step + 1); st.completed.push(st.step + 1); log("guide", gd.id + " auto", st.step + 1); st.step++;   // 學生已經做到：直接完成，不要求重做
+    }
+    if (st.status === "active" && st.step >= gd.mainEnd) { st.status = "done"; log("guide", gd.id + " status", "done"); }
+  }
+  /** 目前關卡的引導現在要顯示第幾步（0 起算）；沒有就回傳 -1 */
+  function guideWant() {
+    const gd = guideFor(levelId());
+    if (!gd || !GUIDE_ON || !mem.enabled) return -1;
+    const st = GS[gd.id];
+    if (st.status === "active") { autoAdvance(gd); if (st.status === "active") return st.step; }
+    if (st.status === "done" || st.status === "skipped") {
+      for (let i = gd.mainEnd; i < gd.steps.length; i++) {
+        const s = gd.steps[i];
+        // 之後的步驟要等學生按「知道了」或關閉才算結束；中途被 RUN、選單、回顧收起的話，之後會再出現
+        if (st.completed.includes(i + 1) || st.dismissed.includes(i + 1)) continue;
+        if (s.skipIf && s.skipIf(st.facts)) continue;   // 不需要這一步（不記成完成）
+        return s.when(st.facts) ? i : -1;                // 依序：前一步沒結束，後一步不會出現
+      }
+      st.status = "complete"; log("guide", gd.id + " status", "complete");
+    }
+    return -1;
+  }
+  function guideDef(gd, i, review) {
+    const s = gd.steps[i], st = GS[gd.id];
+    const text = typeof s.text === "function" ? s.text(review ? null : st.facts) : s.text;
+    return { id: stepIdOf(gd, i), title: s.title, text, anchor: s.anchor, wait: review ? "" : (s.kind === "action" ? s.wait : ""), avoid: GUIDE_AVOID, inlineAfter: s.inlineAfter || null,
+      note: !review && i < gd.mainEnd ? gd.note : "" };
+  }
+  function showGuide(gd, i) {
+    const s = gd.steps[i], main = i < gd.mainEnd;
+    const actions = s.kind === "action" ? [{ label: "跳過教學", act: "skip" }]
+      : main ? [{ label: "跳過教學", act: "skip" }, { label: s.ok || "知道了", act: "ok", primary: true }]
+      : [{ label: "知道了", act: "ok", primary: true }];
+    show({ def: guideDef(gd, i), level: gd.level }, { guide: { id: gd.id, index: i }, tag: main ? gd.tag(i + 1, gd.mainEnd) : gd.tagAfter, actions, xLabel: main ? gd.xLabel : "關閉提示" });
+    if (s.key === "compare") GS[gd.id].facts.compareSeen = true;
+  }
+  function showGuideReview(gd, i) {
+    const n = gd.steps.length;
+    const actions = [];
+    if (i > 0) actions.push({ label: "上一步", act: "prev" });
+    actions.push(i < n - 1 ? { label: "下一步", act: "next", primary: true } : { label: "看完了", act: "close", primary: true });
+    show({ def: guideDef(gd, i, true), level: levelId() }, { review: true, guide: { id: gd.id, index: i }, tag: `${gd.reviewTag} ${i + 1}／${n}`, actions, xLabel: "關閉教學回顧" });
+  }
+  function startGuide(gd, why) {
+    if (!gd || !GUIDE_ON || !mem.enabled || GS[gd.id].status !== "idle" || levelId() !== gd.level) return;
+    GS[gd.id].status = "active"; GS[gd.id].step = 0; log("guide", gd.id + " start", why);
+  }
+  function skipGuide(gd, how) {
+    const st = GS[gd.id];
+    if (st.status !== "active") return;
+    st.status = "skipped"; st.skippedAt = st.step + 1; log("guide", gd.id + " skip", how);   // 跳過不會把剩下的步驟記成完成
+  }
+  /** 學生操作 → 更新「做過的事」（只記錄目前關卡的引導；不論在哪一步、有沒有跳過都記錄） */
+  function guideObserve(name, data) {
+    const gd = guideFor(levelId());
+    if (!gd || !GUIDE_ON) return;
+    const st = GS[gd.id], f = st.facts;
+    if (name === "programChange") {
+      if (hasMove()) f.moveAdded = true;
+      if (st.restoredSpec !== null && progSpec() !== st.restoredSpec) f.modified = true;
+      const ol = typeof openLoop !== "undefined" ? openLoop : null;   // 正在編輯的迴圈（只讀）
+      if (ol && (ol.body || []).filter(b => MOVES.includes(typeOf(b))).length >= 2) f.loopFilled = true;
+    } else if (name === "undo") {
+      // 「成功復原程式」：把清空的程式拿回來（RUN 之後程式會清空）
+      if (data.before === 0 && data.after > 0 && f.runs > 0) { f.undoAfterRun = true; st.restoredSpec = progSpec(); }
+    } else if (name === "loopOpen") f.loopOpened = true;
+    else if (name === "loopClose") { if ((data.size || 0) >= 2) f.loopClosed = true; }
+    else if (name === "runStart") {
+      // 這次 RUN 用的是「改過的程式」嗎？在 RUN 開始時就決定（RUN 結束會清空程式，不能算成修改）
+      st.runAfterModify = f.modified; st.restoredSpec = null;
+    } else if (name === "runEnd") {
+      f.runs++;
+      f.lastRunIssue = !!data.fatal || (data.statuses || []).some(x => x !== "ok");
+      if (st.runAfterModify) f.reRun = true;
+      st.runAfterModify = false;
+      const loops = data.loops || [];   // 引擎在這次 RUN 中對每個迴圈的判定（只讀）
+      if (loops.length) {
+        const valid = loops.some(l => l.valid);
+        f.loopRuns++;
+        f.lastLoop = { valid, fatal: loops.some(l => l.result === "fatal"), notValid: (loops.find(l => !l.valid && l.notValid) || {}).notValid || null };
+        if (f.firstLoopValid === null) f.firstLoopValid = valid;
+        if (valid) f.loopValid = true;
+      }
+    } else if (name === "pickupOk") f.pickupOk = true;
+    else if (name === "unloadOk") f.unloadOk = true;
+  }
+
+  function onAct(act) {
+    if (!current) return;
+    const gref = current.guide, gd = gref ? GUIDES.find(x => x.id === gref.id) : null, gi = gref ? gref.index : null;
+    if (current.review && gd) {
+      if (act === "prev") return showGuideReview(gd, Math.max(0, gi - 1));
+      if (act === "next") return showGuideReview(gd, Math.min(gd.steps.length - 1, gi + 1));
+      return dismiss("review-" + act);
+    }
+    if (gd) {
+      const st = GS[gd.id], main = gi < gd.mainEnd;
+      if (act === "skip" || (act === "x" && main)) { skipGuide(gd, act); return dismiss("guide-skip"); }
+      if (act === "ok" && main && st.status === "active" && st.step === gi) { st.completed.push(gi + 1); st.step = gi + 1; autoAdvance(gd); }
+      if (!main && act === "ok" && !st.completed.includes(gi + 1)) st.completed.push(gi + 1);   // 之後的步驟：按了「知道了」＝完成
+      if (!main && act !== "ok" && !st.dismissed.includes(gi + 1)) st.dismissed.push(gi + 1);   // 按 ✕／Esc：關閉（不算完成，也不再出現）
+      return dismiss("guide-" + act);
+    }
+    dismiss(act);
+  }
+
+  // ===== 4.5B-3：Level 1 的情境提示（第一次真正需要時才出現；看過就不再自動出現） =====
+  const g11Active = () => GS[GUIDE11.id].status === "active";
+  const predCardOpen = () => { const c = $("pred-card"); if (!visible(c)) return false; try { const p = currentPrediction(); return !!(p && p.answer == null); } catch (e) { return false; } };
+  const hasLoopEditor = () => !!(typeof LEVEL === "object" && LEVEL && LEVEL.editor && LEVEL.editor.loop);
+  if (TIPS_ON) TUTORIALS.push(
+    { id: "tip-pred-first", builtin: true, levels: LV1, on: "predShown", anchor: "#pred-card", title: "小預測",
+      when: () => !g11Active(), valid: predCardOpen,   // 1-1：九步主教學結束或跳過後才出現；排隊時題目已經不在就作廢（下次出題再出現）
+      text: "RUN 之前先猜一猜結果。<b>猜錯不扣分</b>，也可以按「略過」。RUN 之後會告訴你實際結果。" },
+    { id: "tip-pred-result", builtin: true, levels: LV1, on: "predResult", anchor: "#pred-card", title: "預測和結果",
+      when: d => d.status === "answered" && !g11Active(), valid: () => visible($("pred-card")),
+      text: "和你想的一樣嗎？如果不一樣，找找看是<b>哪一步</b>和你想的不同。" },
+    { id: "tip-pred-program", builtin: true, levels: ["1-2"], on: "predShown", anchor: "#pred-card", title: "跟程式有關的預測",
+      when: () => mem.seen.has("tip-pred-first"), valid: predCardOpen,
+      text: "這一關的預測題，會在程式裡有「<b>卸載</b>」時出現。先看看自己的程式，再作答。" },
+    { id: "tip-limit", builtin: true, levels: LV1, on: "limitHit", anchor: "#prog-count", title: "每回合最多 5 個單位",
+      when: () => !g11Active(),
+      text: () => "「5 個單位」算的是<b>放進程式的指令</b>，不是 RUN 時走了幾步。可以先 RUN，或刪掉一個指令再加入。"
+        + (hasLoopEditor() ? "<br>迴圈本身算 1 個，裡面每個指令各 1 個；迴圈會做兩輪，但只算一次。" : "") },
+  );
+
+  // ----- 排隊與顯示時機 -----
+  function flushSoon() { setTimeout(flush, 0); }
+  function pending() { return queue.length > 0 || !!suspended || guideWant() >= 0; }
+  function flush() {
+    if (!ACTIVE || !card) return;
+    const why = blocked();
+    if (current && !card.hidden) {
+      if (why) {
+        // RUN、暫停、視窗、選單出現：先收起。情境提示之後原樣再顯示；九步教學之後依進度重新決定；回顧直接結束
+        if (!current.review && !current.guide) suspended = current;   // 含原本的 data
+        current = null; hide();
+      } else if (current.guide && !current.review) {
+        const w = guideWant(), gd = guideFor(levelId());
+        if (gd && gd.id === current.guide.id && w === current.guide.index) { if (place()) gentleScroll(anchorEl(current.def)); return; }
+        current = null; hide();
+      } else { place(); return; }
+    }
+    if (why) { if (pending()) ensurePoll(); return; }
+    const w = guideWant();
+    if (w >= 0) { showGuide(guideFor(levelId()), w); return; }   // 引導流程優先於其他提示
+    const lv = levelId();
+    if (suspended) { const s = suspended; suspended = null; if (s.level === lv && stillValid(s.def)) { show({ def: s.def, level: s.level, data: s.data }, { resume: true }); return; } }
+    queue = queue.filter(q => q.level === lv);
+    let next = queue.shift();
+    // 排隊時情況已經改變（例如預測題已經不在畫面上）：這次作廢，不記為看過，下次需要時再出現
+    // 事件可能比畫面更新早一點發出（例如預測卡還沒畫出來）：第一次不成立先等下一輪，第二次仍不成立才作廢
+    while (next && !stillValid(next.def)) {
+      if (!next.retried) { next.retried = true; queue.unshift(next); setTimeout(flush, 50); return; }
+      log("drop", next.def.id, "invalid"); next = queue.shift();
+    }
+    if (next) show(next);
+    if (queue.length) ensurePoll(); else stopPoll();
+  }
+  function stillValid(def) { try { return def.valid ? !!def.valid() : true; } catch (e) { return false; } }
+  function ensurePoll() { if (!pollTimer) pollTimer = setInterval(() => { if (!pending() && !(current && blocked())) stopPoll(); flush(); }, 300); }
+  function stopPoll() { if (pollTimer) { clearInterval(pollTimer); pollTimer = null; } }
+
+  function matches(def, ev, data) {
+    if (def.on !== ev) return false;
+    const lv = levelId();
+    if (def.levels && def.levels !== "*" && !def.levels.includes(lv)) return false;
+    try { return def.when ? !!def.when(data || {}) : true; } catch (e) { return false; }
+  }
+  function enqueue(def, data, ev) {
+    const lv = levelId();
+    if (mem.seen.has(def.id)) return false;
+    if (current && current.def.id === def.id) return false;
+    if (suspended && suspended.def.id === def.id) return false;
+    if (queue.some(q => q.def.id === def.id)) return false;   // 連續或重複觸發只排一次
+    queue.push({ def, level: lv, data });
+    log("queue", def.id, ev);
+    return true;
+  }
+
+  // ----- 事件入口 -----
+  const LOG_MAX = 300;
+  const eventLog = [];
+  function log(kind, a, b) { eventLog.push({ t: Math.round(performance.now()), kind, a, b }); if (eventLog.length > LOG_MAX) eventLog.shift(); }
+  function emit(name, data) {
+    if (!ACTIVE) return;
+    data = data || {};
+    try {
+      log("event", name, data.id);
+      // 生命週期：重新開始本關、切換關卡 → 清除不適用的佇列（看過的紀錄、九步教學進度保留）
+      if (name === "levelRestart") { queue = []; suspended = null; if (current && !current.review) { current = null; hide(); } }
+      if (name === "levelEnter") {
+        const lv = levelId();
+        queue = queue.filter(q => q.level === lv);
+        if (suspended && suspended.level !== lv) suspended = null;
+        if (current && current.level !== lv) { current = null; hide(); }
+        startGuide(guideFor(lv), "levelEnter");
+      }
+      guideObserve(name, data);
+      if (mem.enabled) for (const def of TUTORIALS) if (matches(def, name, data)) enqueue(def, data, name);
+      flush();
+    } catch (e) { if (TEST) console.error("[tutorial]", e); }
+  }
+
+  // ----- 教學回顧 -----
+  function reviewItems() {
+    const lv = levelId();
+    const here = TUTORIALS.filter(d => d.levels === "*" || !d.levels || d.levels.includes(lv));
+    const learned = TUTORIALS.filter(d => !here.includes(d) && mem.seen.has(d.id));
+    return { here, learned };
+  }
+  function renderReview() {
+    const { here, learned } = reviewItems();
+    const li = d => `<li><button type="button" class="tut-item" data-tut="${d.id}">${d.title}${mem.seen.has(d.id) ? "" : " <small>（還沒出現過）</small>"}</button></li>`;
+    const gli = gd => `<li><button type="button" class="tut-item" data-tut="${gd.id}">${gd.title} <small>${gd.reviewSub}</small></button></li>`;
+    // 引導流程各一個入口（不直接列出每一步）：1-1 基本操作一定有；迴圈教學在有迴圈的關卡（1-4、1-5、Level 3），或已經看過時出現
+    const loopGuide = hasLoopEditor() || [...mem.seen].some(x => x.startsWith(GUIDE14.id + ":")) ? gli(GUIDE14) : "";
+    $("tut-review-list").innerHTML = gli(GUIDE11) + loopGuide
+      + `<li><button type="button" class="tut-item" data-tut="__tour">畫面導覽 <small>和「操作說明」相同</small></button></li>`
+      + (here.length ? `<li class="tut-h">本關的提示</li>${here.map(li).join("")}` : `<li class="tut-empty">本關目前沒有其他提示。</li>`)
+      + (learned.length ? `<li class="tut-h">已學過的功能</li>${learned.map(li).join("")}` : "");
+  }
+  function openReview() {
+    if (isRunning()) return;
+    if (typeof setMenu === "function") setMenu(false);
+    if (current) { current = null; hide(); }
+    renderReview();
+    $("tut-review").hidden = false;
+    setTimeout(() => { const b = $("tut-review").querySelector(".tut-item"); if (b) b.focus(); }, 0);
+  }
+  function closeReview() { $("tut-review").hidden = true; const mb = $("more-btn"); if (mb) mb.focus(); flushSoon(); }
+  function replay(id) {
+    $("tut-review").hidden = true;
+    if (id === "__tour") { if (typeof startTour === "function") startTour(); return; }
+    const gd = GUIDES.find(x => x.id === id);
+    if (gd) { showGuideReview(gd, 0); return; }
+    const def = TUTORIALS.find(d => d.id === id); if (!def) return;
+    show({ def, level: levelId() }, { review: true });
+  }
+
+  // ----- 教師控制 -----
+  function setEnabled(on) {
+    mem.enabled = !!on;
+    if (!mem.enabled) { queue = []; suspended = null; if (current && !current.review) { current = null; hide(); } }
+    updateTeacherItems();
+    flushSoon();
+  }
+  function reset() {   // 只重設教學紀錄，不動遊戲進度、程式或關卡完成狀態
+    mem.seen.clear(); queue = []; suspended = null;
+    for (const gd of GUIDES) Object.assign(GS[gd.id], newState());
+    if (current) { current = null; hide(); }
+    startGuide(guideFor(levelId()), "reset");   // 正在有引導的關卡：重設後立刻重新開始
+    updateTeacherItems(true);
+    flushSoon();
+  }
+  function updateTeacherItems(justReset) {
+    const t = $("menu-tut-toggle"), r = $("menu-tut-reset");
+    if (t) { t.childNodes[0].nodeValue = mem.enabled ? "教學提示：開" : "教學提示：關"; t.querySelector("small").textContent = mem.enabled ? "按一下關閉自動提示" : "按一下開啟自動提示"; t.setAttribute("aria-pressed", String(mem.enabled)); }
+    if (r) r.querySelector("small").textContent = justReset ? "已重設，提示會再出現一次" : "讓看過的提示可以再出現";
+  }
+
+  function wire() {
+    buildDom();
+    const rv = $("menu-review"); if (rv) rv.addEventListener("click", openReview);
+    const t = $("menu-tut-toggle"); if (t) t.addEventListener("click", () => setEnabled(!mem.enabled));
+    const r = $("menu-tut-reset"); if (r) r.addEventListener("click", reset);
+    const dlg = $("tut-review");
+    if (dlg) {
+      $("tut-review-close").addEventListener("click", closeReview);
+      dlg.addEventListener("click", e => { if (e.target === dlg) closeReview(); const b = e.target.closest("[data-tut]"); if (b) replay(b.dataset.tut); });
+      document.addEventListener("keydown", e => { if (e.key === "Escape" && !dlg.hidden) { e.stopPropagation(); closeReview(); } });
+    }
+    // 結算視窗、重新開始確認、選單等關閉後，再檢查一次要不要顯示
+    document.addEventListener("click", () => { if (pending() || current) flushSoon(); }, true);
+    updateTeacherItems();
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", wire); else wire();
+
+  window.SeaTutorial = {
+    active: ACTIVE,
+    emit,
+    /** 第一次進入 1-1 時，由九步教學取代舊的自動操作導覽（教學層停用時回傳 false，沿用舊導覽） */
+    handlesOnboarding: () => GUIDE_ON && mem.enabled,
+    /** 1-4 第一次按「迴圈 ×2」：教學層啟用時由迴圈教學負責，舊的「第一次使用迴圈」提示不再同時出現 */
+    handlesLoopTutorial: () => GUIDE_ON && mem.enabled,
+    /** 登錄情境提示（4.5B-3～5 使用；測試也用它登錄測試提示） */
+    register(defs) { for (const d of [].concat(defs)) { const i = TUTORIALS.findIndex(x => x.id === d.id); if (i >= 0) TUTORIALS[i] = d; else TUTORIALS.push(d); } },
+    unregisterAll() { for (let i = TUTORIALS.length - 1; i >= 0; i--) if (!TUTORIALS[i].builtin) TUTORIALS.splice(i, 1); queue = []; suspended = null; if (current) { current = null; hide(); } },
+    openReview, closeReview, replay, setEnabled, reset, dismiss: () => dismiss("api"), act: onAct,
+    /** 九步教學的文字（測試檢查是否洩漏路線） */
+    guideTexts: (id = GUIDE11.id) => { const gd = GUIDES.find(x => x.id === id); const T = s => typeof s.text === "function" ? s.text : () => s.text;
+      return gd.steps.map(s => ({ key: s.key, title: s.title, text: T(s)(null), textIssue: s.key === "compare" ? T(s)({ lastRunIssue: true }) : "", variants: s.lint ? s.lint() : [], wait: s.wait || "", ok: s.ok || "" })); },
+    /** 正式情境提示的文字（測試檢查是否洩漏路線） */
+    tipTexts: () => TUTORIALS.filter(d => d.builtin).map(d => ({ id: d.id, title: d.title, text: typeof d.text === "function" ? d.text() : d.text })),
+    /** 唯讀快照（測試與除錯用） */
+    snapshot() {
+      return { active: ACTIVE, enabled: mem.enabled, seen: [...mem.seen], queue: queue.map(q => q.def.id), current: current && current.def.id,
+        review: !!(current && current.review), suspended: suspended && suspended.def.id, blocked: blocked(), visible: !!(card && !card.hidden),
+        mode: card && card.classList.contains("inline") ? "inline" : "floating",
+        guide: { status: g.status, step: g.step + 1, showing: current && current.guide && !current.review ? current.guide.index + 1 : null, auto: g.auto.slice(),
+          completed: g.completed.slice(), dismissed: g.dismissed.slice(), skippedAt: g.skippedAt, seenSteps: [...mem.seen].filter(x => x.startsWith(GUIDE11.id + ":")).map(x => +x.split(":")[1]).sort((a, b) => a - b), facts: { ...g.facts } },
+        guides: Object.fromEntries(GUIDES.map(gd => { const st = GS[gd.id]; return [gd.id, { status: st.status, step: st.step + 1, auto: st.auto.slice(), completed: st.completed.slice(), dismissed: st.dismissed.slice(), skippedAt: st.skippedAt,
+          seenSteps: [...mem.seen].filter(x => x.startsWith(gd.id + ":")).map(x => +x.split(":")[1]).sort((a, b) => a - b), facts: { ...st.facts } }]; })) };
+    },
+    log: () => eventLog.slice(),
+  };
+})();

@@ -9,7 +9,7 @@ import crypto from "node:crypto";
 import { fileURLToPath } from "node:url";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const files = ["css/style.css", "js/levels.js", "js/engine.js", "js/script.js"];
+const files = ["css/style.css", "js/levels.js", "js/engine.js", "js/script.js", "js/tutorial.js"];
 const h = crypto.createHash("sha1");
 for (const f of files) h.update(fs.readFileSync(path.join(root, f)));
 const v = h.digest("hex").slice(0, 10);

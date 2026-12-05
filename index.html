@@ -4,7 +4,7 @@
 
 
 
-  <link rel="stylesheet" href="css/style.css?v=3920389c96">
+  <link rel="stylesheet" href="css/style.css?v=80c0956251">
 </head><body>
 <title>SEA SAVER｜海洋思考與問題解決挑戰</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -74,7 +74,10 @@
         <div class="more-menu" id="more-menu" role="menu" hidden>
           <button type="button" role="menuitem" id="menu-levels">關卡選擇<small>回到闖關地圖</small></button>
           <button type="button" role="menuitem" id="menu-tour">操作說明<small>重新看一次基本操作</small></button>
+          <button type="button" role="menuitem" id="menu-review">教學回顧<small>重新看本關與學過的提示</small></button>
           <button type="button" role="menuitem" id="menu-restart">重新開始本關<small id="menu-restart-sub">從 Level 1-1 第一步重新玩</small></button>
+          <button type="button" role="menuitem" id="menu-tut-toggle" class="teacher-only" aria-pressed="true">教學提示：開<small>按一下關閉自動提示</small></button>
+          <button type="button" role="menuitem" id="menu-tut-reset" class="teacher-only">重設教學紀錄<small>讓看過的提示可以再出現</small></button>
           <button type="button" role="menuitem" id="menu-teacher">教師入口<small id="menu-teacher-sub">輸入教師碼以開啟完整關卡</small></button>
         </div>
       </div>
@@ -393,6 +396,15 @@
 </div>
 
 <!-- Level 2：等待一回合：確認視窗 -->
+<!-- 階段 4.5B-1：教學回顧（只顯示說明與高亮，不改遊戲狀態） -->
+<div class="dlg-back" id="tut-review" hidden>
+  <div class="dlg tut-review" role="dialog" aria-modal="true" aria-labelledby="tut-review-title">
+    <h2 id="tut-review-title">教學回顧</h2>
+    <p class="muted" style="margin:-4px 0 10px">選一個想再看一次的說明。</p>
+    <ul class="tut-list" id="tut-review-list"></ul>
+    <div class="dlg-actions"><button type="button" class="dlg-cancel" id="tut-review-close">關閉</button></div>
+  </div>
+</div>
 <div class="dlg-back" id="wait-dlg" hidden>
   <div class="dlg" role="dialog" aria-modal="true" aria-labelledby="wait-title" aria-describedby="wait-desc">
     <h2 id="wait-title">等待一回合</h2>
@@ -487,7 +499,8 @@
 
 
 
-  <script src="js/levels.js?v=3920389c96"></script>
-  <script src="js/engine.js?v=3920389c96"></script>
-  <script src="js/script.js?v=3920389c96"></script>
+  <script src="js/levels.js?v=80c0956251"></script>
+  <script src="js/engine.js?v=80c0956251"></script>
+  <script src="js/script.js?v=80c0956251"></script>
+  <script src="js/tutorial.js?v=80c0956251"></script>
 </body></html>

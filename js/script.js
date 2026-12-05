@@ -350,6 +350,7 @@ async function applyCurrentUpdate(ph) {
   if (!lv2.tips.entangle && flow.entangles.length) { lv2.tips.entangle = true; notes.push("🪢 塑膠袋碰到礁石纏住了！它不會再漂移，要先用「解纏」才能拾取。"); }
   if (!lv2.tips.split && flow.splits.length) { lv2.tips.split = true; notes.push("🫧 聚集撞上礁石後拆開了：塑膠袋纏在礁石上，另一個海廢留在原格。"); }
   perfMark("applyCurrentUpdate（含動畫）", perfT0);
+  tutEmit("envEvent", { phase: "current", turn: state.turns, entangles: flow.entangles.length, splits: flow.splits.length, clusters: flow.clusters.length, reefBlocks: flow.blocks.filter(bk => bk.reason === "reef").length, ship: flow.ship ? flow.ship.event : null });
   return { flow, notes, shipNotes: flow.ship ? shipDriftNotes(flow.ship, cur) : [], shipEvent: flow.ship ? flow.ship.event : null };
 }
 
@@ -399,6 +400,7 @@ async function applyWindStep(ph) {
   board.classList.remove("flowing"); banner.classList.remove("updating");
   if (flow.entangles.length) notes.push("🪢 風把塑膠袋推向礁石，形成了纏繞。");
   if (flow.splits.length) notes.push("🫧 風使含塑膠袋的聚集撞上礁石並拆分。");
+  tutEmit("envEvent", { phase: "wind", turn: state.turns, entangles: flow.entangles.length, splits: flow.splits.length, clusters: flow.clusters.length });
   return notes;
 }
 /**
@@ -616,6 +618,8 @@ const lv2 = {
   tutorPos: 0,                                      // 前三次教學型預判進行到第幾個
 };   // 1-4 第一次使用迴圈的提示是否已出現（重新開始本關時重設）
 let running = false;
+/** 階段 4.5B-1：把遊戲事件通知教學層（js/tutorial.js）。教學層只讀取狀態；這裡出錯也不會影響遊戲 */
+function tutEmit(name, data) { try { if (window.SeaTutorial) window.SeaTutorial.emit(name, data || {}); } catch (e) { /* 教學層錯誤不影響遊戲 */ } }
 let swapMode = false;
 let swapSel = new Set();
 
@@ -838,6 +842,7 @@ function refuseFullCard() {
   note.textContent = `這回合最多 ${cmdLimit()} 張。可以先 RUN，或刪掉一張再加入。`; note.hidden = false;
   clearTimeout(refuseFullCard.t); refuseFullCard.t = setTimeout(() => { note.hidden = true; }, 3500);
   fullHintAt = Date.now();
+  tutEmit("limitHit", { limit: cmdLimit() });
 }
 /** 階段 4.2：編輯器的簡短原因（不加入時顯示；和「已滿」提示同一個位置，幾秒後自動收起） */
 function editorNote(title, msg) {
@@ -854,12 +859,14 @@ function setLoopOpen(i, open) {
   if (!open) {
     if (!openLoop) return;
     if (!openLoop.body.length) { editorNote("迴圈還是空的", "迴圈裡還沒有指令。請放入 2 個以上的移動指令，或選取迴圈後按「刪除」。"); return; }
-    const one = openLoop.body.length === 1;
+    const one = openLoop.body.length === 1, closed = openLoop;
     openLoop = null;
+    tutEmit("loopClose", { size: closed.body.length, moves: closed.body.length });
     showHint("", "迴圈已結束", one ? "迴圈裡只有 1 個指令。可以執行，但放 2 個以上的移動指令，才能真正重複一段路線。" : "迴圈結束了。後面加入的指令會放在迴圈外面。");
   } else {
     const it = program[i]; if (!it || it.kind !== "loop") return;
     openLoop = it; selIdx = null;
+    tutEmit("loopOpen", { index: i, reopen: true });
     showHint("", "繼續編輯迴圈", "點移動指令會放進這個迴圈，放好後按「結束迴圈」。");
   }
   clearSimCache(); renderCards();
@@ -882,7 +889,9 @@ function addButtonCard(type) {
     openLoop = { kind: "loop", id, body: [] };
     program.push(openLoop);
     selIdx = null; invalidatePendingPrediction();
-    if (LEVEL.loopTutorial && !loopTutorialShown) {   // 1-4：第一次使用迴圈的一次性提示（沿用原文字）
+    tutEmit("loopOpen", { index: program.length - 1, reopen: false });
+    // 1-4：第一次使用迴圈的一次性提示（沿用原文字）。階段 4.5B-3：教學層啟用時由迴圈教學負責，避免新舊提示同時出現
+    if (LEVEL.loopTutorial && !loopTutorialShown && !(window.SeaTutorial && window.SeaTutorial.handlesLoopTutorial())) {
       loopTutorialShown = true;
       showHint("", "第一次使用迴圈", `迴圈可以把一段「重複的移動」執行兩次。<br>試著找找地圖上有沒有重複的路徑。<br><small>操作方式：點【迴圈 ×2】→ 放入移動卡 → 點【結束迴圈】</small>${LEVEL.requireLoop ? `<br><small>${LOOP_RULE_TEXT}</small>` : ""}`);
     } else showHint("", "迴圈 ×2", "迴圈開好了。接著點 <b>2 個以上</b>的移動指令（前進、後退、左轉、右轉）放進迴圈，放好後按「結束迴圈」。");
@@ -914,9 +923,11 @@ function editProgram(op) {
     const u = undoStack.pop(); if (!u) return;
     // 防護：復原紀錄一定來自不超過上限的程式；萬一超過（例如上限改變），這筆不套用
     if (cardCount(u.program) > cmdLimit()) { clearSimCache(); renderCards(); return; }
+    const beforeN = program.length;
     program = cloneProgram(u.program); selIdx = u.sel;
     openLoop = u.open >= 0 && program[u.open] && program[u.open].kind === "loop" ? program[u.open] : null;
     if (!selExists()) selIdx = null;
+    tutEmit("undo", { before: beforeN, after: program.length });   // 階段 4.5B-2：復原成功（程式已換回），只通知教學層
   } else if (op === "clear") {
     if (!program.length) return;
     pushUndo(); program = []; selIdx = null; openLoop = null;
@@ -1055,6 +1066,7 @@ async function waitOneTurn() {
   clearSimCache();
   renderBoard();   // 洋流預報換到下一回合
   renderCards(); renderMissionStatus();
+  tutEmit("waitEnd", { turn: state.turns });
 }
 /** 依關卡的輸入方式安排版面：Level 2 把程式排列區與提示移到右側操作欄；其他關卡放回原位 */
 const SPLIT_LAYOUT_ALL = true;   // 階段 3.4b：false 時 Level 1、3 回到原本版面（classic）
@@ -1101,7 +1113,8 @@ function waitForContinue() {
   return new Promise(resolve => {
     const btn = document.getElementById("btn-continue");
     btn.hidden = false;
-    continueResolver = () => { btn.hidden = true; continueResolver = null; document.body.classList.remove("l2-paused"); resolve(); };
+    tutEmit("runPause", {});
+    continueResolver = () => { btn.hidden = true; continueResolver = null; document.body.classList.remove("l2-paused"); tutEmit("runResume", {}); resolve(); };
     if (isSplitLayout()) {
       // split 版面（3.4b 起三個等級）：「繼續執行」在操作列，原因在下方固定高度的結果欄。兩者都看得到就不捲動；看不到時只平順捲到剛好看得到
       document.body.classList.add("l2-paused");
@@ -1151,6 +1164,7 @@ async function runProgram() {
   state.turns++;   // 按下 RUN 就算 1 回合（中途重大錯誤或條件不成立也一樣）
   renderTurns();
   renderPrediction();
+  tutEmit("runStart", { turn: state.turns, hasPrediction: !!pred });
   openLoop = null;   // RUN 時自動結束迴圈編輯
   const submitted = program.slice();
   // Level 2：大量指令時自動加快每一步的節奏（30 個以上逐步縮短，最快 1/4），避免一次 RUN 等太久
@@ -1166,6 +1180,7 @@ async function runProgram() {
   let loopEndIncomplete = false;
   const runNotes = [];         // Level 2 一次性提示
   const loopNotes = [];        // 階段 4.3B：本次 RUN 不算任務迴圈的原因
+  const loopResults = [];      // 階段 4.5B-3：本次 RUN 每個迴圈的引擎判定（只轉交給教學層讀取，不影響遊戲）
   let predFrom = pred && pred.targetId != null && pred.targetId !== "ship" ? (w => w ? cellName(w[0], w[1]) : null)(state.bottles.find(w => w.id === pred.targetId)) : null;
   renderControls();
   if (isBtnMode()) { const b = document.getElementById("btn-stop"); b.hidden = false; b.disabled = false; b.textContent = "⏹ 停止執行"; }
@@ -1259,6 +1274,7 @@ async function runProgram() {
         right: { cell: isInsideMap(cell.x, cell.y) ? cellName(cell.x, cell.y) : "地圖外", content },
         cargo: `${cargo}→${state.cargo.length}` });
       if (r.ok) {
+        tutEmit(`${type}Ok`, { step: n, cluster: !!r.cluster });   // pickupOk / unloadOk / untangleOk（動作已完成、狀態已更新）
         if (calmHints) runNotes.push(`✔ ${CMD_LABEL[type]}：${r.msg}`);   // Level 2：成功結果留到本回合結束一起顯示
         else showHint("ok", `${CMD_LABEL[type]}成功`, `第 ${n} 步：${r.msg}`);
         await sleep(ms(STEP_MS.after + 150));
@@ -1278,6 +1294,7 @@ async function runProgram() {
     },
     async loopEnd(e) {
       const { i, n, item } = e;
+      loopResults.push({ result: e.result || null, valid: !!e.valid, notValid: e.notValid || null });
       if (e.result === "empty") {
         marks[i] = "warn"; reasons[i] = "迴圈是空的"; R();
         steps.push({ n, label: ACTION_LABEL.loop, status: "warn", reason: "迴圈裡沒有移動卡，沒有重複任何動作。", ...posNow() });
@@ -1344,6 +1361,7 @@ async function runProgram() {
       fog: !!environmentForTurn(state.turns).fog,
       predicted: answered ? pred.answer : null, actual, match: answered ? pred.answer === actual : null };
     records.predictions.push(prediction);
+    tutEmit("predResult", { no: prediction.no, status: prediction.status, match: prediction.match, fog: !!prediction.fog, kind: prediction.kind });
     if (pred.tutor != null) lv2.tutorPos = pred.tutor + 1;   // 教學型預判往下一個
     pendingPrediction = null;
   }
@@ -1405,6 +1423,8 @@ async function runProgram() {
     // 完成任務時，所有畫面更新之後一定打開結算視窗（就算前面的畫面更新出錯也一樣）
     if (justCompleted) openSettlement();
     else if (isFreePlayRun) showHint("ok", "自由操作", "這次是自由操作紀錄，不會改變正式任務結果。");
+    tutEmit("runEnd", { no, turn: state.turns, fatal: !!fatal, completed: justCompleted, statuses: steps.map(st => st.status), loopsValid: !!state.loopsValid, loops: loopResults });
+    if (justCompleted) tutEmit("levelComplete", { id: LEVEL.id });
     perfMark("一次完整 RUN（含動畫）", perfT0);
     if (perfOn()) { console.log(`[效能] 第 ${records.runCount} 次 RUN 後`); perfReport(); }
   }
@@ -1643,6 +1663,7 @@ function answerPrediction(answer) {
   if (answer === null) { p.cell = null; p.dir = null; }   // 「改一下」：清掉 1-5 的草稿
   renderPrediction();
   if (predType().pickOnMap) renderBoard();
+  tutEmit("predAnswered", { answer, skipped: answer === "skip" });
 }
 function renderPrediction() {
   const perfT0 = performance.now();
@@ -1716,6 +1737,7 @@ function renderPrediction() {
     const r = card.getBoundingClientRect();
     if (document.getElementById("tour").hidden && (r.bottom > innerHeight || r.top < 0)) card.scrollIntoView({ block: "nearest", behavior: reduceMotion ? "auto" : "smooth" });
   }
+  if (qKey && qKey !== lastPredGlow) tutEmit("predShown", { runNo: p.runNo, targetId: p.targetId ?? null, locked: firstPredictionLocked() });
   lastPredGlow = qKey;
   if (LEVEL.predLockFirst) document.getElementById("btn-run").disabled = !canRun();
   updateRunLock();
@@ -1922,6 +1944,7 @@ function renderTurns() {
 function renderCards(added = []) {
   renderProgram(); renderControls(added);
   if (LEVEL.predTrigger && !running) { renderPrediction(); renderBoard(); }   // 程式內容改變 → 重新判斷要不要出預判
+  if (!running) tutEmit("programChange", { items: program.length, units: cardCount(program), loopOpen: !!openLoop });
 }
 
 document.getElementById("hand").addEventListener("click", e => { const b = e.target.closest("button.card"); if (b) onHandClick(Number(b.dataset.id)); });
@@ -2190,6 +2213,7 @@ function renderGuide() {
 }
 function restartLevel(msg) {
   if (running) return;                               // RUN 執行中不能中斷
+  tutEmit("levelRestart", { id: LEVEL.id });         // 階段 4.5B-1：先清掉教學佇列，再重設（重設過程中的畫面更新不會帶出舊提示）
   Object.assign(state, createInitialState());        // 船回起點、海廢、貨艙、任務進度、完成狀態
   clearSimCache();                                   // 重新開始／切換關卡：模擬暫存全部作廢
   firstPickupTutorialDone = false;                  // 第一個任務提示重新出現
@@ -2212,7 +2236,7 @@ const restartDlg = document.getElementById("restart-dlg");
 function setMenu(open) {
   moreMenu.hidden = !open;
   moreBtn.setAttribute("aria-expanded", String(open));
-  if (open) { document.getElementById("menu-restart").disabled = running; document.getElementById("menu-tour").disabled = running; }
+  if (open) { document.getElementById("menu-restart").disabled = running; document.getElementById("menu-tour").disabled = running; const rv = document.getElementById("menu-review"); if (rv) rv.disabled = running; }
 }
 let pendingLevel = null;   // 切換關卡時借用同一個確認視窗
 function openRestartDialog() {
@@ -2257,6 +2281,7 @@ restartLevel(`已切換到 ${LEVEL.name}。`);
     lv2.introShown[LEVEL.id] = true;
     setTimeout(() => startTour(LEVEL.intro), 300);
   }
+  tutEmit("levelEnter", { id: LEVEL.id, via: "switch" });
 }
 const levelSelect = document.getElementById("level-select");
 levelSelect.addEventListener("change", () => {
@@ -2416,8 +2441,10 @@ function enterSelectedLevel(id) {
   setMainScreen("game");
   if (LEVEL.id === "1-1" && !onboardingShown) {
     onboardingShown = true;
-    setTimeout(() => startTour(), 350);
+    // 階段 4.5B-2：教學層啟用時，第一次進入 1-1 改由九步新手教學引導；舊導覽仍可從「更多 → 操作說明」打開
+    if (!(window.SeaTutorial && window.SeaTutorial.handlesOnboarding())) setTimeout(() => startTour(), 350);
   }
+  tutEmit("levelEnter", { id: LEVEL.id, via: "enter" });
 }
 document.getElementById("home-start").addEventListener("click", () => setMainScreen("levels"));
 document.getElementById("level-home").addEventListener("click", () => setMainScreen("home"));

@@ -2004,3 +2004,39 @@ body[data-layout="split"][data-input="buttons"]:has(.pred-card.inline) .run-lock
     body[data-layout="split"][data-input="buttons"][data-pred-inline="1"] .bcard{max-width:70px}
   }
 }
+
+/* ===== 階段 4.5B-1：教學提示卡（js/tutorial.js）=====
+   不鎖畫面：高亮只畫外框（pointer-events:none），不加遮罩；提示卡只佔自己的位置。
+   ≥861px 浮動在目標旁邊（避開 RUN、等待、繼續、停止、預判卡等）；≤860px 嵌入頁面流中，不浮動。 */
+.coach{box-sizing:border-box;background:var(--paper);color:var(--ink);border:2.5px solid var(--ink);border-radius:14px;box-shadow:0 4px 0 var(--ink);padding:12px 14px 12px;font-family:var(--f-body);line-height:1.6;position:relative}
+.coach[hidden]{display:none}
+.coach.floating{position:fixed;z-index:55;width:min(320px,calc(100vw - 24px))}
+.coach.inline{width:auto;margin:0 0 10px}
+.coach-tag{margin:0 0 2px;font-size:12px;font-weight:700;color:var(--ink-soft)}
+.coach-title{margin:0 30px 4px 0;font-family:var(--f-display);font-weight:400;font-size:17px;line-height:1.35}
+.coach-text{font-size:14px}
+.coach-text p{margin:0 0 6px}
+.coach-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;align-items:center;gap:8px;margin-top:8px}
+.coach-ok{font:inherit;font-weight:700;background:var(--sun);color:var(--sun-ink);border:2px solid var(--ink);border-radius:10px;padding:6px 16px;min-height:44px;min-width:88px;cursor:pointer;box-shadow:0 2px 0 var(--ink)}
+.coach-x{position:absolute;top:4px;right:4px;width:44px;height:44px;border:0;background:transparent;color:var(--ink);font-size:18px;border-radius:10px;cursor:pointer}
+.coach-x:hover{background:var(--panel)}
+.coach-sub{font:inherit;font-weight:700;background:#fff;color:var(--ink);border:2px solid var(--line);border-radius:10px;padding:6px 12px;min-height:44px;min-width:44px;cursor:pointer}
+.coach-sub:hover{border-color:var(--ink)}
+.coach-sub:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+.coach-wait{margin:6px 0 0;font-size:13px;color:var(--ink-soft)}
+.coach-wait[hidden]{display:none}
+.coach-note{margin:8px 0 0;font-size:12px;line-height:1.5;color:var(--ink-soft)}
+.coach-note[hidden]{display:none}
+.coach.is-guide .coach-tag{color:var(--ink)}
+.coach-ok:focus-visible,.coach-x:focus-visible,.tut-item:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+.coach-ring{position:fixed;z-index:54;pointer-events:none;border:3px solid var(--sun);border-radius:14px;box-shadow:0 0 0 4px rgba(255,176,46,.28);transition:left .18s ease,top .18s ease,width .18s ease,height .18s ease}
+.coach-ring[hidden]{display:none}
+.tut-review{max-width:420px}
+.tut-list{list-style:none;margin:0 0 14px;padding:0;max-height:min(60vh,420px);overflow:auto}
+.tut-list .tut-h{font-weight:700;font-size:13px;color:var(--ink-soft);margin:10px 0 4px}
+.tut-list .tut-empty{font-size:13px;color:var(--ink-soft);margin:8px 0}
+.tut-item{font:inherit;font-weight:700;width:100%;text-align:left;background:var(--panel);color:var(--ink);border:2px solid var(--line);border-radius:10px;padding:8px 10px;margin:0 0 6px;min-height:44px;cursor:pointer}
+.tut-item small{font-weight:400;color:var(--ink-soft)}
+.tut-item:hover{border-color:var(--ink)}
+#tut-review .dlg-cancel{min-height:44px}
+@media (prefers-reduced-motion: reduce){.coach-ring{transition:none}}
