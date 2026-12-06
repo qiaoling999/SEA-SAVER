@@ -1794,6 +1794,136 @@ console.log("48. Level 1、2 的提示與教學回顧不受影響");
   await ctx.close();
 }
 
+// ══════════ 4.5B-6：錯誤文案與必要資訊 ══════════
+const STALE_RE = /抽牌|手牌|牌庫|補牌|洗牌|棄牌|換牌|最多\s*\d+\s*張|\d+\s*張(指令|卡|移動卡)?|沒有新的工具/;
+const visibleText = pg => pg.evaluate(() => document.body.innerText);
+
+console.log("49. 指令單位說明與迴圈計算一致");
+for (const lv of ["1-1", "1-4", "2-1", "3-1", "3-4"]) {
+  const { ctx, pg } = await open(lv, { tut: false });
+  const loop = await pg.evaluate(() => editorHas("loop"));
+  // 剛好 5 個單位：迴圈（1）＋裡面 2 個（2）＋外面 2 個（2）；沒有迴圈的關卡用 5 個指令
+  await pg.evaluate(x => __T.buildProgram(x), loop ? [{ loop: ["forward", "forward"] }, "turnLeft", "turnRight"] : ["forward", "turnLeft", "turnRight", "forward", "turnLeft"]);
+  const units = await pg.evaluate(() => cardCount(program));
+  await pg.click('#btn-cards [data-btn="turnLeft"]').catch(() => {}); await pg.waitForTimeout(150);
+  const hint = await pg.evaluate(() => document.getElementById("hint").innerText + "\n" + document.getElementById("cap-note").innerText);
+  ok(units === 5 && hint.includes("最多 5 個指令單位") && !STALE_RE.test(hint) && (loop ? hint.includes("迴圈本身算 1 個") && hint.includes("「結束迴圈」不算") : !hint.includes("迴圈")), `${lv}：上限說明用「指令單位」${loop ? "，並說明迴圈怎麼算" : ""}（實際 ${units} 個單位）${J(hint.slice(0, 160))}`);
+  await pg.click("#more-btn"); await pg.click("#menu-tour"); await pg.waitForTimeout(200);
+  const steps = [];
+  for (let i = 0; i < 10 && await pg.isVisible("#tour"); i++) { steps.push(await pg.evaluate(() => document.getElementById("tour").innerText)); if (await pg.isVisible("#tour-next")) await pg.click("#tour-next"); else break; await pg.waitForTimeout(100); }
+  const tt = steps.join("\n");
+  ok(tt.includes("每回合最多 5 個指令單位") && !STALE_RE.test(tt) && (loop ? tt.includes("迴圈本身算 1 個") : true), `${lv}：操作說明的程式排列區用「指令單位」${loop ? "，含迴圈計算" : ""}`);
+  await ctx.close();
+}
+{
+  // 操作說明的內容符合各 Level 的規則
+  const tourOf = async lv => { const { ctx, pg } = await open(lv, { tut: false }); await pg.click("#more-btn"); await pg.click("#menu-tour"); await pg.waitForTimeout(200);
+    const out = []; for (let i = 0; i < 10 && await pg.isVisible("#tour"); i++) { out.push(await pg.evaluate(() => document.getElementById("tour").innerText)); if (await pg.isVisible("#tour-next")) await pg.click("#tour-next"); else break; await pg.waitForTimeout(100); } await ctx.close(); return out.join("\n"); };
+  const t1 = await tourOf("1-1"), t2 = await tourOf("2-1"), t3 = await tourOf("3-1");
+  ok(!t1.includes("洋流") && !t1.includes("等待一回合"), "Level 1 操作說明：不提洋流、不介紹等待一回合");
+  ok(t2.includes("小船和海廢會被洋流推動") && t2.includes("只有洋流推動"), "Level 2 操作說明：小船和海廢一起被洋流推動");
+  ok(t3.includes("小船不會被推動") && t3.includes("洋流和風") && !t3.includes("小船和海廢會被洋流推動") && !/只有洋流推動[^海]/.test(t3), `Level 3 操作說明：先洋流再風、小船不會被推動（不再沿用 Level 2 的說法）`);
+}
+
+console.log("50. Level 3 預判說明包含洋流與風；Level 1、2 依各自機制");
+for (const lv of ["3-1", "3-2", "3-3", "3-4", "3-5"]) {
+  const { ctx, pg } = await open(lv, { tut: false });
+  await pg.evaluate(x => __T.buildProgram(x), ["forward", "turnLeft"]); await pg.waitForTimeout(250);
+  const has = await pg.isVisible("#pred-card") && await pg.evaluate(() => { const p = currentPrediction(); return !!(p && p.answer == null); });
+  const why = has ? await pg.evaluate(() => document.querySelector("#pred-card .pred-why").innerText) : "";
+  ok(!has || (why.includes("洋流和風") && why.includes("哪一格")), `${lv}：預判說明「程式執行後，再受到洋流和風的影響，最後會在哪一格」${J(why)}`);
+  if (has) {
+    const cell = await pg.evaluate(() => { const s = simulateTurn(); const p = currentPrediction(); const f = s.final.bottles.find(b => b[0] === p.targetId); return f ? cellName(f[1], f[2]) : null; });   // 測試用：用引擎既有的模擬取得實際答案（遊戲本身不重新模擬）
+    if (cell) { await pg.click(`#board .cell[aria-label="${cell}"]`); await pg.waitForTimeout(120); }
+    await runToEnd(pg); await pg.waitForTimeout(200);
+    const res = await pg.evaluate(() => document.getElementById("pred-card").innerText);
+    ok(res.includes("環境前：") && res.includes("環境後：") && res.includes("洋流和風") && !res.includes("洋流前：") && !res.includes("洋流後："), `${lv}：預判結果用「環境前／環境後」（兩個位置：洋流和風之前、之後）${J(res.slice(0, 200))}`);
+  }
+  await ctx.close();
+}
+{
+  const { ctx, pg } = await open("1-2", { tut: false });
+  const why = await pg.evaluate(() => { const c = document.getElementById("pred-card"); return c ? c.innerText : ""; });
+  ok(!why.includes("風"), "Level 1：預測卡沒有套用 Level 3 的「洋流和風」文案");
+  await ctx.close();
+  const { ctx: c2, pg: p2 } = await open("2-1", { tut: false });
+  ok(!(await p2.isVisible("#pred-card")), "Level 2：維持沒有預判題（不加入 Level 3 的文案）");
+  await c2.close();
+}
+
+console.log("51. 預判卡：目標、作答方式、略過、第一次鎖定說明在五種寬度完整可讀");
+for (const [w, h] of SIZES) {
+  for (const lv of ["3-1", "3-3"]) {
+    const { ctx, pg } = await open(lv, { tut: false, vp: { width: w, height: h }, mobile: w <= 820 });
+    if (lv === "3-3") { await doWait(pg); }
+    await pg.evaluate(x => __T.buildProgram(x), ["forward", "turnLeft"]); await pg.waitForTimeout(300);
+    await pg.locator("#pred-card").scrollIntoViewIfNeeded(); await pg.waitForTimeout(150);
+    const r = await pg.evaluate(() => {
+      const card = document.getElementById("pred-card"), cr = card.getBoundingClientRect();
+      const t = card.querySelector(".pred-target"), sk = document.getElementById("pred-skip"), lock = card.querySelector(".pred-lock");
+      const inside = el => { if (!el) return false; const r = el.getBoundingClientRect(); return r.width > 0 && r.left >= cr.left - 1 && r.right <= cr.right + 1 && r.top >= cr.top - 1 && r.bottom <= cr.bottom + 1; };
+      const notCut = el => el && el.scrollWidth <= el.clientWidth + 1 && getComputedStyle(el).textOverflow !== "ellipsis";
+      const skR = sk && sk.getBoundingClientRect(); const top = sk && document.elementFromPoint(skR.left + skR.width / 2, skR.top + skR.height / 2);
+      return { target: t && t.innerText, tOk: inside(t) && notCut(t), skip: !!(sk && inside(sk) && top && (top === sk || sk.contains(top))), lock: lock ? lock.innerText : null, lockOk: !lock || inside(lock), how: card.innerText.includes("地圖上點一格") };
+    });
+    ok(r.target && /[A-H][1-8] 的/.test(r.target) && r.tOk && r.skip && r.how && r.lockOk && (lv === "3-1" ? !!r.lock : true), `${lv} ${w}×${h}：預判目標「${r.target}」完整（沒有截斷）、作答方式、「略過」可點${lv === "3-1" ? "、第一次鎖定說明" : ""}都在卡內 ${J(r)}`);
+    await ctx.close();
+  }
+}
+
+console.log("52. 預報條：洋流、風向、風力與格數、霧在五種寬度完整顯示");
+for (const [w, h] of SIZES) {
+  const res = [];
+  for (const lv of ["2-1", "3-1", "3-3", "3-4", "3-5"]) {
+    const { ctx, pg } = await open(lv, { tut: false, vp: { width: w, height: h }, mobile: w <= 820 });
+    if (lv === "3-3" || lv === "3-4" || lv === "3-5") { await doWait(pg); if (lv !== "3-3") await doWait(pg); }   // 走到有霧的回合（3-3 第 2 回合；3-4、3-5 第 3 回合）
+    const r = await pg.evaluate(() => {
+      const els = [...document.querySelectorAll("#current-text, #current-text .env-seg, #fc-now, #fc-next")].filter(e => e.offsetParent);
+      const cut = els.filter(e => e.scrollWidth > e.clientWidth + 1 || getComputedStyle(e).textOverflow === "ellipsis" && e.scrollWidth > e.clientWidth);
+      const b = document.getElementById("current-banner"), br = b.getBoundingClientRect(), mr = document.querySelector(".b-mission").getBoundingClientRect();
+      return { text: b.innerText.replace(/\s+/g, " "), cut: cut.map(e => e.id || e.className), inBox: br.right <= mr.right + 1 && br.left >= mr.left - 1, fog: displayEnvironment().fog, fs: parseFloat(getComputedStyle(document.getElementById("current-text")).fontSize) };
+    });
+    const need = lv === "2-1" ? ["本回合", "下回合"] : ["下一回合", "往右", "格）", r.fog ? "有霧" : "視野清楚"].filter(x => !(lv === "3-1" && x === "視野清楚"));
+    res.push({ lv, ok: r.cut.length === 0 && r.inBox && need.every(x => r.text.includes(x)) && r.fs >= 13, ...r });
+    await ctx.close();
+  }
+  const bad = res.filter(x => !x.ok);
+  ok(bad.length === 0, `${w}×${h}：2-1、3-1、3-3（霧）、3-4（霧）、3-5（霧）預報條沒有截斷，方向、風向風力格數、霧都看得到（字級沒有縮小）${bad.length ? J(bad) : ""}`);
+}
+
+console.log("53. 3-4 規則：正確介紹等待與解纏");
+{
+  const { ctx, pg } = await open("3-4", { tut: false });
+  const rules = await pg.evaluate(() => { const f = document.getElementById("rules-fold"); f.open = true; return document.getElementById("rules-list").innerText; });
+  ok(!rules.includes("換牌") && !rules.includes("沒有新的工具") && rules.includes("等待一回合") && rules.includes("解纏") && rules.includes("塑膠袋") && rules.includes("右邊"), `3-4 本關小提醒：等待一回合、塑膠袋纏住、「解纏」（在小船右邊）${J(rules)}`);
+  ok(!/小船.{0,6}纏住|纏住.{0,4}小船/.test(rules), "纏住的是塑膠袋，不是小船");
+  await ctx.close();
+}
+
+console.log("54. 結果欄：內容超出時提示往下捲，捲到底就消失");
+for (const [w, h] of [[1366, 768], [390, 844]]) {
+  const { ctx, pg } = await open("2-1", { tut: false, vp: { width: w, height: h }, mobile: w <= 820 });
+  await pg.evaluate(x => __T.buildProgram(x), ["forward", "forward"]); await runToEnd(pg); await pg.waitForTimeout(300);
+  const a = await pg.evaluate(() => { const hb = document.getElementById("hint"); return { more: hb.classList.contains("has-more"), over: hb.scrollHeight > hb.clientHeight, cue: getComputedStyle(hb, "::after").content }; });
+  await pg.evaluate(() => { const hb = document.getElementById("hint"); hb.scrollTop = hb.scrollHeight; }); await pg.waitForTimeout(200);
+  const b = await pg.evaluate(() => document.getElementById("hint").classList.contains("has-more"));
+  ok(a.over === a.more && (!a.more || (a.cue.includes("往下捲") && !b)), `${w}：結果欄超出時顯示「還有內容，往下捲」，捲到底後消失 ${J({ ...a, afterScroll: b })}`);
+  await ctx.close();
+}
+
+console.log("55. 所有現行關卡：畫面上沒有舊抽牌用語（開場、操作說明、上限、RUN 後、教師資訊）");
+for (const lv of ["1-1", "1-4", "2-1", "2-4", "3-1", "3-4", "3-5"]) {
+  const { ctx, pg } = await open(lv, { tut: false });
+  if (await pg.isVisible("#tour-skip")) await pg.click("#tour-skip");
+  await pg.evaluate(() => { document.body.dataset.mode = "teacher"; document.querySelectorAll("details").forEach(d => { if (!d.hidden) d.open = true; }); });
+  await pg.evaluate(x => __T.buildProgram(x), ["forward", "turnLeft"]); await pg.waitForTimeout(200);
+  if (await pg.isVisible("#pred-skip")) await pg.click("#pred-skip");
+  await runToEnd(pg); await pg.waitForTimeout(150);
+  const lines = (await visibleText(pg)).split(/\n+/).filter(l => STALE_RE.test(l));
+  ok(lines.length === 0, `${lv}：沒有「抽牌／換牌／手牌／最多 5 張」等用語、也沒有「沒有新的工具」${J(lines)}`);
+  await ctx.close();
+}
+
 console.log(`\n檢查 ${checks} 項，${fails.length ? `失敗 ${fails.length} 項` : "全部通過"}`);
 console.log(fails.length ? "結果：失敗" : "結果：全部通過");
 await browser.close();

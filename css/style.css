@@ -2040,3 +2040,22 @@ body[data-layout="split"][data-input="buttons"]:has(.pred-card.inline) .run-lock
 .tut-item:hover{border-color:var(--ink)}
 #tut-review .dlg-cancel{min-height:44px}
 @media (prefers-reduced-motion: reduce){.coach-ring{transition:none}}
+
+/* ===== 階段 4.5B-6：必要資訊完整顯示（只做局部排版，不改字體與美術） ===== */
+/* Level 3 預報條：分段顯示（下一回合／洋流／風向與風力／霧），每一段不斷行，段與段之間可以換行；不縮小文字、不截成「…」 */
+body[data-layout="split"] #game-screen .current-banner #current-text.env-wrap{white-space:normal;overflow:visible;text-overflow:clip;flex:1 1 auto;border-radius:14px;line-height:1.55}
+#current-text .env-seg{display:inline-block;white-space:nowrap;font-weight:inherit}
+#current-text .env-seg:not(:last-child){margin-right:.75em}
+/* 預判卡（嵌在程式區）：預判目標不再截成「…」；放不下時自動換行 */
+body[data-layout="split"][data-input="buttons"] .pred-card.inline > #pred-body > .pred-target{white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere;line-height:1.35}
+/* 窄螢幕：預判目標另起一行（標題與「略過」留在第一行） */
+@media (max-width:600px){
+  body[data-layout="split"][data-input="buttons"] .pred-card.inline > #pred-body > .pred-target{grid-column:1 / -1;grid-row:2}
+}
+/* 結果欄（分欄版面固定高度、可捲動）：還有內容時，底部顯示「往下捲」提示；捲到底就消失 */
+#hint{--hint-bg:#fff6dc}
+#hint.is-error{--hint-bg:#ffe3dd}
+#hint.is-ok{--hint-bg:#e6f6ef}
+body[data-layout="split"] #hint.has-more::after{content:"▼ 還有內容，往下捲";position:sticky;bottom:-8px;display:block;margin:2px -12px -8px;padding:10px 12px 4px;text-align:right;font-size:12px;font-weight:700;color:#5b6b78;background:linear-gradient(to bottom,rgba(255,255,255,0),var(--hint-bg) 55%);pointer-events:none}
+/* 階段 4.5B-6：Level 2 在 1024 寬時「🌊 洋流預報」標籤差 6px 被省略號截斷（4.5B-5B 以前就存在）。只縮左右內距，不縮字。 */
+@media (max-width:1100px){ body[data-layout="split"] #game-screen .current-banner #current-text:not(.env-wrap){padding-left:9px;padding-right:9px} }

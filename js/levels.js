@@ -232,7 +232,7 @@ completeText: "2 個可回收海廢、2 個一般垃圾都分類正確，而且�
     ],
     rulesFull: [
       "📣 洋流依「↑、↑、↑、←、↑」5 回合循環。",
-      "延續 Level 2 全部規則，不新增規則。研究結果：最少 6 回合、18 張；允許或不使用「等待一回合」都一樣。立刻去追左上兩個海廢約需 6 回合、29 張。",
+      "延續 Level 2 全部規則，不新增規則。研究結果：最少 6 回合、18 個指令單位；允許或不使用「等待一回合」都一樣。立刻去追左上兩個海廢約需 6 回合、29 個指令單位。",
     ],
     goalTotal: 4, goalKinds: { plastic: 1 },
     missionStudent: "把 <b>4 個海廢全部</b>送到 A 回收區，其中包含 <b>1 個塑膠袋</b>。<br><small>觀察洋流預報，想想什麼時候行動最省力。</small>",
@@ -340,9 +340,9 @@ completeText: "2 個可回收海廢、2 個一般垃圾都分類正確，而且�
       {wind:{dir:"up",strength:1,label:"↑ 往上・弱風（1 格）"},fog:true},
     ], fogHideCount:2,
     prediction:"wasteAfter", predTrigger:"currentEvent", predInline:true, requirePredictionMatch:true,
-    rules:["洋流、風、霧、聚集與纏繞都可能一起出現。","先看環境預報，再決定 RUN 或換牌。","被纏住的塑膠袋仍要先解纏。","這關沒有新的工具。"],
+    rules:["洋流、風、霧、聚集與纏繞都可能一起出現。","先看環境預報，再決定 RUN 或「等待一回合」。","塑膠袋碰到礁石會被纏住，不能直接拾取。","新指令「解纏」：被纏住的塑膠袋在小船右邊時，用它解開，再拾取。"],   // 階段 4.5B-6：修正「換牌」「沒有新的工具」
     rulesMore:[["📣 環境預報","每回合的風向、風力與霧都會事先顯示。"],["🧭 綜合規劃","先處理哪一個海廢，會影響後續局面。"]],
-    rulesFull:["延續 Level 2 所有聚集、纏繞、解纏與拆分規則，並加入風與霧。","環境條件採固定循環，確保每次挑戰可預測。"],
+    rulesFull:["延續前面的聚集規則，並加入風、霧、塑膠袋纏繞、拆分與「解纏」指令。","環境條件採固定循環，確保每次挑戰可預測。"],   // 階段 4.5B-6：Level 2 沒有纏繞與解纏
     intro:[{sel:".current-banner",title:"環境綜合挑戰",text:"從這關開始，要一起看洋流、風向、風力與霧。<br>環境不是隨機的，先看預報再規劃。"}],
     deck:{forward:8,backward:4,turnLeft:5,turnRight:5,loop:3}, openingGuarantee:false,
     goalTotal:6, goalKinds:{plastic:1}, missionStudent:"正確處理 <b>6 個海廢</b>，至少包含 <b>1 個塑膠袋</b>，成功<b>解纏 1 次</b>，並成功完成至少 <b>1 次環境預判</b>。",

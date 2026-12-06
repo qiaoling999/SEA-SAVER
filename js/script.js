@@ -219,6 +219,8 @@ function isLevelGoalMet() {
 function displayEnvironment() {
   return environmentForTurn(state.turns + (running ? 0 : 1));
 }
+/** 階段 4.5B-6：這一關有風（Level 3）：回合結束是洋流＋風 */
+const hasWeather = () => !!(LEVEL.wind || LEVEL.weatherSeq);
 function hasWind() {
   const e = environmentForTurn(Math.max(1, state.turns + (running ? 0 : 1)));
   return !!e.wind;
@@ -253,7 +255,10 @@ function renderEnvironmentBanner() {
     return;
   }
   if (fc) fc.hidden = true;
-  el.textContent = (LEVEL.wind || LEVEL.weatherSeq) ? `下一回合｜${environmentLabel()}` : `🌊 洋流方向：${LEVEL.current.label}`;
+  // 階段 4.5B-6：Level 3 預報分段顯示（下一回合／洋流／風向與風力／霧），每一段不斷行，段與段之間可以換行，不再被截成「…」
+  el.classList.toggle("env-wrap", hasWeather());
+  if (hasWeather()) el.innerHTML = ["下一回合", ...environmentLabel().split("　")].map(t => `<b class="env-seg">${t}</b>`).join("");
+  else el.textContent = `🌊 洋流方向：${LEVEL.current.label}`;
 }
 function fogHiddenIds() {
   const env = displayEnvironment();
@@ -574,6 +579,14 @@ function showHint(kind, title, msg) {
   document.getElementById("hint-msg").innerHTML = msg;
   renderTutorial();
 }
+// 階段 4.5B-6：結果欄（分欄版面固定高度、可捲動）內容超出時，底部顯示「還有內容，往下捲」；捲到底就消失
+function updateHintMore() {
+  if (!hintBox) return;
+  hintBox.classList.toggle("has-more", hintBox.scrollHeight - hintBox.clientHeight - hintBox.scrollTop > 4);
+}
+if (typeof MutationObserver === "function") new MutationObserver(() => requestAnimationFrame(updateHintMore)).observe(hintBox, { childList: true, subtree: true, characterData: true });
+hintBox.addEventListener("scroll", updateHintMore, { passive: true });
+window.addEventListener("resize", updateHintMore);
 /** 在目前提示的最後補一行小字（不改標題與顏色） */
 function appendHintNote(text) {
   if (!text) return;
@@ -828,18 +841,23 @@ const itemText = it => it.kind === "cmd" ? CMD_LABEL[it.type] : ACTION_LABEL[fin
 function pushUndo() { undoStack.push({ program: cloneProgram(program), sel: selIdx, open: openLoop ? program.indexOf(openLoop) : -1 }); if (undoStack.length > UNDO_LIMIT) undoStack.shift(); }
 /** Level 2（階段 3.1）：每回合最多幾張指令（Level 1、3 沒有上限） */
 const cmdLimit = () => isBtnMode() && LEVEL.cmdLimit ? LEVEL.cmdLimit : Infinity;
+/** 階段 4.5B-6：指令上限的說明（以「指令單位」計算；有迴圈的關卡說明迴圈怎麼算） */
+const LOOP_UNIT_NOTE = "迴圈本身算 1 個，裡面每個指令各 1 個，「結束迴圈」不算。";
+function limitText() {
+  return `這回合最多 ${cmdLimit()} 個指令單位。可以先 RUN，或刪掉一個指令再加入。${editorHas("loop") ? LOOP_UNIT_NOTE : ""}`;
+}
 /** 程式佔用的張數：每個指令 1 張；迴圈卡 1 張＋裡面每張 1 張（失敗的指令也佔額度） */
 const cardCount = list => list.reduce((n, it) => n + (it.kind === "loop" ? 1 + it.body.length : 1), 0);
 const programFull = () => cardCount(program) >= cmdLimit();
 let fullHintAt = 0;
 /** 已滿時再點指令卡：不加入、不改順序、不清除選取；只顯示不打斷操作的提示，並讓排列區輕輕晃一下 */
 function refuseFullCard() {
-  showHint("", `本回合指令 ${cmdLimit()}/${cmdLimit()} 已滿`, `這回合最多 ${cmdLimit()} 張。可以先 RUN，或刪掉一張再加入。`);
+  showHint("", `本回合指令 ${cmdLimit()}/${cmdLimit()} 已滿`, limitText());
   const box = document.querySelector("section.prog");
   if (box && !reduceMotion) { box.classList.remove("cap-shake"); void box.offsetWidth; box.classList.add("cap-shake"); }
   // 提示也直接顯示在程式排列區裡（下方提示區可能在畫面外）；幾秒後自動消失，不需要關閉
   const note = document.getElementById("cap-note");
-  note.textContent = `這回合最多 ${cmdLimit()} 張。可以先 RUN，或刪掉一張再加入。`; note.hidden = false;
+  note.textContent = limitText(); note.hidden = false;
   clearTimeout(refuseFullCard.t); refuseFullCard.t = setTimeout(() => { note.hidden = true; }, 3500);
   fullHintAt = Date.now();
   tutEmit("limitHit", { limit: cmdLimit() });
@@ -1308,10 +1326,10 @@ async function runProgram() {
       } else if (LEVEL.requireLoop && !e.valid) {   // 階段 4.3B：執行完成，但不算任務迴圈（不暫停、不算錯誤，只標示原因）
         const why = LOOP_NOT_VALID[e.notValid];
         marks[i] = "nq"; reasons[i] = "不算任務迴圈"; loopNotes.push(why); R();
-        steps.push({ n, label: ACTION_LABEL.loop, status: "ok", reason: `迴圈裡的 ${item.body.length} 張移動卡重複執行了 ${LOOP_TIMES} 次，但不算任務迴圈：${why}`, ...posNow() });
+        steps.push({ n, label: ACTION_LABEL.loop, status: "ok", reason: `迴圈裡的 ${item.body.length} 個移動指令重複執行了 ${LOOP_TIMES} 次，但不算任務迴圈：${why}`, ...posNow() });
       } else {
         marks[i] = "done"; R();
-        steps.push({ n, label: ACTION_LABEL.loop, status: "ok", reason: `迴圈裡的 ${item.body.length} 張移動卡重複執行了 ${LOOP_TIMES} 次。`, ...posNow() });
+        steps.push({ n, label: ACTION_LABEL.loop, status: "ok", reason: `迴圈裡的 ${item.body.length} 個移動指令重複執行了 ${LOOP_TIMES} 次。`, ...posNow() });
       }
     },
     async stopped(e) { skipAfter(e.i); R(); },
@@ -1687,6 +1705,7 @@ function renderPrediction() {
     const targetNote = p.targetLabel ? `<p class="q pred-target">預判目標：<b>${p.targetLabel}</b></p>` : "";
     const whyNote = LEVEL.predInline ? `<p class="pred-why">${p.targetId === "ship"
       ? `先想一想：你的程式執行完，小船再被<b>本回合洋流（${currentForTurn(playingTurn()).label}）</b>推動，最後會停在哪一格？會不會被礁石擋住？`
+      : hasWeather() ? "想一想：程式執行後，海廢再受到<b>洋流和風</b>的影響，最後會在哪一格？"   // 階段 4.5B-6：Level 3 是洋流＋風（句子保持一行長度，1024 寬時 RUN 不會被往下推）
       : `先想一想：你的程式執行後，再受到${LEVEL.currentSeq ? `<b>本回合洋流（${currentForTurn(playingTurn()).label}）</b>` : "洋流"}影響，這個海廢最後會在哪裡？`}<small>預判不是考試，是幫你在 RUN 前先想像結果。</small></p>` : "";
     body.innerHTML = `${targetNote}${whyNote}${lockNote}${predType().intro ? `<p class="q" style="color:var(--ink-soft);margin-bottom:2px">${predType().intro}</p>` : ""}<p class="q">${predType().q}${predType().pickOnMap ? `<br><small>${predType().needsDir ? "請在地圖上點一格，再選方向。" : "請在地圖上點一格作答。"}</small>` : ""}</p>
       <div class="pred-opts">
@@ -1701,11 +1720,13 @@ function renderPrediction() {
     const note = last.loopIncomplete ? `<br><small>（這個迴圈因重大錯誤停止，沒有完整執行。）</small>` : "";
     if (last.style === "current") {
       // Level 2：RUN＋洋流更新後才比較位置，不用「答對／答錯」
-      const path = (last.from ? `<br><small>洋流前：${last.from}　洋流後：${fmtActual(last.kind, last.actual)}<br>這是本次預判目標在洋流影響前後的位置變化。</small>` : "")
+      // 階段 4.5B-6：有風的關卡，紀錄的是「洋流和風之前」與「洋流和風之後」兩個位置 → 稱為環境前／環境後（和地圖上的標籤一致）
+      const W = hasWeather();
+      const path = (last.from ? `<br><small>${W ? "環境前" : "洋流前"}：${last.from}　${W ? "環境後" : "洋流後"}：${fmtActual(last.kind, last.actual)}<br>這是本次預判目標在${W ? "洋流和風" : "洋流"}影響前後的位置變化。</small>` : "")
         + (last.shipBlocked ? `<br><small>🪨 洋流受礁石阻擋：洋流想推動小船，但前方是礁石，小船留在原地。</small>` : "");
       const lines = `<br><small>預判目標：${last.targetLabel || ""}<br>你的預測：${last.status === "answered" ? predType(last.kind).fmt(last.predicted) : (last.status === "skipped" ? "略過" : "未回答")}　實際位置：${fmtActual(last.kind, last.actual)}</small>${path}`;
       const head = last.status !== "answered" ? `預判目標：${last.targetLabel || ""} 的實際位置`
-        : last.match ? (last.targetId === "ship" ? "和你預測的一樣！<br>小船受到洋流影響，停在你預測的位置。" : "和你預測的一樣！<br>海廢受到洋流影響，移動到了你預測的位置。")
+        : last.match ? (last.targetId === "ship" ? "和你預測的一樣！<br>小船受到洋流影響，停在你預測的位置。" : (W ? "和你預測的一樣！<br>海廢受到洋流和風影響，移動到了你預測的位置。" : "和你預測的一樣！<br>海廢受到洋流影響，移動到了你預測的位置。"))
         : last.fatal ? "和原本想的不一樣。<br>RUN 在執行途中提前停止，因此後續情況和原本預想不同。哪一步讓結果改變了？"
         : "和原本想的不一樣。<br>看看是哪個條件影響了它的位置？";
       body.innerHTML = `<p class="pred-note"><span>${head}${lines}</span></p>`;
@@ -1901,7 +1922,7 @@ function renderProgram(marks = {}, reasons = {}, loopPass = {}) {
     const badge = m === "warn" ? `<span class="badge" aria-hidden="true">!</span>` : m === "failed" ? `<span class="badge" aria-hidden="true">✕</span>` : "";
     let inner = it.body.map((b, j) => (j ? arrow(false) : "") + slotHtml(b, `${i}.${j}`, `${circled(i + 1)}-${j + 1}`)).join("");
     if (open || !it.body.length) inner += (it.body.length ? arrow(true) : "") + `<div class="loop-hole">${open ? "點移動卡放進來" : "迴圈是空的"}</div>`;
-    html += `<div class="loop-block ${m}${open ? " open" : ""}" role="group" aria-label="迴圈 ×${LOOP_TIMES}，裡面有 ${it.body.length} 張卡">
+    html += `<div class="loop-block ${m}${open ? " open" : ""}" role="group" aria-label="迴圈 ×${LOOP_TIMES}，裡面有 ${it.body.length} 個指令">
       <button type="button" class="loop-head ${m === "active" ? "active" : ""}" data-path="${i}" data-cid="${it.id}" ${dis} title="點一下可拿回整個迴圈"><span class="no">${circled(i + 1)}</span>${badge}<img class="loop-img" src="${cardImg("loop")}" alt="" draggable="false">迴圈 ×${LOOP_TIMES}${loopPass[i] ? `<small>第 ${loopPass[i]} 次</small>` : ""}</button>
       <div class="loop-body">${inner}</div>
       ${open ? `<button type="button" class="loop-close" data-action="close-loop">結束迴圈</button>` : ""}
@@ -2133,7 +2154,7 @@ function renderLevelTexts() {
     [LEVEL.zoneNames.B, cellName(...LEVEL.zoneB)],
     ["貨艙容量", String(cargoCapacity())],
     isBtnMode()
-      ? ["指令輸入", `指令卡按鈕：前進、後退、左轉、右轉、拾取、卸載${editorHas("loop") ? "、迴圈 ×2（迴圈 1＋裡面每個指令 1，結束迴圈不計）" : ""}${editorHas("untangle") ? "、解纏" : ""}，可重複點選，不抽牌、不換牌；${cmdLimit() === Infinity ? `至少 1 個指令即可 RUN；指令數量不設上限（超過 ${LONG_PROGRAM} 個提醒一次、RUN 自動加快，可按「停止執行」）；` : `每回合 1～${cmdLimit()} 張即可 RUN（失敗的指令也佔額度；刪除後可重新加入；調整順序不佔額度）；`}「等待一回合」保留程式不執行，只有洋流推動，算 1 回合`]
+      ? ["指令輸入", `指令卡按鈕：前進、後退、左轉、右轉、拾取、卸載${editorHas("loop") ? "、迴圈 ×2（迴圈 1＋裡面每個指令 1，結束迴圈不計）" : ""}${editorHas("untangle") ? "、解纏" : ""}，可重複點選；${cmdLimit() === Infinity ? `至少 1 個指令即可 RUN；指令數量不設上限（超過 ${LONG_PROGRAM} 個提醒一次、RUN 自動加快，可按「停止執行」）` : `每回合 1～${cmdLimit()} 個指令單位即可 RUN（失敗的指令也佔額度；刪除後可重新加入；調整順序不佔額度）`}${LEVEL.current ? `；「等待一回合」保留程式不執行，${hasWeather() ? "只有洋流和風推動海廢（小船不會被推動）" : "只有洋流推動"}，算 1 回合` : ""}`]
       : ["牌庫", Object.entries(LEVEL.deck || DECK_RECIPE).map(([k, n]) => `${ACTION_LABEL[k]}×${n}`).join("、") + `，共 ${Object.values(LEVEL.deck || DECK_RECIPE).reduce((a, b) => a + b, 0)} 張；${LEVEL.openingGuarantee === false ? "不做第一手保底" : "第一手保底"}`],
     ...(LEVEL.deck && LEVEL.deck.loop ? [["迴圈規則", `只能包前進／後退／左轉／右轉，不可放拾取、卸載或另一個迴圈；包住的序列重複 ${LOOP_TIMES} 次${LEVEL.requireLoop ? "；任務的「成功使用迴圈」只算合格迴圈：至少 2 個移動指令、兩輪都沒有被擋或重大錯誤、結束時小船位置改變" : ""}`]] : []),
     ...(LEVEL.currentSeq ? [["洋流預報", `依序循環：${LEVEL.currentSeq.map((c, i) => `第 ${i + 1} 回合 ${c.label}`).join("→")}；畫面同時顯示本回合與下一回合`]] : []),
@@ -2314,7 +2335,7 @@ const TOUR_STEPS_BTN = [
   { sel: ".b-mission", title: "任務與洋流預報", text: "先看看這一關要完成什麼。<br>這裡也會顯示<b>本回合</b>和<b>下一回合</b>的洋流。" },
   { sel: ".mapcard",   title: "海洋地圖", text: "地圖上有小船、海廢、礁石與處理區。<br>小船只能透過指令行動；每回合結束時，小船和海廢會被洋流推動。" },
   { sel: ".b-btncards", title: "指令卡", text: "點一下指令卡，就會加入程式的最後面。<br>指令卡可以重複點，不會用完。<br>小船的<b>右側</b>是作業側：拾取、卸載的目標要在船的右邊相鄰格。" },
-  { sel: ".prog",      title: "程式排列區", text: "指令會照編號順序執行。<b>每回合最多 5 張。</b><br>點一下已放入的指令可以選取，再用「往前／往後／刪除」調整；按錯了可以「復原」。" },
+  { sel: ".prog",      title: "程式排列區", text: "指令會照編號順序執行。<b>每回合最多 5 個指令單位。</b><br>點一下已放入的指令可以選取，再用「往前／往後／刪除」調整；按錯了可以「復原」。" },
   { sel: "#btn-run",   title: "RUN", text: "準備好了就按 RUN！程式全部執行完，洋流推動一次，算 1 回合。<br>結果和你想的不一樣，就修正程式再試一次。" },
   { sel: "#btn-wait",  title: "等待一回合", text: "想讓洋流先幫忙推一下？可以「等待一回合」。<br>程式會保留、不執行，只有洋流推動，也算 1 回合。" },
 ];
@@ -2326,6 +2347,17 @@ const TOUR_STEPS_BTN_CALM = [
   TOUR_STEPS_BTN[3],
   { sel: "#btn-run",   title: "RUN", text: "準備好了就按 RUN！程式全部執行完，算 1 回合。<br>結果和你想的不一樣，就修正程式再試一次。" },
 ];
+// 階段 4.5B-6：Level 3（有風）的按鈕版操作說明：小船不會被洋流或風推動；回合結束時海廢先被洋流、再被風推
+const TOUR_STEPS_BTN_WEATHER = [
+  { sel: ".b-mission", title: "任務與環境預報", text: "先看看這一關要完成什麼。<br>這裡也會顯示<b>下一回合</b>的洋流、風和霧。" },
+  { sel: ".mapcard",   title: "海洋地圖", text: "地圖上有小船、海廢、礁石與處理區。<br>小船只能透過指令行動；每回合結束時，海廢會先被<b>洋流</b>推，再被<b>風</b>推，<b>小船不會被推動</b>。" },
+  TOUR_STEPS_BTN[2],
+  TOUR_STEPS_BTN[3],
+  { sel: "#btn-run",   title: "RUN", text: "準備好了就按 RUN！程式全部執行完，洋流和風各推動海廢一次，算 1 回合。<br>結果和你想的不一樣，就修正程式再試一次。" },
+  { sel: "#btn-wait",  title: "等待一回合", text: "想讓環境先變化一下？可以「等待一回合」。<br>程式會保留、不執行，只有洋流和風推動海廢，也算 1 回合。" },
+];
+/** 有迴圈的關卡：在「程式排列區」那一步補上迴圈怎麼算 */
+const withLoopNote = steps => steps.map(st => st === TOUR_STEPS_BTN[3] && editorHas("loop") ? { ...st, text: st.text.replace("</b><br>", `</b><br>${LOOP_UNIT_NOTE}<br>`) } : st);
 let tourSteps = TOUR_STEPS;
 let onboardingShown = false;   // 只記在這次開啟的網頁裡（不存 localStorage，共用電腦也不會影響下一位學生）
 let tourIndex = -1;
@@ -2333,7 +2365,7 @@ const tourEl = document.getElementById("tour");
 const tourOpen = () => !tourEl.hidden;
 function startTour(steps) {
   if (running) return;
-  tourSteps = Array.isArray(steps) ? steps : (isBtnMode() ? (LEVEL.current ? TOUR_STEPS_BTN : TOUR_STEPS_BTN_CALM) : TOUR_STEPS);
+  tourSteps = Array.isArray(steps) ? steps : (isBtnMode() ? withLoopNote(hasWeather() ? TOUR_STEPS_BTN_WEATHER : LEVEL.current ? TOUR_STEPS_BTN : TOUR_STEPS_BTN_CALM) : TOUR_STEPS);
   setMenu(false);
   tourEl.hidden = false;
   document.querySelector(".wrap").inert = true;   // 導覽期間暫時不能點到遊戲（狀態完全不動）

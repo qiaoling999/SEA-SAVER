@@ -109,13 +109,18 @@ CHROME_PATH=/usr/bin/google-chrome node anim-sync.mjs --levels 2-2 --turns 4    
 
 ## 每個開發階段都要執行
 
-推送前依序執行，三個都要通過：
+推送前依序執行，全部都要通過（階段 4.5B-6 起：六套回歸＋教學測試＋文字盤點）：
 
 ```
 cd tests
-CHROME_PATH=/usr/bin/google-chrome node run.mjs          # 規則、基準、介面操作（約 3 分鐘）
-CHROME_PATH=/usr/bin/google-chrome node anim-sync.mjs    # Level 2 洋流動畫同步（約 6～8 分鐘）
-CHROME_PATH=/usr/bin/google-chrome node layout-check.mjs # Level 2 版面（五種尺寸，約 1 分鐘）
+CHROME_PATH=/usr/bin/google-chrome node run.mjs            # 規則、基準、介面操作
+CHROME_PATH=/usr/bin/google-chrome node level1-check.mjs   # Level 1 按鈕模式與迴圈
+CHROME_PATH=/usr/bin/google-chrome node level3-check.mjs   # Level 3 按鈕模式與預判
+CHROME_PATH=/usr/bin/google-chrome node editor-check.mjs   # 共用按鈕編輯器
+CHROME_PATH=/usr/bin/google-chrome node anim-sync.mjs      # Level 2 洋流動畫同步
+CHROME_PATH=/usr/bin/google-chrome node layout-check.mjs   # 版面（五種尺寸）
+CHROME_PATH=/usr/bin/google-chrome node tutorial-check.mjs # 新手教學
+CHROME_PATH=/usr/bin/google-chrome node text-audit.mjs --strict   # 學生看得到的文字：不得出現「張／抽牌／換牌／手牌」等過時用語
 ```
 
 ## Level 2 版面回歸測試（階段 3.2）

@@ -561,7 +561,7 @@ async function uiScenario(page) {
     { program: ["forward", "turnLeft", "forward", "turnRight", "pickup"], count: "本回合指令 5/5 已滿", countFull: true, runEnabled: true });
   await step("選取第 3 個", () => slot(2), { sel: 2 });
   await step("點第 6 張 → 不加入、順序與選取不變、指令卡仍可點、出現提示", () => card("backward"),
-    { program: ["forward", "turnLeft", "forward", "turnRight", "pickup"], sel: 2, cardsDisabled: false, capNote: true, nextSlot: false, hintTitle: "本回合指令 5/5 已滿", hintMsg: "這回合最多 5 張。可以先 RUN，或刪掉一張再加入。", count: "本回合指令 5/5 已滿" });
+    { program: ["forward", "turnLeft", "forward", "turnRight", "pickup"], sel: 2, cardsDisabled: false, capNote: true, nextSlot: false, hintTitle: "本回合指令 5/5 已滿", hintMsg: "這回合最多 5 個指令單位。可以先 RUN，或刪掉一個指令再加入。", count: "本回合指令 5/5 已滿" });
   await step("連點多張也不會加入", async () => { for (const t of ["unload", "forward", "turnLeft"]) await card(t); },
     { program: ["forward", "turnLeft", "forward", "turnRight", "pickup"], sel: 2 });
   await step("重新排序不消耗額度", () => tool("down"), { program: ["forward", "turnLeft", "turnRight", "forward", "pickup"], sel: 3, count: "本回合指令 5/5 已滿" });
