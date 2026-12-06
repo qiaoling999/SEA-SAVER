@@ -22,7 +22,9 @@
   const MOVES = ["forward", "backward", "turnLeft", "turnRight"];
   const LV1 = ["1-1", "1-2", "1-3", "1-4", "1-5"];
   const LV2 = ["2-1", "2-2", "2-3", "2-4", "2-5"];
+  const LV3 = ["3-1", "3-2", "3-3", "3-4", "3-5"];
   const L2_INTRO = ["2-1", "2-2", "2-3"];   // 4.5B-4：這幾關的鎖畫面開場改由教學卡負責（教學層啟用時）
+  const LEVEL_INTRO = L2_INTRO.concat(LV3);   // 4.5B-5B：Level 3 的開場也改由教學卡負責
   // 4.5B-2：Level 1-1 九步新手教學（4.5A 第 3 節＋第 11.2、11.3 節）
   const GUIDE11 = {
     id: "guide-1-1", level: "1-1", title: "Level 1-1 基本操作", reviewSub: "新手教學，可以一步一步看",
@@ -264,10 +266,22 @@
     if (!current) return;
     const a = anchorEl(current.def), ar = a && visible(a) ? a.getBoundingClientRect() : null;
     if (ar && ar.width && ar.height) {
-      const pad = 4;
-      Object.assign(ring.style, { left: `${ar.left - pad}px`, top: `${ar.top - pad}px`, width: `${ar.width + pad * 2}px`, height: `${ar.height + pad * 2}px` });
+      const pad = 4, want = { left: ar.left - pad, top: ar.top - pad };
+      // 4.5B-5B：高亮框改用「頁面座標」（absolute），跟著頁面一起捲動，不必在捲動中一直追位置
+      // （原本 fixed＋移動動畫，長距離平滑捲動時會落後目標）。只用 JS 設定，不改 CSS 檔。
+      ring.style.position = "absolute";
+      // 換了目標（新的卡片或下一步）：直接出現在新位置，不從舊目標滑過去；同一個目標的版面移動才用動畫
+      const jump = ring.hidden || ring._anchor !== a;
+      ring._anchor = a;
+      if (jump) ring.style.transition = "none";
+      Object.assign(ring.style, { width: `${ar.width + pad * 2}px`, height: `${ar.height + pad * 2}px` });
       ring.hidden = false;
-    } else ring.hidden = true;
+      const cb = ring.offsetParent, cr = cb ? cb.getBoundingClientRect() : { left: -scrollX, top: -scrollY };
+      const bl = cb ? cb.clientLeft : 0, bt = cb ? cb.clientTop : 0;
+      ring.style.left = `${Math.round(want.left - cr.left - bl)}px`;
+      ring.style.top = `${Math.round(want.top - cr.top - bt)}px`;
+      if (jump) { void ring.offsetWidth; requestAnimationFrame(() => { ring.style.transition = ""; }); }
+    } else { ring.hidden = true; ring._anchor = null; }
   }
   function placeCard() {
     if (!current) return;
@@ -278,6 +292,9 @@
       if (after && visible(after)) return placeInlineAfter(after);
     }
     if (isInline()) return placeInline(a);
+    // 4.5B-5B：這張卡已經改用嵌入式，就維持嵌入到關閉為止。捲動後畫面上出現浮動空位時不再切換，
+    // 避免「浮動 ↔ 嵌入」來回切換、畫面一直捲動（卡片不穩定、按不到）
+    if (current.stickInline) return placeInlineDesktop(a);
     card.classList.add("floating"); card.classList.remove("inline");
     card.style.order = card.style.gridColumn = "";
     if (card.parentNode !== document.body) document.body.appendChild(card);
@@ -301,7 +318,7 @@
     if (mc) { const r = mc.getBoundingClientRect(); cands.push([r.left + 8, Math.min(vh - ph - m, r.bottom - ph - 8)], [r.left + 8, Math.max(m, r.top + 8)]); }
     cands.push([m, vh - ph - m], [m, m], [vw - pw - m, vh - ph - m], [vw - pw - m, m]);
     const pick = cands.find(([l, t]) => fits(Math.round(l), Math.round(t)));
-    if (!pick) return placeInlineDesktop(a);   // 沒有安全的浮動位置：改用嵌入式，絕不蓋住按鈕與結果
+    if (!pick) { current.stickInline = true; return placeInlineDesktop(a); }   // 沒有安全的浮動位置：改用嵌入式，絕不蓋住按鈕與結果
     card.style.left = `${Math.round(pick[0])}px`; card.style.top = `${Math.round(pick[1])}px`;
     return false;
   }
@@ -344,7 +361,10 @@
     card.hidden = false;
     place();
     // 「實際顯示」才記錄為看過；教學回顧、恢復顯示不改變紀錄
-    if (!opts.review && !opts.resume) mem.seen.add(item.def.id);
+    if (!opts.review && !opts.resume) {
+      mem.seen.add(item.def.id);
+      if (typeof item.def.onShow === "function") { try { item.def.onShow(); } catch (e) {} }   // 4.5B-5B：真的顯示時才記錄（回顧不算）
+    }
     log("show", item.def.id, opts.review ? "review" : opts.resume ? "resume" : "auto");
     gentleScroll(anchorEl(item.def));
   }
@@ -552,6 +572,91 @@
       text: "看看等待後，小船和海廢的位置有什麼變化。和直接出發相比，等待有幫助嗎？別忘了，等待也會用掉一回合。" },
   );
 
+  // ===== 4.5B-5B：Level 3 的情境提示（共通規則、第一次預判、霧、纏繞與解纏） =====
+  // 只讀引擎既有的事件與狀態：predShown／predResult、envEvent.entangles、untangleOk、state.bottles（.entangled）、
+  // state.untangles、displayEnvironment()（和畫面上的預報、霧一致）；不重新模擬、不改預判鎖與完成條件。
+  const L3_COMMON = "回合結束時，海廢會先受到<b>洋流</b>影響，再受到<b>風</b>影響。<br>小船不會再被洋流或風推動。<br>小心！撞到礁石或開出地圖，RUN 會<b>立刻停止</b>。";
+  const L3_COMMON_KEY = "l3-common";   // 看過共通規則（不論是在哪一張開場卡裡看到的）
+  const commonSeen = () => mem.seen.has(L3_COMMON_KEY);
+  const markCommon = () => mem.seen.add(L3_COMMON_KEY);
+  const l3 = { ev: null, lastMiss: false, tangleEver: false, ent0: [], freed: new Set(), untangles0: 0, allow: null, withCommon: {} };
+  const predUnanswered = () => { try { const p = currentPrediction(); return !!(p && p.answer == null); } catch (e) { return false; } };
+  const bottlesNow = () => { try { return (state && state.bottles) || []; } catch (e) { return []; } };
+  const entangledIds = () => bottlesNow().filter(w => w.entangled).map(w => w.id);
+  const fogNow = () => { try { return !!displayEnvironment().fog; } catch (e) { return false; } };
+  const hasUntangle = () => !!(typeof LEVEL === "object" && LEVEL && LEVEL.untangleTool);
+  // 解纏過、而且還在地圖上的塑膠袋（已經被拾取的不算）。回合結束時它可能又被推回礁石纏住，提示仍然適用
+  const freedOnMap = () => bottlesNow().filter(w => l3.freed.has(w.id)).map(w => w.id);
+  const L3_UNTANGLED_AGAIN = "剛才解開的塑膠袋，又被洋流和風推回礁石<b>纏住</b>了。想一想：怎麼安排指令，才能順利把它帶走？";
+  const L3_UNTANGLED_MOVED = "剛才解開的塑膠袋，又受到洋流和風的影響了。想一想：怎麼安排指令，才能順利把它帶走？";
+  // 地圖上「剛才解開過」的塑膠袋全部又被纏住
+  const freedRetangled = () => { const ids = new Set(freedOnMap()); const ws = bottlesNow().filter(w => ids.has(w.id)); return ws.length > 0 && ws.every(w => w.entangled); };
+  function l3Reset() { Object.assign(l3, { lastMiss: false, tangleEver: false, ent0: [], freed: new Set(), untangles0: 0, allow: null }); }
+  // 同一次回合結束最多一張：依「現在還適用、而且最快過時」挑一張
+  //   霧（只在這個霧天有效）> 預判答錯（只對這一題有效）> 纏繞（纏住期間都有效）> 解纏後（塑膠袋還在地圖上時有效）
+  function l3Pick() {
+    const cand = [
+      ["tip-l3-fog", fogNow()],
+      ["tip-l3-pjmiss", l3.lastMiss],
+      ["tip-l3-tangle", hasUntangle() && l3.tangleEver && entangledIds().length > 0 && readState("untangles") === 0],   // 已經會解纏就不再教
+      ["tip-l3-untangled", hasUntangle() && freedOnMap().length > 0],
+    ];
+    const hit = cand.find(([id, ok]) => ok && !mem.seen.has(id));
+    return hit ? hit[0] : null;
+  }
+  function l3Observe(name, data) {
+    l3.ev = name;
+    if (name === "levelEnter" || name === "levelRestart") { l3Reset(); return; }
+    if (!LV3.includes(levelId())) return;
+    if (name === "runStart") { l3.lastMiss = false; l3.ent0 = entangledIds(); l3.untangles0 = readState("untangles"); }
+    else if (name === "predResult") l3.lastMiss = data.status === "answered" && data.match === false;   // 略過、沒作答都不算答錯
+    else if (name === "envEvent" && (data.entangles || 0) > 0) l3.tangleEver = true;                   // 只看纏繞；拆分（splits）本身不算
+    else if (name === "untangleOk") {
+      // 解纏那一步剛完成：比較解纏前後，記下被解開的塑膠袋（之後是否還在地圖上，顯示前再確認）
+      const now = new Set(entangledIds());
+      l3.ent0.forEach(id => { if (!now.has(id)) l3.freed.add(id); });
+      l3.ent0 = [...now];
+    }
+    if (name === "runEnd" || name === "waitEnd") {
+      if (name === "waitEnd") l3.lastMiss = false;
+      l3.allow = l3Pick();
+    } else l3.allow = null;
+  }
+  // 還有「仍然有效」的卡在顯示、被收起或排隊（被收起但已過時的卡不算，flush 時會被丟掉）
+  const anyPending = () => [current, suspended, ...queue].some(x => x && stillValid(x.def));
+  const l3Allow = id => () => (l3.ev === "runEnd" || l3.ev === "waitEnd") && l3.allow === id && !anyPending();
+  // 開場：第一次進入 Level 3 任何一關都會看到共通規則（同一張卡）；已經看過就不重複
+  if (TIPS_ON) TUTORIALS.push(
+    // 3-1（以及還沒看過共通規則就直接進入 3-3）：只有共通規則
+    { id: "tip-l3-rules", builtin: true, levels: ["3-1", "3-3"], on: "levelEnter", anchor: ".mapcard", title: "Level 3 的新環境",
+      when: () => !commonSeen() && !pendingId("tip-l3-rules"), onShow: markCommon, text: L3_COMMON },
+    // 3-2、3-4、3-5：本關原開場；還沒看過共通規則時，同一張卡先放共通規則
+    // 要不要放共通規則：排進佇列時就決定（顯示後被 RUN 收起、再恢復時內容不變）
+    ...["3-2", "3-4", "3-5"].map(lv => { const id = `tip-l3-open-${lv}`; return { id, builtin: true, levels: [lv], on: "levelEnter", anchor: ".current-banner", title: introOf(lv).title,
+      when: () => { if (pendingId(id)) return false; l3.withCommon[id] = !commonSeen(); return true; }, onShow: markCommon,
+      text: () => (l3.withCommon[id] ? L3_COMMON + "<br>" : "") + introOf(lv).text }; }),
+    // 第一次預判：開場卡不在、而且學生之後又動了程式（或出現新的有效題目）才出現；不作答、不解鎖
+    { id: "tip-l3-pj", builtin: true, levels: LV3, on: ["predShown", "programChange"], anchor: "#pred-card", title: "預判要分兩段想",
+      // 出題事件比預判卡畫出來早：排隊時只看題目資料，顯示前再確認預判卡真的開著、還沒作答
+      when: () => predUnanswered() && !anyPending() && !running, valid: () => predCardOpen() && !running,
+      text: "預判海廢的位置時，要分成兩段來想：先看<b>洋流</b>，再看<b>風</b>。想好最後的位置，就在地圖上點一格。" },
+    { id: "tip-l3-fog", builtin: true, levels: LV3, on: ["runEnd", "waitEnd"], anchor: ".mapcard", title: introOf("3-3").title || "霧來了",
+      when: l3Allow("tip-l3-fog"), valid: fogNow,   // 顯示前重新確認：已經放晴就作廢，等下次真的起霧
+      text: () => introOf("3-3").text + "<br>想想看：它們上一回合在哪裡？現在可能被推到哪裡？" },
+    { id: "tip-l3-pjmiss", builtin: true, levels: LV3, on: ["runEnd", "waitEnd"], anchor: "#hint", inlineAfter: "#hint", title: "和預判不一樣",
+      when: l3Allow("tip-l3-pjmiss"), valid: () => l3.lastMiss,
+      text: "先想想洋流會把海廢推到哪裡，再想想風會讓它移動幾格。你是哪個地方想得不一樣呢？" },
+    { id: "tip-l3-tangle", builtin: true, levels: LV3, on: ["runEnd", "waitEnd"], anchor: '#btn-cards [data-btn="untangle"]', title: "怎麼解開纏繞",
+      when: l3Allow("tip-l3-tangle"), valid: () => entangledIds().length > 0 && readState("untangles") === 0,   // 排隊期間纏繞都解開了就不顯示
+      text: "要解開纏住的塑膠袋：讓它在小船的<b>右邊</b>，再用「<b>解纏</b>」。這一關要成功解纏 1 次。" },
+    // 4.5B-5B 最後修正：「解纏之後」依引擎狀態選文案——剛才解開的塑膠袋若又被纏住（w.entangled），就照實說；
+    // 還沒纏住才用一般的環境提醒。已經被拾取（不在地圖上）就不顯示。不給指令組合。
+    { id: "tip-l3-untangled", builtin: true, levels: LV3, on: ["runEnd", "waitEnd"], anchor: "#hint", inlineAfter: "#hint", title: "解纏之後",
+      when: l3Allow("tip-l3-untangled"), valid: () => freedOnMap().length > 0,
+      text: () => freedRetangled() ? L3_UNTANGLED_AGAIN : L3_UNTANGLED_MOVED,
+      variants: () => [L3_UNTANGLED_AGAIN, L3_UNTANGLED_MOVED] },
+  );
+
   // ----- 排隊與顯示時機 -----
   function flushSoon() { setTimeout(flush, 0); }
   function pending() { return queue.length > 0 || !!suspended || guideWant() >= 0; }
@@ -626,6 +731,9 @@
       }
       guideObserve(name, data);
       l2Observe(name, data);
+      l3Observe(name, data);
+      // 4.5B-5B：學生作答或略過後，「預判要分兩段想」已經不適用 → 收起（它已經顯示過，看過的紀錄不變）
+      if (name === "predAnswered" && current && !current.review && current.def.id === "tip-l3-pj") dismiss("answered");
       if (mem.enabled) for (const def of TUTORIALS) if (matches(def, name, data)) enqueue(def, data, name);
       flush();
     } catch (e) { if (TEST) console.error("[tutorial]", e); }
@@ -677,7 +785,8 @@
   function reset() {   // 只重設教學紀錄，不動遊戲進度、程式或關卡完成狀態
     mem.seen.clear(); queue = []; suspended = null;
     for (const gd of GUIDES) Object.assign(GS[gd.id], newState());
-    Object.assign(l2, { runs: 0, waited: false, stepReef: false, envReef: false, deferOpen: null });   // Level 2：重設後「第一次 RUN／等待」的提示可以再出現
+    Object.assign(l2, { runs: 0, waited: false, stepReef: false, envReef: false, deferOpen: null });
+    l3Reset();   // Level 2：重設後「第一次 RUN／等待」的提示可以再出現
     if (current) { current = null; hide(); }
     startGuide(guideFor(levelId()), "reset");   // 正在有引導的關卡：重設後立刻重新開始
     updateTeacherItems(true);
@@ -714,7 +823,7 @@
     /** 1-4 第一次按「迴圈 ×2」：教學層啟用時由迴圈教學負責，舊的「第一次使用迴圈」提示不再同時出現 */
     handlesLoopTutorial: () => GUIDE_ON && mem.enabled,
     // 4.5B-4：2-1～2-3 的鎖畫面開場改用不鎖畫面的教學卡（教學層與情境提示都啟用時）；停用時照舊播放原本的導覽
-    handlesLevelIntro: id => TIPS_ON && mem.enabled && L2_INTRO.includes(id),
+    handlesLevelIntro: id => TIPS_ON && mem.enabled && LEVEL_INTRO.includes(id),
     /** 登錄情境提示（4.5B-3～5 使用；測試也用它登錄測試提示） */
     register(defs) { for (const d of [].concat(defs)) { const i = TUTORIALS.findIndex(x => x.id === d.id); if (i >= 0) TUTORIALS[i] = d; else TUTORIALS.push(d); } },
     unregisterAll() { for (let i = TUTORIALS.length - 1; i >= 0; i--) if (!TUTORIALS[i].builtin) TUTORIALS.splice(i, 1); queue = []; suspended = null; if (current) { current = null; hide(); } },
@@ -723,7 +832,8 @@
     guideTexts: (id = GUIDE11.id) => { const gd = GUIDES.find(x => x.id === id); const T = s => typeof s.text === "function" ? s.text : () => s.text;
       return gd.steps.map(s => ({ key: s.key, title: s.title, text: T(s)(null), textIssue: s.key === "compare" ? T(s)({ lastRunIssue: true }) : "", variants: s.lint ? s.lint() : [], wait: s.wait || "", ok: s.ok || "" })); },
     /** 正式情境提示的文字（測試檢查是否洩漏路線） */
-    tipTexts: () => TUTORIALS.filter(d => d.builtin).map(d => ({ id: d.id, title: d.title, text: typeof d.text === "function" ? d.text() : d.text })),
+    tipTexts: () => TUTORIALS.filter(d => d.builtin).map(d => ({ id: d.id, title: d.title, text: typeof d.text === "function" ? d.text() : d.text,
+      variants: typeof d.variants === "function" ? d.variants() : undefined })),
     /** 唯讀快照（測試與除錯用） */
     snapshot() {
       return { active: ACTIVE, enabled: mem.enabled, seen: [...mem.seen], queue: queue.map(q => q.def.id), current: current && current.def.id,
@@ -733,7 +843,8 @@
           completed: g.completed.slice(), dismissed: g.dismissed.slice(), skippedAt: g.skippedAt, seenSteps: [...mem.seen].filter(x => x.startsWith(GUIDE11.id + ":")).map(x => +x.split(":")[1]).sort((a, b) => a - b), facts: { ...g.facts } },
         guides: Object.fromEntries(GUIDES.map(gd => { const st = GS[gd.id]; return [gd.id, { status: st.status, step: st.step + 1, auto: st.auto.slice(), completed: st.completed.slice(), dismissed: st.dismissed.slice(), skippedAt: st.skippedAt,
           seenSteps: [...mem.seen].filter(x => x.startsWith(gd.id + ":")).map(x => +x.split(":")[1]).sort((a, b) => a - b), facts: { ...st.facts } }]; })),
-        l2: { ...l2 } };
+        l2: { ...l2 },
+        l3: { lastMiss: l3.lastMiss, tangleEver: l3.tangleEver, freed: [...l3.freed], allow: l3.allow, commonSeen: commonSeen() } };
     },
     log: () => eventLog.slice(),
   };
