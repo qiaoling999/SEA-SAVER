@@ -510,7 +510,9 @@ console.log("14. 教師關閉、重設");
   await pg.click("#more-btn"); await pg.click("#menu-tut-toggle"); await pg.evaluate(() => setMenu(false)); await pg.waitForTimeout(80);
   s = await snap(pg); ok(s.current === "guide-1-1:2", "重新開啟：從原本的第 2 步繼續");
   await actBtn(pg, "skip"); await pg.waitForTimeout(60);
-  await pg.click("#more-btn"); await pg.click("#menu-tut-reset"); await pg.evaluate(() => setMenu(false)); await pg.waitForTimeout(100);
+  await pg.click("#more-btn"); await pg.click("#menu-tut-reset"); await pg.evaluate(() => setMenu(false));
+  // 4.5B-7：重設時選單還開著，教學卡要等選單關上後的下一次檢查（每 300ms）才出現 → 等它出現（最多 1.5 秒），不用固定 100ms
+  await pg.waitForFunction(() => SeaTutorial.snapshot().visible, null, { timeout: 1500 }).catch(() => {}); await pg.waitForTimeout(60);
   s = await snap(pg);
   ok(s.guide.status === "active" && s.current === "guide-1-1:1" && !s.guide.facts.runs, `教師重設：九步教學在 1-1 重新開始（第 1 步）${J(s.guide)}`);
   ok((await gameFp(pg)) === fp0.replace(/"program":\[\]/, '"program":["forward"]') || (await pg.evaluate(() => records.runCount)) === 0, "重設不動遊戲進度、程式或紀錄");
@@ -727,7 +729,9 @@ console.log("21. 看過、完成、跳過三種紀錄；回顧不改進度；教
   ok(J(after.guide) === J(before.guide) && J(after.seen) === J(before.seen) && (await gameFp(pg)) === fp0, "跳過之後打開教學回顧、讀完 9 步：教學進度、看過、完成、跳過紀錄與遊戲狀態都不變");
   // 教師重設 → 重新觸發
   await pg.click("#more-btn"); await pg.click("#menu-teacher"); await pg.fill("#teacher-code", "SEA2026"); await pg.click("#teacher-ok"); await pg.waitForTimeout(100);
-  await pg.click("#more-btn"); await pg.click("#menu-tut-reset"); await pg.evaluate(() => setMenu(false)); await pg.waitForTimeout(100);
+  await pg.click("#more-btn"); await pg.click("#menu-tut-reset"); await pg.evaluate(() => setMenu(false));
+  // 4.5B-7：重設時選單還開著，教學卡要等選單關上後的下一次檢查（每 300ms）才出現 → 等它出現（最多 1.5 秒），不用固定 100ms
+  await pg.waitForFunction(() => SeaTutorial.snapshot().visible, null, { timeout: 1500 }).catch(() => {}); await pg.waitForTimeout(60);
   s = await snap(pg);
   ok(s.guide.status === "active" && s.current === "guide-1-1:1" && s.guide.completed.length === 0 && s.guide.skippedAt === null && s.guide.seenSteps.join() === "1", `教師重設：主教學從第 1 步重新開始，完成、跳過紀錄清空 ${J(s.guide)}`);
   await pg.click("#coach-x"); await pg.waitForTimeout(60);
@@ -805,6 +809,8 @@ console.log("23. 1-2 跟程式有關的預測：第一次真正需要時才出�
   ok(await pg.isVisible("#pred-card") && s.current === "tip-pred-first", `程式裡有卸載 → 第一次出題：先說明「小預測」（這個網頁還沒看過）${J({ cur: s.current })}`);
   await ok1(pg); await runToEnd(pg); await pg.waitForTimeout(100);
   if ((await snap(pg)).current === "tip-pred-result") await ok1(pg);
+  // 4.5B-7：這次 RUN 的卸載失敗（右側不是處理區）→ RUN 結束出現錯誤引導；先關掉，再看下一次出題
+  { const c = (await snap(pg)).current; ok(c === "tip-err-unload-zone", `這次 RUN 的卸載失敗：出現的是「沒有卸下」的引導（不是其他種類） ${J(c)}`); if (c) await ok1(pg); }
   await turnsOnly(pg); await btn(pg, "unload"); await pg.waitForTimeout(120);
   s = await snap(pg);
   ok(s.current === "tip-pred-program" && await pg.evaluate(() => document.getElementById("coach-text").textContent.includes("卸載")), `下一次出題：說明「這一關的題目跟程式有關（有卸載才出題）」${J({ cur: s.current })}`);
@@ -1078,7 +1084,7 @@ console.log("28. 迴圈教學與情境提示的文案");
 {
   const { ctx, pg } = await open("1-4", { guide: true, tips: true });
   const T = await pg.evaluate(() => SeaTutorial.guideTexts("guide-1-4"));
-  const tips = (await pg.evaluate(() => SeaTutorial.tipTexts())).filter(x => !x.id.startsWith("tip-l2") && !x.id.startsWith("tip-l3"));   // 4.5B-4／4.5B-5B：Level 2、3 的提示在第 37、47 節檢查
+  const tips = (await pg.evaluate(() => SeaTutorial.tipTexts())).filter(x => !x.id.startsWith("tip-l2") && !x.id.startsWith("tip-l3") && !x.id.startsWith("tip-err"));   // 4.5B-4／4.5B-5B：Level 2、3 的提示在第 37、47 節檢查；4.5B-7 錯誤引導在第 66 節
   const all = [...T.flatMap(t => [t.title, t.text, ...t.variants, t.wait, t.ok]), ...tips.flatMap(t => [t.title, t.text])].filter(Boolean).map(x => x.replace(/<[^>]+>/g, ""));
   const CMD = "(前進|後退|左轉|右轉|拾取|卸載|解纏)";
   const leaks = all.filter(t => /[A-H]\s?[1-8](?![0-9])/.test(t) || /第\s*\d+\s*回合/.test(t) || new RegExp(`${CMD}\\s*(→|➜|>|，?再|然後|接著)\\s*${CMD}`).test(t)
@@ -1923,6 +1929,300 @@ for (const lv of ["1-1", "1-4", "2-1", "2-4", "3-1", "3-4", "3-5"]) {
   ok(lines.length === 0, `${lv}：沒有「抽牌／換牌／手牌／最多 5 張」等用語、也沒有「沒有新的工具」${J(lines)}`);
   await ctx.close();
 }
+
+// ══════════ 4.5B-7：錯誤後的思考引導 ══════════
+const ERR = {
+  "tip-err-reef": "是哪一個指令讓小船遇到礁石", "tip-err-out": "會不會超出地圖", "tip-err-waste": "撿起來", "tip-err-pick-none": "哪一側",
+  "tip-err-pick-full": "幾格空位", "tip-err-pick-tangled": "還少了哪一個步驟", "tip-err-unload-zone": "是處理區嗎", "tip-err-unload-kind": "適不適合",
+  "tip-err-unload-empty": "貨艙裡現在有東西嗎", "tip-err-untangle-none": "解纏的條件", "tip-err-untangle-free": "有被纏住嗎",
+};
+const L1_REEF = ["turnLeft", "forward", "turnRight", "forward", "forward"];   // 1-1：E8↑ → D6 是礁石（第 5 步重大錯誤，測試用）
+/** 1-1（不開九步教學）：先用一次安全的 RUN 消化第一次預測的「小預測」提示，回傳乾淨的頁面 */
+async function l1Ready(opts = {}) {
+  const o = await open("1-1", { tips: true, ...opts });
+  await openTips(o.pg, 6); await turnsOnly(o.pg); await openTips(o.pg, 6); await runToEnd(o.pg); await o.pg.waitForTimeout(150); await openTips(o.pg, 6);
+  return o;
+}
+const errRun = async (pg, cmds) => { await prog(pg, cmds); await pg.waitForTimeout(100); await openTips(pg, 6); await answer(pg, "skip"); await runToEnd(pg); await pg.waitForTimeout(250); };
+/** 用教學層的事件入口模擬一次 RUN 的錯誤（只測教學層的分類與優先順序，不經過遊戲） */
+const fakeRun = (pg, issues, extra = {}) => pg.evaluate(([issues, extra]) => {
+  SeaTutorial.emit("runStart", { turn: 0 }); issues.forEach((x, i) => SeaTutorial.emit("stepIssue", { step: i + 1, ...x }));
+  SeaTutorial.emit("runEnd", { fatal: issues.some(x => x.fatal), completed: false, statuses: [], loops: [], ...extra });
+}, [issues, extra]);
+
+console.log("56. 錯誤類型與引導問句相符（實際 RUN）");
+for (const [cmds, id, label] of [[["pickup"], "tip-err-pick-none", "拾取：右側沒有海廢"], [["backward"], "tip-err-out", "出界（重大錯誤）"], [L1_REEF, "tip-err-reef", "撞礁（重大錯誤）"],
+  [["forward", "forward"], "tip-err-waste", "前方有海廢"], [["unload"], "tip-err-unload-zone", "卸載：右側不是處理區"]]) {
+  const { ctx, pg, errs } = await l1Ready();
+  const fp = await gameFp(pg).then(x => JSON.parse(x).state);
+  await errRun(pg, cmds);
+  const s = await snap(pg), tx = await coachText(pg);
+  ok(s.current === id && tx.includes(ERR[id]) && s.mode === "inline", `1-1 ${label}：出現「${id}」，嵌入在 RUN 結果下方 ${J({ cur: s.current, issue: s.err.issue, tx })}`);
+  ok(errs.length === 0 && !!fp, `1-1 ${label}：沒有頁面錯誤 ${errs.join(" ")}`);
+  await ctx.close();
+}
+{
+  // 引擎回傳的失敗種類（code）：直接呼叫引擎函式，用自己建立的狀態（不改遊戲）
+  const { ctx, pg } = await open("3-4", { tut: false });
+  const codes = await pg.evaluate(() => {
+    const W = (x, y, kind, ent) => { const w = [x, y, kind]; w.id = "t" + x + y; if (ent) w.entangled = true; return w; };
+    const C = (z, kind = "bottle") => ({ kind, zone: z, label: "x" });
+    const ship = { x: 4, y: 5, dir: "up" };   // 右側＝E5
+    const st = (bottles, cargo = []) => ({ ship: { ...ship }, bottles, cargo, delivered: 0 });
+    const zoneShip = { x: 7, y: 2, dir: "left" };   // 右側＝G1（回收區）
+    const zone = LEVEL.zoneA; const zs = { x: zone[0], y: zone[1] + 1, dir: "left" };   // 朝左時右側是上方 → 處理區 A
+    const cap = cargoCapacity();
+    const full = Array.from({ length: cap }, () => C("A"));
+    return {
+      none: doPickup(st([])).code, tangled: doPickup(st([W(5, 5, "plastic", true)])).code, fullOne: doPickup(st([W(5, 5, "bottle")], full)).code,
+      noSpace: doPickup(st([W(5, 5, "bottle"), W(5, 5, "cup")], full.slice(1))).code,
+      notZone: doUnload(st([])).code, empty: doUnload({ ...st([]), ship: zs }).code, wrong: doUnload({ ...st([], [C("B")]), ship: zs }).code,
+      utNone: doUntangle(st([])).code, utFree: doUntangle(st([W(5, 5, "plastic")])).code,
+      okPick: doPickup(st([W(5, 5, "bottle")])).code === undefined,
+    };
+  });
+  ok(J(codes) === J({ none: "PICKUP_NONE", tangled: "PICKUP_ENTANGLED", fullOne: "PICKUP_FULL", noSpace: "PICKUP_NO_SPACE", notZone: "UNLOAD_NOT_ZONE", empty: "UNLOAD_EMPTY", wrong: "UNLOAD_WRONG_KIND", utNone: "UNTANGLE_NONE", utFree: "UNTANGLE_NOT_TANGLED", okPick: true }),
+    `引擎失敗種類 code 正確，成功時沒有 code ${J(codes)}`);
+  await ctx.close();
+}
+{
+  // 每一種 code 對應的引導問句（教學層事件入口，各用新的頁面）
+  const cases = [["1-1", { code: "PICKUP_FULL" }, "tip-err-pick-full"], ["1-1", { code: "PICKUP_NO_SPACE" }, "tip-err-pick-full"], ["1-1", { code: "UNLOAD_WRONG_KIND" }, "tip-err-unload-kind"],
+    ["1-1", { code: "UNLOAD_EMPTY" }, "tip-err-unload-empty"], ["3-4", { code: "UNTANGLE_NONE" }, "tip-err-untangle-none"], ["3-4", { code: "UNTANGLE_NOT_TANGLED" }, "tip-err-untangle-free"],
+    ["3-4", { code: "PICKUP_ENTANGLED" }, "tip-err-pick-tangled"], ["2-1", { code: "WASTE" }, "tip-err-waste"], ["3-1", { code: "REEF", fatal: true }, "tip-err-reef"],
+    ["2-1", { code: "REEF", fatal: false }, null], ["1-1", { code: null }, null], ["1-1", { code: "UNTANGLE_NO_TOOL" }, null]];
+  const res = [];
+  for (const [lv, issue, id] of cases) {
+    const { ctx, pg } = await open(lv, { tips: true }); await openTips(pg, 6);
+    if (lv.startsWith("2-")) { await fakeRun(pg, []); await pg.waitForTimeout(150); await openTips(pg, 6); }   // Level 2 第一次 RUN 結束固定是「預報與結果」
+    await fakeRun(pg, [issue]); await pg.waitForTimeout(150);
+    const s = await snap(pg); res.push({ lv, code: issue.code, want: id, got: s.current, okText: !id || (await coachText(pg)).includes(ERR[id]) });
+    await ctx.close();
+  }
+  ok(res.every(r => (r.want ? r.got === r.want : !String(r.got).startsWith("tip-err")) && r.okText), `各種失敗種類各對應一句引導問句；Level 2 撞礁、沒有種類、不會出現的種類沒有一般引導 ${J(res.filter(r => r.got !== r.want || !r.okText))}`);
+}
+
+console.log("57. 正常執行時不出現錯誤引導");
+for (const lv of ["1-1", "2-1", "3-1"]) {
+  const { ctx, pg } = await open(lv, { tips: true }); await openTips(pg, 6);
+  for (let i = 0; i < 3; i++) { await errRun(pg, ["turnLeft", "turnRight"]); await openTips(pg, 6); }
+  const s = await snap(pg);
+  ok(!s.seen.some(x => x.startsWith("tip-err")) && !s.err.issue, `${lv}：三次正常 RUN，沒有錯誤引導 ${J(s.seen)}`);
+  await ctx.close();
+}
+
+console.log("58. Level 1、2、3 的撞礁規則不混淆");
+{
+  const { ctx, pg } = await open("2-1", { tips: true }); await openTips(pg, 6);
+  await l2run(pg, L2_STEP_REEF); await pg.waitForTimeout(150);
+  const s = await snap(pg);
+  ok(s.current === "tip-l2-reef" && s.err.issue && s.err.issue.code === "REEF" && !s.err.issue.fatal, `2-1 程式撞礁：出現 Level 2 專屬的「礁石的規則不一樣了」（RUN 不會停止） ${J({ cur: s.current, issue: s.err.issue })}`);
+  await openTips(pg, 6); await l2run(pg, L2_STEP_REEF); await pg.waitForTimeout(150);
+  const s2 = await snap(pg);
+  ok(!s2.seen.includes("tip-err-reef") && s2.current !== "tip-err-reef", `2-1 再撞礁：不出現 Level 1／3 的撞礁引導 ${J(s2.seen)}`);
+  await ctx.close();
+  const texts = await (async () => { const { ctx, pg } = await open("1-1", { tips: true }); const t = await pg.evaluate(() => SeaTutorial.tipTexts()); await ctx.close(); return t; })();
+  const reef = texts.find(t => t.id === "tip-err-reef").text, l2 = texts.find(t => t.id === "tip-l2-reef").text;
+  ok(!/不會停止|繼續執行|留在原格/.test(reef) && /不會停止/.test(l2), "撞礁引導（Level 1、3）沒有說 RUN 會繼續；Level 2 的說明才說 RUN 不會停止");
+  for (const lv of ["1-1", "3-1"]) {
+    const o = lv === "1-1" ? await l1Ready() : await open("3-1", { tips: true });
+    if (lv === "3-1") { await closeAll(o.pg); await l3run(o.pg, L3_TO_F7, "skip"); await closeAll(o.pg); await l3run(o.pg, ["forward", "forward"], "skip"); }
+    else await errRun(o.pg, L1_REEF);
+    const r = await o.pg.evaluate(() => records.runHistory[0].steps.some(x => x.status === "fatal"));
+    const s3 = await snap(o.pg);
+    ok(r && s3.err.issue && s3.err.issue.code === "REEF" && s3.err.issue.fatal && s3.current === "tip-err-reef", `${lv} 撞礁：重大錯誤（RUN 停止），出現撞礁引導 ${J({ cur: s3.current, issue: s3.err.issue })}`);
+    await o.ctx.close();
+  }
+}
+
+console.log("59. 已有專屬提示時不重複；同一次回合結束最多一張");
+{
+  // Level 2 第一次 RUN 就出界：先出現「預報與結果」；之後再出界才出現出界引導；等待的介紹讓位給錯誤引導
+  const { ctx, pg } = await open("2-1", { tips: true }); await openTips(pg, 6);
+  await l2run(pg, L2_OUT); const a = await snap(pg);
+  await openTips(pg, 6); await l2run(pg, L2_OUT); const b = await snap(pg);
+  await openTips(pg, 6); await l2run(pg, L2_SAFE); const c = await snap(pg);
+  ok(a.current === "tip-l2-look" && a.queue.length === 0, `2-1 第一次 RUN 出界：只出現「預報與結果」 ${J({ cur: a.current, q: a.queue })}`);
+  ok(b.current === "tip-err-out" && b.queue.length === 0 && !b.seen.includes("tip-l2-wait"), `第二次 RUN 出界：出界引導（等待的介紹延後） ${J({ cur: b.current, q: b.queue })}`);
+  ok(c.current === "tip-l2-wait", `第三次正常 RUN：才介紹等待一回合 ${J(c.current)}`);
+  await ctx.close();
+}
+{
+  // Level 3：被纏住還拾取，「怎麼解開纏繞」還沒看過時由它優先；看過之後，同類錯誤才出現一般引導
+  const { ctx, pg } = await open("3-4", { tips: true }); await openTips(pg, 6);
+  await pg.evaluate(() => SeaTutorial.setEnabled(false)); await doWait(pg); await pg.evaluate(() => SeaTutorial.setEnabled(true)); await pg.waitForTimeout(100);
+  const ent = await pg.evaluate(() => state.bottles.filter(w => w.entangled).length);
+  await fakeRun(pg, [{ code: "PICKUP_ENTANGLED" }]); await pg.waitForTimeout(150); const a = await snap(pg);
+  await openTips(pg, 6); await fakeRun(pg, [{ code: "PICKUP_ENTANGLED" }]); await pg.waitForTimeout(150); const b = await snap(pg);
+  ok(ent > 0 && a.current === "tip-l3-tangle" && a.queue.length === 0 && !a.seen.includes("tip-err-pick-tangled"), `3-4 拾取被纏住的塑膠袋：先出現專屬的「怎麼解開纏繞」，不同時出現一般引導 ${J({ ent, cur: a.current, q: a.queue })}`);
+  ok(b.current === "tip-err-pick-tangled", `再發生一次：才出現一般引導 ${J(b.current)}`);
+  await ctx.close();
+}
+{
+  // Level 1：預測結果提示（同一次回合結束）優先；1-1 九步教學進行中，由第 6 步負責，不另外出現錯誤引導
+  const { ctx, pg } = await open("1-1", { tips: true, guide: true });
+  await ok1(pg); await ok1(pg);                       // 第 1、2 步（說明）
+  await btn(pg, "turnLeft"); await pg.waitForTimeout(150);   // 第 3 步：加入移動指令
+  await ok1(pg);                                      // 第 4 步（說明）
+  await btn(pg, "pickup"); await pg.waitForTimeout(150);
+  await answer(pg, "skip"); await runToEnd(pg); await pg.waitForTimeout(400);   // 第 5 步：RUN（拾取失敗）
+  const s = await snap(pg);
+  ok(s.guide.showing === 6 && /沒有成功/.test(await coachText(pg)), `1-1 九步教學：RUN 出錯後由第 6 步（比較結果，再修改）說明 ${J({ cur: s.current, showing: s.guide.showing })}`);
+  ok(!s.seen.includes("tip-err-pick-none") && !(s.current || "").startsWith("tip-err"), `1-1 九步教學進行中 RUN 出錯：不另外出現錯誤引導 ${J({ cur: s.current, showing: s.guide.showing })}`);
+  await ctx.close();
+}
+{
+  // Level 3：RUN 因重大錯誤停止、預判又不一樣時，不接著問洋流和風（預判結果已說明提前停止），改由錯誤引導
+  const { ctx, pg } = await open("3-1", { tips: true }); await openTips(pg, 6);
+  await fakeRun(pg, [{ code: "OUT", fatal: true }]); await pg.waitForTimeout(100);
+  const s0 = await snap(pg); await openTips(pg, 6);
+  await pg.evaluate(() => { SeaTutorial.emit("runStart", {}); SeaTutorial.emit("predResult", { status: "answered", match: false }); SeaTutorial.emit("stepIssue", { step: 1, code: "REEF", fatal: true }); SeaTutorial.emit("runEnd", { fatal: true, completed: false, statuses: [], loops: [] }); });
+  await pg.waitForTimeout(150); const s = await snap(pg);
+  ok(s0.current === "tip-err-out" && s.current === "tip-err-reef" && !s.seen.includes("tip-l3-pjmiss"), `3-1 重大錯誤＋預判不一樣：出現撞礁引導，不出現「和預判不一樣」 ${J({ s0: s0.current, cur: s.current })}`);
+  await pg.evaluate(() => { SeaTutorial.emit("runStart", {}); SeaTutorial.emit("predResult", { status: "answered", match: false }); SeaTutorial.emit("runEnd", { fatal: false, completed: false, statuses: [], loops: [] }); });
+  await pg.waitForTimeout(150);
+  await openTips(pg, 6);
+  await pg.evaluate(() => { SeaTutorial.emit("runStart", {}); SeaTutorial.emit("predResult", { status: "answered", match: false }); SeaTutorial.emit("runEnd", { fatal: false, completed: false, statuses: [], loops: [] }); });
+  await pg.waitForTimeout(150);
+  ok((await snap(pg)).seen.includes("tip-l3-pjmiss"), "沒有重大錯誤時，預判答錯仍照 4.5B-5B 出現「和預判不一樣」");
+  await ctx.close();
+}
+
+console.log("60. 同一次 RUN 有多項錯誤：引導最先出問題的那一步");
+{
+  const { ctx, pg } = await l1Ready();
+  await errRun(pg, ["pickup", "backward"]);
+  const s = await snap(pg), steps = await pg.evaluate(() => records.runHistory[0].steps.map(x => x.status));
+  ok(steps[0] === "warn" && steps.includes("fatal") && s.err.issue.step === 1 && s.current === "tip-err-pick-none", `1-1 先拾取失敗、再出界：引導第 1 步的拾取，不是之後的出界 ${J({ steps, issue: s.err.issue, cur: s.current })}`);
+  await ctx.close();
+  const { ctx: c2, pg: p2 } = await open("1-1", { tips: true }); await openTips(p2, 6);
+  await fakeRun(p2, [{ code: "OUT", fatal: false }, { code: "PICKUP_NONE" }, { code: "REEF", fatal: true }]); await p2.waitForTimeout(150);
+  ok((await snap(p2)).current === "tip-err-out", "三項錯誤：只出現第一項的引導，一次一張");
+  ok((await snap(p2)).queue.length === 0, "沒有其他錯誤引導排隊");
+  await c2.close();
+}
+
+console.log("61. 重複犯錯時不反覆打擾；同類錯誤只自動出現一次");
+{
+  const { ctx, pg } = await l1Ready();
+  await errRun(pg, ["pickup"]); const a = await snap(pg); await openTips(pg, 6);
+  await errRun(pg, ["pickup"]); const b = await snap(pg); await openTips(pg, 6);
+  await errRun(pg, ["backward"]); const c = await snap(pg);
+  ok(a.current === "tip-err-pick-none" && !b.visible && b.err.issue.code === "PICKUP_NONE" && !b.err.wanted, `同類錯誤第二次：不再自動出現 ${J({ a: a.current, b: b.current })}`);
+  ok(c.current === "tip-err-out", `不同種類的錯誤：仍會出現一次 ${J(c.current)}`);
+  await ctx.close();
+}
+
+console.log("62. 過時提示不出現：下一次 RUN、等待、重新開始、切換關卡");
+{
+  const { ctx, pg } = await l1Ready();
+  await errRun(pg, ["pickup"]); const a = await snap(pg);
+  await prog(pg, ["turnLeft", "turnRight"]); await answer(pg, "skip"); await runToEnd(pg); await pg.waitForTimeout(250);
+  const b = await snap(pg);
+  ok(a.current === "tip-err-pick-none" && b.current !== "tip-err-pick-none" && b.suspended !== "tip-err-pick-none" && !b.err.issue, `錯誤引導開著時又 RUN（正常）：之後不再顯示上一回合的引導 ${J({ cur: b.current, sus: b.suspended })}`);
+  await ctx.close();
+}
+{
+  const { ctx, pg } = await open("2-1", { tips: true }); await openTips(pg, 6);
+  await l2run(pg, L2_SAFE); await openTips(pg, 6);
+  // 出界的 RUN 結束時，選單開著（不插話）→ 錯誤引導排隊；接著等待一回合 → 作廢
+  await prog(pg, L2_OUT); await pg.click("#btn-run"); await pg.evaluate(() => { document.getElementById("more-menu").hidden = false; });
+  while (await pg.evaluate(() => running)) { if (await pg.isVisible("#btn-continue")) { await pg.click("#btn-continue").catch(() => {}); await pg.evaluate(() => { document.getElementById("more-menu").hidden = false; }); } await pg.waitForTimeout(40); }
+  await pg.waitForTimeout(200); const q = (await snap(pg)).queue;
+  await pg.evaluate(() => { document.getElementById("more-menu").hidden = true; });
+  await pg.evaluate(() => { document.getElementById("more-menu").hidden = false; }); await doWait(pg);
+  await pg.evaluate(() => { document.getElementById("more-menu").hidden = true; }); await pg.waitForTimeout(400);
+  const s = await snap(pg);
+  // 按「等待一回合」時選單會關上，排隊的引導會先出現；等待結束後，上一回合的引導不能留在畫面上
+  ok(q.includes("tip-err-out") && s.current !== "tip-err-out" && s.suspended !== "tip-err-out" && !s.queue.includes("tip-err-out") && !s.err.issue, `上一回合的出界引導：等待一回合後收起，不帶到等待的結果 ${J({ q, cur: s.current, queue: s.queue })}`);
+  await ctx.close();
+}
+for (const how of ["restart", "switch"]) {
+  const { ctx, pg } = await l1Ready();
+  await prog(pg, ["pickup"]); await answer(pg, "skip"); await pg.click("#btn-run"); await pg.evaluate(() => { document.getElementById("more-menu").hidden = false; });
+  while (await pg.evaluate(() => running)) { if (await pg.isVisible("#btn-continue")) { await pg.click("#btn-continue").catch(() => {}); await pg.evaluate(() => { document.getElementById("more-menu").hidden = false; }); } await pg.waitForTimeout(40); }
+  await pg.waitForTimeout(200); const q = (await snap(pg)).queue;
+  await pg.evaluate(h => { document.getElementById("more-menu").hidden = true; if (h === "restart") restartLevel(); else switchLevel("1-2"); }, how); await pg.waitForTimeout(500);
+  const s = await snap(pg);
+  ok(q.includes("tip-err-pick-none") && s.current !== "tip-err-pick-none" && !s.queue.includes("tip-err-pick-none") && !s.err.issue, `${how === "restart" ? "重新開始本關" : "切換到 1-2"}：排隊中的錯誤引導被清除 ${J({ q, cur: s.current })}`);
+  await ctx.close();
+}
+
+console.log("63. 教學回顧：出現過的錯誤引導可以重新查看");
+{
+  const { ctx, pg } = await l1Ready();
+  await pg.click("#more-btn"); await pg.click("#menu-review");
+  const before = await pg.evaluate(() => [...document.querySelectorAll("#tut-review-list .tut-item")].map(b => b.dataset.tut));
+  await pg.click("#tut-review-close"); await pg.waitForTimeout(80);
+  await errRun(pg, ["pickup"]); await openTips(pg, 6);
+  const fp0 = await gameFp(pg), sn0 = J((await snap(pg)).seen);
+  await pg.click("#more-btn"); await pg.click("#menu-review");
+  const after = await pg.evaluate(() => [...document.querySelectorAll("#tut-review-list .tut-item")].map(b => b.dataset.tut));
+  ok(!before.some(x => x.startsWith("tip-err")) && after.includes("tip-err-pick-none") && after.filter(x => x.startsWith("tip-err")).length === 1, `回顧清單只列出出現過的錯誤引導 ${J({ before: before.filter(x => x.startsWith("tip-err")), after: after.filter(x => x.startsWith("tip-err")) })}`);
+  await pg.click('#tut-review [data-tut="tip-err-pick-none"]'); await pg.waitForTimeout(100);
+  ok((await coachText(pg)).includes(ERR["tip-err-pick-none"]), "從回顧重看拾取失敗的引導問句");
+  await pg.click("#coach-ok"); await pg.waitForTimeout(80);
+  ok((await gameFp(pg)) === fp0 && J((await snap(pg)).seen) === sn0, "回顧不改遊戲狀態與教學紀錄");
+  await ctx.close();
+}
+
+console.log("64. 教學開與關：遊戲狀態、預判紀錄、完成判定完全相同");
+{
+  const playL1 = async tut => {
+    const { ctx, pg } = await open("1-1", { tut, tips: tut });
+    await openTips(pg, 6);
+    for (const cmds of [["pickup", "backward"], L1_REEF, ["forward", "forward"], ["unload"]]) { await prog(pg, cmds); await answer(pg, "skip"); await runToEnd(pg); await pg.waitForTimeout(150); if (tut) await openTips(pg, 6); }
+    const r = await pg.evaluate(() => JSON.stringify({ state, preds: records.predictions, runs: records.runCount, hist: records.runHistory.map(h => (h.steps || []).map(x => x.status + (x.reason || ""))), goal: isLevelGoalMet(), done: [...completedLevelIds] }));
+    await ctx.close(); return r;
+  };
+  ok((await playL1(true)) === (await playL1(false)), "1-1：多種錯誤後，教學開與關結果相同");
+  const playL3 = async tut => {
+    const { ctx, pg } = await open("3-1", { tut, tips: tut });
+    if (await pg.isVisible("#tour-skip")) await pg.click("#tour-skip"); if (tut) await closeAll(pg);
+    await l3run(pg, ["backward"], "A1"); if (tut) await closeAll(pg);
+    await l3run(pg, ["pickup", "unload"], "skip"); if (tut) await closeAll(pg);
+    const r = await l3state(pg); await ctx.close(); return r;
+  };
+  ok((await playL3(true)) === (await playL3(false)), "3-1：重大錯誤（含預判）與拾取、卸載失敗後，教學開與關結果相同");
+  const playL2 = async tut => {
+    const { ctx, pg } = await open("2-1", { tut, tips: tut }); if (tut) await openTips(pg, 6);
+    for (const cmds of [L2_OUT, L2_STEP_REEF, ["pickup", "unload"]]) { await l2run(pg, cmds); if (tut) await openTips(pg, 6); }
+    const r = await pg.evaluate(() => JSON.stringify({ state, runs: records.runCount, hist: records.runHistory.map(h => (h.steps || []).map(x => x.status + (x.reason || ""))), goal: isLevelGoalMet() }));
+    await ctx.close(); return r;
+  };
+  ok((await playL2(true)) === (await playL2(false)), "2-1：出界、撞礁、拾取卸載失敗後，教學開與關結果相同");
+}
+
+console.log("65. 五種寬度：錯誤引導嵌入在 RUN 結果下方，不遮住操作、可以關閉");
+for (const [w, h] of SIZES) {
+  const mobile = w <= 820;
+  const { ctx, pg, errs } = await open("3-1", { tips: true, vp: { width: w, height: h }, mobile });
+  await closeAll(pg); await l3run(pg, ["backward"], "skip"); await pg.waitForTimeout(mobile ? 700 : 300);
+  const s = await snap(pg), L = await layoutCheck(pg, "#hint");
+  const geo = await pg.evaluate(() => { const c = document.getElementById("coach").getBoundingClientRect(), hb = document.getElementById("hint").getBoundingClientRect();
+    const ok = document.getElementById("coach-ok").getBoundingClientRect(); return { gap: Math.round(c.top - hb.bottom), okW: Math.round(ok.width), okH: Math.round(ok.height) }; });
+  if (SHOTS && [1366, 390].includes(w)) await pg.screenshot({ path: path.join(SHOTS, `4.5b7-err-out-${w}.png`) });
+  ok(s.current === "tip-err-out" && s.mode === "inline" && L.hits.length === 0 && L.hscroll <= 0 && L.inView && geo.gap >= 0 && geo.gap <= 40 && geo.okW >= 44 && geo.okH >= 44,
+    `${w}×${h}：錯誤引導嵌入在結果下方，不遮住地圖、程式、指令卡、RUN、等待、預判卡、結果；按鈕 ≥ 44px ${J({ cur: s.current, mode: s.mode, hits: L.hits, inView: L.inView, ...geo })}`);
+  await pg.click("#coach-ok"); await pg.waitForTimeout(100);
+  ok(!(await snap(pg)).visible && errs.length === 0, `${w}：按「知道了」關閉；沒有頁面錯誤 ${errs.join(" ")}`);
+  await ctx.close();
+}
+
+console.log("66. 錯誤引導的文案：一個問題、不洩漏路線");
+{
+  const { ctx, pg } = await open("3-4", { tips: true });
+  const tips = (await pg.evaluate(() => SeaTutorial.tipTexts())).filter(t => t.id.startsWith("tip-err"));
+  const CMD = "(前進|後退|左轉|右轉|拾取|卸載|解纏)";
+  const plain = t => t.replace(/<[^>]+>/g, "");
+  const leaks = tips.filter(t => { const x = plain(t.text); return /[A-H]\s?[1-8](?![0-9])/.test(x) || /第\s*\d+\s*(回合|步)/.test(x) || new RegExp(`${CMD}\\s*(→|➜|>|，?再|然後|接著)\\s*${CMD}`).test(x)
+    || new RegExp(`${CMD}\\s*\\d+\\s*(次|格|步)|\\d+\\s*(次|格|步)\\s*${CMD}`).test(x) || /(應該|請先|你要|改成|試試看)/.test(x) || STALE_RE.test(x); });
+  ok(tips.length === 11 && leaks.length === 0, `11 則錯誤引導：沒有座標、步驟編號、指令順序或次數、直接指示、舊用語 ${J(leaks)}`);
+  ok(tips.every(t => /？/.test(plain(t.text)) && plain(t.text).length <= 60), `每則都是引導問句（有問號）、≤ 60 字 ${J(tips.filter(t => !/？/.test(plain(t.text)) || plain(t.text).length > 60).map(t => t.id))}`);
+  ok(Object.keys(ERR).every(id => tips.some(t => t.id === id && plain(t.text).includes(ERR[id]))), "每一種錯誤都有對應的問句");
+  await ctx.close();
+}
+
 
 console.log(`\n檢查 ${checks} 項，${fails.length ? `失敗 ${fails.length} 項` : "全部通過"}`);
 console.log(fails.length ? "結果：失敗" : "結果：全部通過");

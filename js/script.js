@@ -1251,6 +1251,7 @@ async function runProgram() {
         fatal = res;
         const why = res.error === "REEF" ? `${type === "backward" ? "後方" : "前方"} ${cellName(res.target.x, res.target.y)} 是礁石` : "會開出地圖";
         marks[key] = "failed"; reasons[key] = res.error === "REEF" ? "撞礁" : "出界";
+        tutEmit("stepIssue", { step: n, type, code: res.error === "REEF" ? "REEF" : "OUT", fatal: true });   // 階段 4.5B-7：只通知教學層（錯誤後的思考引導）
         steps.push({ n, label, status: "fatal", reason: `重大錯誤：${why}，船留在原位，RUN 停止。`, ...posNow() });
         R();
         showHint("error", "重大錯誤", errorText(res).replace("這次測試停止。按「重設」再試一次。", "RUN 停止了。"));
@@ -1260,18 +1261,21 @@ async function runProgram() {
         const side = type === "backward" ? "後方" : "前方";
         steps.push({ n, label, status: "warn", reason: `${side} ${cellName(res.target.x, res.target.y)} 是礁石，小船無法${type === "backward" ? "後退" : "前進"}，留在 ${cellName(state.ship.x, state.ship.y)}。`, ...posNow() });
         marks[key] = "warn"; reasons[key] = "前方有礁石"; R();
+        tutEmit("stepIssue", { step: n, type, code: "REEF", fatal: false });
         await warnStop("條件不成立", `第 ${n} 步「${label}」：${side}有礁石，小船無法${type === "backward" ? "後退" : "前進"}。試試看其他方向！<br><small>小船留在原格，後面的指令會繼續執行。</small>`);
         return;
       }
       if (e.status === "warn" && e.code === "OUT") {   // Level 2：出界 → 條件不成立
         steps.push({ n, label, status: "warn", reason: "會開出地圖，小船留在原格。", ...posNow() });
         marks[key] = "warn"; reasons[key] = "出界"; R();
+        tutEmit("stepIssue", { step: n, type, code: "OUT", fatal: false });
         await warnStop("條件不成立", `第 ${n} 步「${label}」無法執行。<br>再往${type === "backward" ? "後" : "前"}走會開出地圖，小船留在原格，繼續讀取下一個指令。`);
         return;
       }
       if (e.status === "warn") {
         steps.push({ n, label, status: "warn", reason: wasteBlockedText(type), ...posNow() });
         marks[key] = "warn"; reasons[key] = "前方有海廢"; R();
+        tutEmit("stepIssue", { step: n, type, code: "WASTE", fatal: false });
         await warnStop("條件不成立", `第 ${n} 步「${label}」無法執行。<br>${type === "backward" ? "後方" : "前方"}有海廢，小船不能直接開進去。<br>請從右側作業區進行拾取。`);
         return;
       }
@@ -1300,6 +1304,7 @@ async function runProgram() {
         // 條件不成立：標記這一步，暫停到學生按「繼續執行」
         marks[i] = "warn"; reasons[i] = r.msg;
         R();
+        tutEmit("stepIssue", { step: n, type, code: r.code || null, fatal: false });   // 階段 4.5B-7：引擎的失敗種類（PICKUP_*／UNLOAD_*／UNTANGLE_*）
         await warnStop("條件不成立", `第 ${n} 步「${CMD_LABEL[type]}」無法執行。<br>${r.msg}`);
       }
       highlightCell = null; renderBoard();

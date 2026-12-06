@@ -564,7 +564,7 @@
     // Level 2 第二次（以後）RUN 結束、還沒用過等待：介紹等待一回合（不和其他 RUN 後的說明連續出現）
     { id: "tip-l2-wait", builtin: true, levels: LV2, on: "runEnd", anchor: "#btn-wait", title: "等待一回合",
       when: () => l2.runs >= 2 && !l2.waited && mem.seen.has("tip-l2-look") && !pendingId("tip-l2-look") && !pendingId("tip-l2-reef")
-        && !reefFirstNow() && !openPending(),
+        && !reefFirstNow() && !openPending() && !errWanted(),   // 4.5B-7：這次 RUN 有錯誤要引導時，等待的介紹延到之後
       valid: () => !l2.waited,
       text: "不想移動時，可以按「<b>等待一回合</b>」。程式會保留、不執行，只有洋流推動一次，也算 1 回合。" },
     { id: "tip-l2-wait2", builtin: true, levels: LV2, on: "waitEnd", anchor: "#hint", inlineAfter: "#hint", title: "等待之後",
@@ -619,6 +619,8 @@
     }
     if (name === "runEnd" || name === "waitEnd") {
       if (name === "waitEnd") l3.lastMiss = false;
+      // 4.5B-7：RUN 因重大錯誤提前停止時，預判結果已經說明「提前停止」；不再接著問洋流和風，改由錯誤後的思考引導處理
+      if (name === "runEnd" && data.fatal) l3.lastMiss = false;
       l3.allow = l3Pick();
     } else l3.allow = null;
   }
@@ -656,6 +658,75 @@
       text: () => freedRetangled() ? L3_UNTANGLED_AGAIN : L3_UNTANGLED_MOVED,
       variants: () => [L3_UNTANGLED_AGAIN, L3_UNTANGLED_MOVED] },
   );
+
+  // ===== 4.5B-7：錯誤後的思考引導（一層引導問句，不做三層） =====
+  // 只讀 script.js 的 stepIssue 事件：移動用引擎既有的 REEF／OUT／WASTE，拾取／卸載／解纏用引擎回傳的 code（不比對中文）。
+  // 一般錯誤提示（#hint）說明「發生什麼事」；這裡只問一個問題，讓學生自己想原因。不替學生改程式、不給路線、不強制作答。
+  //   ・一次 RUN 只看「最先出問題的那一步」；RUN 結束後才出現（執行中、暫停中不插話）
+  //   ・同一類錯誤只自動出現一次（mem.seen）；之後可從教學回顧再看
+  //   ・同一次回合結束，已經有其他提示（專屬機制提示、預測結果、引導流程）時讓位，一次最多一張
+  //   ・下一次 RUN、等待、重新開始、切換關卡時作廢
+  const ALL_LV = LV1.concat(LV2, LV3);
+  const ERR_GUIDES = [
+    // 撞礁：Level 1、3 是重大錯誤（RUN 停止）。Level 2 撞礁不會停止，由「礁石的規則不一樣了」（tip-l2-reef）負責
+    { id: "tip-err-reef", codes: ["REEF"], fatalOnly: true, levels: LV1.concat(LV3), title: "撞到礁石了",
+      text: "看看小船停在哪裡。是<b>哪一個指令</b>讓小船遇到礁石？" },
+    { id: "tip-err-out", codes: ["OUT"], levels: ALL_LV, title: "地圖的邊界",
+      text: "小船原本在哪一格、船頭朝哪裡？執行這個指令後，會不會<b>超出地圖</b>呢？" },
+    { id: "tip-err-waste", codes: ["WASTE"], levels: ALL_LV, title: "海廢擋住了路",
+      text: "海廢擋住了小船的路。想一想：你是想把它<b>撿起來</b>，還是想<b>繞過</b>它？" },
+    { id: "tip-err-pick-none", codes: ["PICKUP_NONE"], levels: ALL_LV, title: "沒有撿到",
+      text: "看看小船現在的方向，想拾取的海廢在小船的<b>哪一側</b>？" },
+    { id: "tip-err-pick-full", codes: ["PICKUP_FULL", "PICKUP_NO_SPACE"], levels: ALL_LV, title: "貨艙放不下",
+      text: "看看貨艙：現在還剩<b>幾格空位</b>？右邊這一格有幾個海廢要放進去？" },
+    // 被纏住還拾取：還沒看過「怎麼解開纏繞」時，由那張專屬提示優先（同一次回合結束只會出現一張）
+    { id: "tip-err-pick-tangled", codes: ["PICKUP_ENTANGLED"], levels: LV3, title: "被纏住的塑膠袋",
+      text: "這個塑膠袋還纏在礁石上。拾取之前，還少了<b>哪一個步驟</b>？" },
+    { id: "tip-err-unload-zone", codes: ["UNLOAD_NOT_ZONE"], levels: ALL_LV, title: "沒有卸下",
+      text: "看看小船右邊的那一格，是<b>處理區</b>嗎？卸載時，處理區要在小船的哪一側？" },
+    { id: "tip-err-unload-kind", codes: ["UNLOAD_WRONG_KIND"], levels: ALL_LV, title: "這裡收不收？",
+      text: "看看小船右邊的處理區，再確認：貨艙裡的海廢<b>適不適合</b>送到這裡？" },
+    { id: "tip-err-unload-empty", codes: ["UNLOAD_EMPTY"], levels: ALL_LV, title: "貨艙是空的",
+      text: "貨艙裡現在有東西嗎？卸載之前，要先完成<b>哪一件事</b>？" },
+    { id: "tip-err-untangle-none", codes: ["UNTANGLE_NONE"], levels: LV3, title: "沒有解開",
+      text: "看看小船的方向，以及被纏住的塑膠袋所在的位置。這次解纏的<b>條件</b>都符合了嗎？" },
+    { id: "tip-err-untangle-free", codes: ["UNTANGLE_NOT_TANGLED"], levels: LV3, title: "需要解纏嗎？",
+      text: "右邊這一格的海廢有被纏住嗎？只有<b>纏在礁石上</b>的塑膠袋，才需要「解纏」。" },
+  ];
+  const err = { first: null, issue: null };
+  function errReset() { err.first = null; err.issue = null; }
+  function errObserve(name, data) {
+    if (name === "runStart" || name === "waitEnd" || name === "levelEnter" || name === "levelRestart") errReset();
+    if (name === "stepIssue" && !err.first) err.first = { code: data.code || null, fatal: !!data.fatal, step: data.step || null };   // 只記最先出問題的那一步
+    if (name === "runEnd") { err.issue = data.completed ? null : err.first; err.first = null; }   // 完成關卡的那次 RUN 不再追問
+  }
+  const errGuideFor = issue => (issue && ERR_GUIDES.find(gd => gd.codes.includes(issue.code) && (!gd.fatalOnly || issue.fatal) && gd.levels.includes(levelId()))) || null;
+  // 這次回合結束「想要」出現的錯誤引導（還沒看過、沒有引導流程要接著出現）
+  // 只讀：本關的引導流程（1-1 九步、1-4 迴圈）還在進行、或有之後的步驟要出現（不能呼叫 guideWant()：它會推進步驟）
+  function guideBusy() {
+    const gd = guideFor(levelId());
+    if (!gd || !GUIDE_ON || !mem.enabled) return false;
+    const st = GS[gd.id];
+    if (st.status === "active") return true;
+    if (st.status === "done" || st.status === "skipped") {
+      for (let i = gd.mainEnd; i < gd.steps.length; i++) {
+        const sp = gd.steps[i];
+        if (st.completed.includes(i + 1) || st.dismissed.includes(i + 1)) continue;
+        if (sp.skipIf && sp.skipIf(st.facts)) continue;
+        return !!sp.when(st.facts);
+      }
+    }
+    return false;
+  }
+  const guideCardNow = () => guideBusy() || !!(current && current.guide && !current.review);
+  function errWanted() { const gd = errGuideFor(err.issue); return gd && !mem.seen.has(gd.id) && !guideCardNow() ? gd : null; }
+  if (TIPS_ON) TUTORIALS.push(...ERR_GUIDES.map(gd => ({
+    id: gd.id, builtin: true, reviewSeenOnly: true, levels: gd.levels, on: "runEnd", anchor: "#hint", inlineAfter: "#hint", title: gd.title, text: gd.text,
+    // 同一次回合結束已有其他提示（排在前面的專屬提示、預測結果、開場等）就讓位
+    when: () => { const w = errWanted(); return !!w && w.id === gd.id && !anyPending(); },
+    // 顯示前、被收起後恢復前都再確認：仍是這次 RUN 的同一類錯誤（下一次 RUN、等待、重新開始、切換關卡後就作廢）
+    valid: () => errGuideFor(err.issue) === gd && !isRunning(),
+  })));
 
   // ----- 排隊與顯示時機 -----
   function flushSoon() { setTimeout(flush, 0); }
@@ -732,6 +803,9 @@
       guideObserve(name, data);
       l2Observe(name, data);
       l3Observe(name, data);
+      errObserve(name, data);
+      // 4.5B-7：新的 RUN、等待一回合開始處理時，正在顯示的上一回合錯誤引導直接收起，不帶到新的結果（其他提示照原本的收起／恢復規則）
+      if ((name === "runStart" || name === "waitEnd") && current && !current.review && ERR_GUIDES.some(gd => gd.id === current.def.id)) { log("drop", current.def.id, "stale"); current = null; hide(); }
       // 4.5B-5B：學生作答或略過後，「預判要分兩段想」已經不適用 → 收起（它已經顯示過，看過的紀錄不變）
       if (name === "predAnswered" && current && !current.review && current.def.id === "tip-l3-pj") dismiss("answered");
       if (mem.enabled) for (const def of TUTORIALS) if (matches(def, name, data)) enqueue(def, data, name);
@@ -742,7 +816,8 @@
   // ----- 教學回顧 -----
   function reviewItems() {
     const lv = levelId();
-    const here = TUTORIALS.filter(d => d.levels === "*" || !d.levels || d.levels.includes(lv));
+    // 4.5B-7：錯誤後的思考引導只在出現過之後列入（避免清單充滿「還沒出現過」的錯誤種類）
+    const here = TUTORIALS.filter(d => (d.levels === "*" || !d.levels || d.levels.includes(lv)) && (!d.reviewSeenOnly || mem.seen.has(d.id)));
     const learned = TUTORIALS.filter(d => !here.includes(d) && mem.seen.has(d.id));
     return { here, learned };
   }
@@ -786,7 +861,7 @@
     mem.seen.clear(); queue = []; suspended = null;
     for (const gd of GUIDES) Object.assign(GS[gd.id], newState());
     Object.assign(l2, { runs: 0, waited: false, stepReef: false, envReef: false, deferOpen: null });
-    l3Reset();   // Level 2：重設後「第一次 RUN／等待」的提示可以再出現
+    l3Reset(); errReset();   // Level 2：重設後「第一次 RUN／等待」的提示可以再出現
     if (current) { current = null; hide(); }
     startGuide(guideFor(levelId()), "reset");   // 正在有引導的關卡：重設後立刻重新開始
     updateTeacherItems(true);
@@ -844,6 +919,7 @@
         guides: Object.fromEntries(GUIDES.map(gd => { const st = GS[gd.id]; return [gd.id, { status: st.status, step: st.step + 1, auto: st.auto.slice(), completed: st.completed.slice(), dismissed: st.dismissed.slice(), skippedAt: st.skippedAt,
           seenSteps: [...mem.seen].filter(x => x.startsWith(gd.id + ":")).map(x => +x.split(":")[1]).sort((a, b) => a - b), facts: { ...st.facts } }]; })),
         l2: { ...l2 },
+        err: { first: err.first, issue: err.issue, wanted: (errWanted() || {}).id || null },
         l3: { lastMiss: l3.lastMiss, tangleEver: l3.tangleEver, freed: [...l3.freed], allow: l3.allow, commonSeen: commonSeen() } };
     },
     log: () => eventLog.slice(),

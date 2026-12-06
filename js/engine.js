@@ -78,19 +78,20 @@ function getZoneAt(x, y) {
   if (x === LEVEL.zoneB[0] && y === LEVEL.zoneB[1]) return "B";
   return null;
 }
+/** 階段 4.5B-7：拾取、卸載、解纏失敗時另外回傳 code（PICKUP_*／UNLOAD_*／UNTANGLE_*），只讓教學層辨識失敗種類；成功與否、訊息、狀態都不變 */
 /** 拾取：右側有寶特瓶且貨艙未滿才成功；否則只回報原因（不是重大錯誤） */
 function doPickup(st) {
   const c = getRightSideCell(st.ship), where = cellName(c.x, c.y);
   // 同一格的海廢一次全部撿起（Level 1 每格最多 1 個，行為不變；Level 2 的聚集不做部分拾取）
   const here = st.bottles.filter(([x, y]) => x === c.x && y === c.y);
-  if (!isInsideMap(c.x, c.y) || !here.length) return { ok: false, cell: c, msg: `右側${isInsideMap(c.x, c.y) ? `（${where}）` : "是地圖外，"}沒有${LEVEL.wasteWord}。` };
-  if (here.some(w => w.entangled)) return { ok: false, cell: c, msg: "塑膠袋還纏在礁石上，請先使用「解纏」。" };
+  if (!isInsideMap(c.x, c.y) || !here.length) return { ok: false, code: "PICKUP_NONE", cell: c, msg: `右側${isInsideMap(c.x, c.y) ? `（${where}）` : "是地圖外，"}沒有${LEVEL.wasteWord}。` };
+  if (here.some(w => w.entangled)) return { ok: false, code: "PICKUP_ENTANGLED", cell: c, msg: "塑膠袋還纏在礁石上，請先使用「解纏」。" };
   if (st.cargo.length + here.length > cargoCapacity()) {
     if (here.length > 1) {
       const free = cargoCapacity() - st.cargo.length;
-      return { ok: false, cell: c, msg: `📦 貨艙空間不足<br>這裡有 ${here.length} 個海廢，需要 ${here.length} 格空間。<br>目前貨艙只剩 ${free} 格，請先卸載貨物或調整路線。` };
+      return { ok: false, code: "PICKUP_NO_SPACE", cell: c, msg: `📦 貨艙空間不足<br>這裡有 ${here.length} 個海廢，需要 ${here.length} 格空間。<br>目前貨艙只剩 ${free} 格，請先卸載貨物或調整路線。` };
     }
-    return { ok: false, cell: c, msg: `貨艙已滿（${cargoCapacity()}/${cargoCapacity()}），撿不下了。` };
+    return { ok: false, code: "PICKUP_FULL", cell: c, msg: `貨艙已滿（${cargoCapacity()}/${cargoCapacity()}），撿不下了。` };
   }
   const labels = [];
   here.forEach(w => {
@@ -107,13 +108,14 @@ function doUnload(st) {
   const zone = getZoneAt(c.x, c.y);
 
   if (!zone) {
-    return { ok: false, cell: c, msg: "右側不是卸載區。" };
+    return { ok: false, code: "UNLOAD_NOT_ZONE", cell: c, msg: "右側不是卸載區。" };
   }
 
   if (wasteLabelsForZone(zone).length === 0) {
     const other = zone === "A" ? "B" : "A";
     return {
       ok: false,
+      code: "UNLOAD_WRONG_KIND",
       cell: c,
       msg: `這裡是${ZONE_LABEL[zone]}，${wasteLabelsForZone(other).join("、")}要送到${ZONE_LABEL[other]}。`
     };
@@ -130,6 +132,7 @@ function doUnload(st) {
 
       return {
         ok: false,
+        code: "UNLOAD_WRONG_KIND",
         cell: c,
         msg: `這裡是${ZONE_LABEL[zone]}，貨艙裡的${wrong}。`
       };
@@ -137,6 +140,7 @@ function doUnload(st) {
 
     return {
       ok: false,
+      code: "UNLOAD_EMPTY",
       cell: c,
       msg: "貨艙目前是空的，沒有東西可以卸載。"
     };
@@ -180,9 +184,10 @@ function doUnload(st) {
 }
 function doUntangle(st) {
   const c = getRightSideCell(st.ship), where = cellName(c.x, c.y);
-  if (!LEVEL.untangleTool) return { ok:false, cell:c, msg:"本關沒有解纏工具。" };
+  if (!LEVEL.untangleTool) return { ok:false, code:"UNTANGLE_NO_TOOL", cell:c, msg:"本關沒有解纏工具。" };
   const target = st.bottles.find(w => w[0] === c.x && w[1] === c.y && w.entangled && w[2] === "plastic");
-  if (!isInsideMap(c.x, c.y) || !target) return { ok:false, cell:c, msg:`右側${isInsideMap(c.x,c.y) ? `（${where}）` : "是地圖外，"}沒有需要解纏的海廢。` };
+  // 階段 4.5B-7：code 只標示失敗種類（右側有海廢但沒有被纏住的塑膠袋／右側沒有海廢），訊息與判定不變
+  if (!isInsideMap(c.x, c.y) || !target) return { ok:false, code: st.bottles.some(w => w[0] === c.x && w[1] === c.y) ? "UNTANGLE_NOT_TANGLED" : "UNTANGLE_NONE", cell:c, msg:`右側${isInsideMap(c.x,c.y) ? `（${where}）` : "是地圖外，"}沒有需要解纏的海廢。` };
   target.entangled = false;
   st.untangles = (st.untangles || 0) + 1;
   return { ok:true, cell:c, msg:`解開 ${where} 纏在礁石上的塑膠袋。它會先留在原格，回合結束時才再次受到洋流影響。` };
