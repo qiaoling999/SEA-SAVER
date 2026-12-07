@@ -163,6 +163,7 @@
     card.className = "coach"; card.id = "coach"; card.hidden = true;
     card.setAttribute("role", "region"); card.setAttribute("aria-label", "教學提示");
     card.innerHTML = `<button type="button" class="coach-x" id="coach-x" aria-label="關閉提示">✕</button>
+      <img class="coach-captain" id="coach-captain" alt="" width="256" height="256" src="assets/stage5/captain/explain.webp" onerror="this.hidden=true">
       <p class="coach-tag" id="coach-tag">💡 小提示</p>
       <h3 class="coach-title" id="coach-title"></h3>
       <div class="coach-text" id="coach-text" aria-live="polite"></div>
@@ -352,13 +353,20 @@
   }
   function show(item, opts = {}) {
     current = { def: item.def, level: item.level, review: !!opts.review, guide: opts.guide || null, data: item.data };
-    $("coach-tag").textContent = opts.tag || (opts.review ? "📘 教學回顧" : "💡 小提示");
+    $("coach-tag").textContent = opts.tag || item.def.tag || (opts.review ? "📘 教學回顧" : "💡 小提示");
+    card.classList.toggle("is-info", !!item.def.info);
     $("coach-title").textContent = item.def.title || "";
     $("coach-text").innerHTML = (typeof item.def.text === "function" ? item.def.text(item.data || null) : item.def.text) || "";
     const w = $("coach-wait"); w.textContent = item.def.wait || ""; w.hidden = !item.def.wait;
     const nt = $("coach-note"); nt.textContent = item.def.note || ""; nt.hidden = !item.def.note;
     const okLabel = (typeof item.def.ok === "function" ? item.def.ok(item.data || null) : item.def.ok) || "知道了";   // C-4：依情境的按鈕文字（功能不變）
-    renderActions(opts.actions || [{ label: okLabel, act: "ok", primary: true }]);
+    const acts = opts.actions || [{ label: okLabel, act: "ok", primary: true }];
+    renderActions(acts);
+    // Stage 5.0：女船長姿態依情境（打招呼、說明、思考、觀察、提醒、鼓勵）；只換圖片，不影響按鈕與流程
+    const prim = (acts.find(x => x.primary) || {}).label || "";
+    const pose = /^tip-err-|tip-l2-reef/.test(item.def.id || "") ? "warn" : prim === "開始" ? "welcome" : prim === "繼續任務" ? "cheer"
+      : prim === "我來試試" || prim === "再想想" ? "think" : prim === "繼續探索" ? "observe" : opts.review ? "observe" : "explain";
+    const cap = $("coach-captain"); if (cap) { cap.dataset.pose = pose; const src = `assets/stage5/captain/${pose}.webp`; if (!cap.src.endsWith(src)) cap.src = src; }
     $("coach-x").setAttribute("aria-label", opts.xLabel || "關閉提示");
     $("coach-x").title = opts.xLabel || "關閉提示";
     card.classList.toggle("is-guide", !!opts.guide);

@@ -44,7 +44,10 @@ for (const [w, h] of SIZES) for (const teacher of [false, true]) {
   if (al.nCols !== 8 || al.cols > 2) bad(w, h, `${tag} 欄字母與格子沒有對齊（最大偏差 ${al.cols.toFixed(1)}px）`);
   if (al.nRows !== 8 || al.rows > 2) bad(w, h, `${tag} 列號與格子沒有對齊（最大偏差 ${al.rows.toFixed(1)}px）`);
   if (al.objs > 2) bad(w, h, `${tag} 小船或海廢不在格子中心（最大偏差 ${al.objs.toFixed(1)}px）`);
-  if (w > 860 && al.board < 419) bad(w, h, `${tag} 地圖小於 420px（${al.board}px）`);
+  // Stage 5.0：教師模式說明較長，地圖改為依可用高度縮小（最小 320px），並要求地圖底部不超出視窗；學生模式維持最小 420px
+  const teacherNow = await pg.evaluate(() => document.body.dataset.mode === "teacher");
+  if (w > 860 && al.board < (teacherNow ? 319 : 419)) bad(w, h, `${tag} 地圖小於 ${teacherNow ? 320 : 420}px（${al.board}px）`);
+  if (w > 860 && teacherNow) { const bb = await pg.evaluate(() => document.getElementById("board").getBoundingClientRect().bottom + scrollY); if (bb > h + 1) bad(w, h, `${tag} 教師模式地圖底部超出視窗（${Math.round(bb)} > ${h}）`); }
   // 3. 預報：回合數與方向完整顯示（沒有被截斷）
   const fc = await pg.evaluate(() => ["fc-now", "fc-next"].map(id => { const e = document.getElementById(id); return { t: e.textContent, cut: e.scrollWidth > e.clientWidth + 1 || [...e.children].some(k => k.scrollWidth > k.clientWidth + 1) }; }));
   if (!/第 1 回合/.test(fc[0].t) || !/[↑→↓←] [北東南西]/.test(fc[0].t) || !/[↑→↓←] [北東南西]/.test(fc[1].t)) bad(w, h, `${tag} 預報內容不完整：${fc.map(x => x.t).join("｜")}`);

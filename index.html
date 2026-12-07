@@ -4,7 +4,7 @@
 
 
 
-  <link rel="stylesheet" href="css/style.css?v=1f55634b91">
+  <link rel="stylesheet" href="css/style.css?v=894d82b952">
 </head><body>
 <title>SEA SAVER｜海洋思考與問題解決挑戰</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -28,16 +28,22 @@
   </div>
 </section>
 
-<!-- SEA SAVER 關卡選擇 -->
+<!-- SEA SAVER 關卡選擇（Stage 5.0：三大海域 × 五個任務站） -->
 <section class="front-screen" id="level-screen" aria-label="關卡選擇" hidden>
   <div class="level-shell">
     <div class="level-head">
       <button class="level-back" id="level-home" type="button">← 主畫面</button>
-      <h1>SELECT LEVEL</h1>
+      <h1><span class="lv-title-en">SEA SAVER</span>海洋任務地圖</h1>
       <button class="level-teacher-btn" id="level-teacher" type="button">教師入口</button>
     </div>
-    <p class="level-sub">完成前一關，解鎖下一個任務。</p>
+    <p class="level-sub">完成前一關，解鎖下一個任務站。</p>
     <div id="level-map"></div>
+    <ul class="level-legend" aria-label="圖例">
+      <li><span class="lg-dot is-done" aria-hidden="true">✓</span>已完成</li>
+      <li><span class="lg-dot is-open" aria-hidden="true">▶</span>可挑戰</li>
+      <li><span class="lg-dot is-lock" aria-hidden="true">🔒</span>未解鎖</li>
+    </ul>
+    <img class="level-captain" src="assets/stage5/captain/welcome.webp" alt="" width="256" height="256" loading="lazy" onerror="this.remove()">
     <p class="level-foot">SEA SAVER｜觀察・預判・執行，完成海洋任務</p>
   </div>
 </section>
@@ -101,7 +107,7 @@
       <div class="legend">
 
   <span>
-    <img class="legend-img" src="assets/ship/ship.webp" alt="小船">
+    <img class="legend-img" src="assets/stage5/boat/north.webp" alt="小船">
     小船
   </span>
 
@@ -381,6 +387,7 @@
 
 <!-- 任務結算 -->
 <div class="dlg-back" id="settle-dlg" hidden>
+  <div class="confetti" id="settle-confetti" aria-hidden="true" hidden></div>
   <div class="dlg" role="dialog" aria-modal="true" aria-labelledby="settle-title" aria-describedby="settle-msg">
     <h2 id="settle-title">任務完成</h2>
     <p id="settle-msg"></p>
@@ -393,6 +400,7 @@
     </dl>
     <p class="muted" id="settle-l2" hidden style="margin:0 0 12px;line-height:1.6"></p>
     <p class="settle-bonus" id="settle-bonus" hidden></p>
+    <div class="settle-badge" id="settle-badge" hidden></div>
     <div class="dlg-actions">
       <button type="button" class="dlg-link" id="settle-levels">返回關卡選擇</button>
       <button type="button" class="dlg-cancel" id="settle-free">繼續清理</button>
@@ -505,8 +513,8 @@
 
 
 
-  <script src="js/levels.js?v=1f55634b91"></script>
-  <script src="js/engine.js?v=1f55634b91"></script>
-  <script src="js/script.js?v=1f55634b91"></script>
-  <script src="js/tutorial.js?v=1f55634b91"></script>
+  <script src="js/levels.js?v=894d82b952"></script>
+  <script src="js/engine.js?v=894d82b952"></script>
+  <script src="js/script.js?v=894d82b952"></script>
+  <script src="js/tutorial.js?v=894d82b952"></script>
 </body></html>

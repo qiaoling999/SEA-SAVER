@@ -111,6 +111,7 @@ let LEVEL = LEVELS["1-1"];
 const LEVEL_ORDER = ["1-1","1-2","1-3","1-4","1-5","2-1","2-2","2-3","2-4","2-5","3-1","3-2","3-3","3-4","3-5"];
 const unlockedLevelIds = new Set(["1-1"]);
 const completedLevelIds = new Set();
+const badgeShown = new Set();   // Stage 5.0：已頒發過的等級徽章（這次開啟的網頁）
 function isLevelUnlocked(id) { return isTeacherMode() || unlockedLevelIds.has(id); }
 function highestUnlockedLevel() {
   let id = "1-1";
@@ -497,11 +498,14 @@ function renderBoard() {
   const fogIds = fogHiddenIds();
   document.body.dataset.fog = fogIds.size ? "1" : "0";
   let html = "";
+  // Stage 5.0：小船右側（作業側）相鄰格加上淡淡的虛線框，方便辨識拾取、卸載的位置（只是外觀，不影響判定）
+  const RIGHT_OF = { up: [1, 0], right: [0, 1], down: [-1, 0], left: [0, -1] }[ship.dir] || [1, 0];
+  const workX = ship.x + RIGHT_OF[0], workY = ship.y + RIGHT_OF[1];
   for (let y = 1; y <= MAP_SIZE; y++) {
     html += `<span class="ax">${y}</span>`;
     for (let x = 1; x <= MAP_SIZE; x++) {
       const name = cellName(x, y);
-      let cls = "cell", inner = `<span class="coord">${name}</span>`;
+      let cls = x === workX && y === workY ? "cell work-side" : "cell", inner = `<span class="coord">${name}</span>`;
       if (x === LEVEL.zoneA[0] && y === LEVEL.zoneA[1]) {
   cls += " dock dock-a";
   inner += `
@@ -583,19 +587,16 @@ if (ws.length === 1) {
   `;}
       if (ship.x === x && ship.y === y && pendingPrediction && pendingPrediction.targetId === "ship") cls += " pred-target-cell";
       if (ship.x === x && ship.y === y) {
-  const shipRot = {
-    up: 0,
-    right: 90,
-    down: 180,
-    left: 270
-  }[ship.dir];
-
+  // Stage 5.0：四方向各一張船圖（尖頭金色船首＝前方），不再旋轉同一張圖；載入失敗時退回舊船圖＋旋轉
+  const shipRot = { up: 0, right: 90, down: 180, left: 270 }[ship.dir];
+  const shipFile = { up: "north", right: "east", down: "south", left: "west" }[ship.dir];
   inner += `
     <img
-      class="ship-img"
-      src="assets/ship/ship.webp"
-      alt="海洋清理船"
-      style="transform:translate(-50%,-50%) rotate(${shipRot}deg)"
+      class="ship-img" data-dir="${ship.dir}"
+      src="assets/stage5/boat/${shipFile}.webp"
+      alt="海洋清理船，船頭${DIR_LABEL[ship.dir] || ""}"
+      style="transform:translate(-50%,-50%)"
+      onerror="this.onerror=null;this.src='assets/ship/ship.webp';this.style.transform='translate(-50%,-50%) rotate(${shipRot}deg)'"
     >
   `;
 }
@@ -688,7 +689,9 @@ const lv2 = {
 };   // 1-4 第一次使用迴圈的提示是否已出現（重新開始本關時重設）
 let running = false;
 /** 階段 4.5B-1：把遊戲事件通知教學層（js/tutorial.js）。教學層只讀取狀態；這裡出錯也不會影響遊戲 */
-function tutEmit(name, data) { try { if (window.SeaTutorial) window.SeaTutorial.emit(name, data || {}); } catch (e) { /* 教學層錯誤不影響遊戲 */ } }
+function tutEmit(name, data) {
+  try { if (window.SeaTutorial) window.SeaTutorial.emit(name, data || {}); } catch (e) { /* 教學層錯誤不影響遊戲 */ }
+}
 let swapMode = false;
 let swapSel = new Set();
 
@@ -1528,6 +1531,7 @@ function openSettlement() {
   completedLevelIds.add(LEVEL.id);
   const newlyUnlocked = unlockNextLevel(LEVEL.id);
   renderLevelMap();
+  if (newlyUnlocked && window.SeaSound) setTimeout(() => SeaSound.sfx("unlock"), 900);   // Stage 5.1：在「任務完成」音效之後
   const unlockEl = document.getElementById("settle-unlock");
   unlockEl.hidden = !newlyUnlocked;
   unlockEl.textContent = newlyUnlocked ? `🔓 新關卡解鎖：${LEVELS[newlyUnlocked].name}` : "";
@@ -1565,6 +1569,21 @@ function openSettlement() {
   nextBtn.textContent = "進入下一關";   // 下一關的名稱在上方「新關卡解鎖」已經寫出
   lvBtn.textContent = next ? "返回關卡選擇" : "結束任務（返回關卡選擇）";
   lvBtn.className = next ? "dlg-link" : "dlg-ok";
+  // Stage 5.0：等級徽章（該 Level 五關全部完成時頒發；只顯示，不新增解鎖條件或評分）與最終任務慶祝
+  const tier = Math.floor(LEVEL_ORDER.indexOf(LEVEL.id) / 5) + 1, area = SEA_AREAS[tier - 1];
+  const badgeEl = document.getElementById("settle-badge");
+  const badgeNow = !!area && areaComplete(tier) && !badgeShown.has(tier);   // 第一次五關全部完成時頒發一次
+  badgeEl.hidden = !badgeNow;
+  if (badgeNow) {
+    badgeShown.add(tier);
+    badgeEl.innerHTML = `<img src="assets/stage5/badges/${area.badge}.webp" alt="" width="96" height="96" onerror="this.remove()"><div><b>🏅 獲得「${area.badgeName}」！</b><br><small>${area.title} ${area.name} 五個任務站全部完成。</small></div>`;
+  }
+  const finale = !nextLevelId() && LEVEL.id === LEVEL_ORDER[LEVEL_ORDER.length - 1];
+  const conf = document.getElementById("settle-confetti");
+  conf.hidden = !(finale || badgeNow);
+  if (!conf.hidden) conf.innerHTML = Array.from({ length: finale ? 36 : 18 }, (_, i) => `<i style="--x:${(i * 37) % 100}%;--d:${(i % 7) * .18}s;--c:${["#ffc83d", "#00aeef", "#ff8a00", "#2ecc71", "#73e0ff"][i % 5]}"></i>`).join("");
+  settleDlg.classList.toggle("is-finale", finale);
+  if (finale) document.getElementById("settle-title").textContent = "🌊 SEA SAVER 最終任務完成！";
   settleDlg.hidden = false;
   document.getElementById("settle-free").focus();   // 預設停在「繼續清理」：誤按 Enter 也不會離開本關
 }
@@ -2456,6 +2475,7 @@ restartLevel(`已切換到 ${LEVEL.name}。`);
     if (!(window.SeaTutorial && window.SeaTutorial.handlesLevelIntro(LEVEL.id))) setTimeout(() => startTour(LEVEL.intro), 300);
   }
   tutEmit("levelEnter", { id: LEVEL.id, via: "switch" });
+  try { if (!gameScreen.hidden) { musicScene(); fitSoon(); } } catch (e) { /* 初始化時畫面元素尚未建立 */ }
 }
 const levelSelect = document.getElementById("level-select");
 levelSelect.addEventListener("change", () => {
@@ -2596,30 +2616,55 @@ document.addEventListener("keydown", e => {
 const homeScreen = document.getElementById("home-screen");
 const levelScreen = document.getElementById("level-screen");
 const gameScreen = document.getElementById("game-screen");
+/** Stage 5.1：背景音樂依畫面與 Level 切換（同一個 Level 內換關不會重播） */
+function musicScene() {
+  if (!window.SeaSound || typeof homeScreen === "undefined") return;
+  const tier = Math.floor(LEVEL_ORDER.indexOf(LEVEL.id) / 5) + 1;
+  SeaSound.scene(!homeScreen.hidden ? "home" : !levelScreen.hidden ? "select" : `level${tier}`);
+}
 function setMainScreen(name) {
   homeScreen.hidden = name !== "home";
   levelScreen.hidden = name !== "levels";
   gameScreen.hidden = name !== "game";
   if (name === "levels") renderLevelMap();
+  musicScene();
+  if (name === "game") fitSoon();
   window.scrollTo({ top: 0, behavior: "auto" });
 }
+// Stage 5.0：關卡選擇＝三大海域 × 五個任務站。顯示名稱只是任務摘要，不改變玩法（規則仍以 levels.js 為準）
+const STATION_NAMES = {
+  "1-1": "出航練習", "1-2": "分類送達", "1-3": "海廢搜查", "1-4": "迴圈航線", "1-5": "港口綜合挑戰",
+  "2-1": "洋流預報", "2-2": "礁石海域", "2-3": "兩回合規劃", "2-4": "全部回收", "2-5": "洋流最終任務",
+  "3-1": "風的推力", "3-2": "風力變化", "3-3": "霧中搜尋", "3-4": "解開纏繞", "3-5": "守護海洋",
+};
+const SEA_AREAS = [
+  { tier: 1, title: "LEVEL 1", name: "海洋清理港", sub: "學習指令、分類與迴圈", island: "basic", badge: "basic", badgeName: "清理港徽章" },
+  { tier: 2, title: "LEVEL 2", name: "洋流探索灣", sub: "看懂洋流預報，聰明規劃", island: "current", badge: "current", badgeName: "洋流探索徽章" },
+  { tier: 3, title: "LEVEL 3", name: "氣象觀測島", sub: "洋流、風與霧的綜合挑戰", island: "weather", badge: "weather", badgeName: "氣象觀測徽章" },
+];
+const areaIds = tier => LEVEL_ORDER.slice((tier - 1) * 5, tier * 5);
+const areaComplete = tier => areaIds(tier).every(id => completedLevelIds.has(id));
 function renderLevelMap() {
   const host = document.getElementById("level-map");
   if (!host) return;
-  const groups = [
-    { tier:1, title:"LEVEL 1", sub:"基礎任務", ids:LEVEL_ORDER.slice(0,5) },
-    { tier:2, title:"LEVEL 2", sub:"洋流預報挑戰", ids:LEVEL_ORDER.slice(5,10) },
-    { tier:3, title:"LEVEL 3", sub:"天氣任務", ids:LEVEL_ORDER.slice(10,15) },
-  ];
-  const tierIcon = {1:"⚓",2:"🌊",3:"💨"};
-  const tierLabel = {1:"BASIC",2:"CURRENT",3:"WEATHER"};
-  host.innerHTML = groups.map(g => `<section class="level-group" data-tier="${g.tier}">
-    <h2 class="level-group-title">${g.title}<small>${g.sub}</small></h2>
-    <div class="level-grid">${g.ids.map(id => {
+  host.innerHTML = SEA_AREAS.map(g => {
+    const done = areaComplete(g.tier);
+    return `<section class="level-group sea-area" data-tier="${g.tier}" aria-label="${g.title} ${g.name}">
+    <div class="area-island">
+      <img class="island-img" src="assets/stage5/islands/${g.island}.webp" alt="" width="320" height="320" loading="lazy" onerror="this.remove()">
+      <h2 class="level-group-title"><span class="area-lv">${g.title}</span><span class="area-name">${g.name}</span><small>${g.sub}</small></h2>
+      ${done ? `<img class="area-badge" src="assets/stage5/badges/${g.badge}.webp" alt="${g.badgeName}（${g.title} 五關全部完成）" title="${g.badgeName}" width="192" height="192" loading="lazy" onerror="this.replaceWith(Object.assign(document.createElement('span'),{className:'area-badge-txt',textContent:'🏅 ${g.badgeName}'}))">` : ""}
+    </div>
+    <ol class="level-grid station-route">${areaIds(g.tier).map(id => {
       const unlocked = isLevelUnlocked(id), completed = completedLevelIds.has(id), current = LEVEL.id === id;
-      return `<button type="button" class="level-node ${unlocked ? "unlocked" : "locked"} ${completed ? "completed" : ""} ${current ? "current" : ""}" data-level="${id}" data-tier="${g.tier}" ${unlocked ? "" : "disabled"} aria-label="${LEVELS[id].name}${completed ? "，已完成" : unlocked ? "，已解鎖" : "，未解鎖"}"><span class="mission-icon" aria-hidden="true">${tierIcon[g.tier]}</span><span class="num">${id}</span><span class="node-label">${tierLabel[g.tier]}</span><span class="status" aria-hidden="true"></span></button>`;
-    }).join("")}</div>
-  </section>`).join("");
+      const st = completed ? "done" : unlocked ? "open" : "lock";
+      const stText = completed ? "已完成" : unlocked ? "可挑戰" : "未解鎖";
+      return `<li><button type="button" class="level-node ${unlocked ? "unlocked" : "locked"} ${completed ? "completed" : ""} ${current ? "current" : ""}" data-level="${id}" data-tier="${g.tier}" data-st="${st}" ${unlocked ? "" : "disabled"} aria-label="${id} ${STATION_NAMES[id]}，${stText}">
+        <span class="station-disc" aria-hidden="true"><img class="mission-icon" src="assets/stage5/missions/${id}.webp" alt="" width="192" height="192" loading="lazy" onerror="this.remove()"></span>
+        <span class="status" aria-hidden="true">${completed ? "✓" : unlocked ? "▶" : "🔒"}</span>
+        <span class="num">${id}</span><span class="node-label">${STATION_NAMES[id]}</span><span class="st-text">${stText}</span></button></li>`;
+    }).join("")}</ol>
+  </section>`; }).join("");
 }
 function enterSelectedLevel(id) {
   if (!isLevelUnlocked(id) || running) return;
@@ -2702,3 +2747,25 @@ updateTeacherMenu();
 renderLevelMap();
 setMainScreen("home");
 
+
+// ===== Stage 5.0：地圖依實際可用高度縮放（桌面 ≥861px）=====
+// 原本只用 100vh 估算，任務說明較長（例如教師模式 3-4、3-5）時地圖底部會超出畫面。
+// 這裡量地圖上緣到視窗底部的實際空間（扣掉地圖下方的貨艙列），只會「縮小」到放得下，不會放大超過原規則；學生模式最小 420px、教師模式最小 320px。
+function fitBoard() {
+  const root = document.body, stage = document.getElementById("board-stage");
+  if (!stage || gameScreen.hidden || window.innerWidth <= 860) { root.style.removeProperty("--board-fit"); return; }
+  const sr = stage.getBoundingClientRect();
+  let top = sr.top + window.scrollY;
+  // 嵌入的教學提示卡只是暫時出現：不因為它而縮放地圖（避免卡片出現、關閉時地圖忽大忽小）
+  document.querySelectorAll(".coach.inline:not([hidden])").forEach(c => { const r = c.getBoundingClientRect(); if (r.bottom <= sr.top + 1) top -= r.height + 10; });
+  const card = stage.closest(".mapcard"), bar = document.getElementById("map-bar");
+  const below = (bar && !bar.hidden ? bar.getBoundingClientRect().height + 8 : 0) + (card ? parseFloat(getComputedStyle(card).paddingBottom) + 6 : 16) + 12;
+  const floor = document.body.dataset.mode === "teacher" ? 320 : 420;   // 學生模式維持原本最小 420px；教師模式說明較長，可以再縮小以免超出
+  const fit = Math.max(floor, Math.floor(window.innerHeight - top - below));
+  const cur = root.style.getPropertyValue("--board-fit");
+  if (cur !== fit + "px") root.style.setProperty("--board-fit", fit + "px");
+}
+var fitTimer = null;
+function fitSoon() { clearTimeout(fitTimer); fitTimer = setTimeout(fitBoard, 30); }
+window.addEventListener("resize", fitSoon);
+if (window.ResizeObserver) { const ro = new ResizeObserver(fitSoon); const m = document.querySelector(".b-mission"); if (m) ro.observe(m); ro.observe(document.getElementById("game-screen")); }
