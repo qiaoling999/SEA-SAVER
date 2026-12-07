@@ -122,7 +122,11 @@ CHROME_PATH=/usr/bin/google-chrome node anim-classify-check.mjs   # anim-sync �
 CHROME_PATH=/usr/bin/google-chrome node layout-check.mjs   # 版面（五種尺寸）
 CHROME_PATH=/usr/bin/google-chrome node tutorial-check.mjs # 新手教學
 CHROME_PATH=/usr/bin/google-chrome node text-audit.mjs --strict   # 學生看得到的文字：不得出現「張／抽牌／換牌／手牌」等過時用語
+CHROME_PATH=/usr/bin/google-chrome node completion-check.mjs       # Stage 4.5C-1：通關判定、預判額外挑戰、任務進度、結算與繼續清理、進入下一關的確認、場次摘要
+CHROME_PATH=/usr/bin/google-chrome node playthrough.mjs --width 1366   # 依序玩完 15 關（五種寬度：1440、1366、1024、820、390）
 ```
+
+`completion-check.mjs` 的說明中標【人工】的項目是直接改遊戲狀態的測試，其他都是真的點畫面的自然操作。
 
 ## Level 2 版面回歸測試（階段 3.2）
 

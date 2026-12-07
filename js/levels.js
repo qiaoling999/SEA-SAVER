@@ -268,6 +268,8 @@ completeText: "2 個可回收海廢、2 個一般垃圾都分類正確，而且�
   },
 
   // ===== Level 3：風與能見度 =====
+  // Stage 4.5C-1：bonusPrediction 取代舊的 requirePredictionMatch／requireFogPredictionMatch。
+  //   預判只是「額外挑戰」（"env"：任何一次答對；"fog"：霧天答對一次），不是通關條件；isLevelGoalMet() 不讀它。
   "3-1": {
     inputMode: "buttons", cmdLimit: 5, editor: { loop: true },   // 階段 4.4A：改用共用按鈕編輯器（每次 RUN 最多 5 個指令單位）；換牌改為「等待一回合」
     id:"3-1", name:"Level 3-1", theme:"current", ship:{x:4,y:8,dir:"up"},
@@ -275,14 +277,14 @@ completeText: "2 個可回收海廢、2 個一般垃圾都分類正確，而且�
     reefs:[[3,3],[6,5],[8,4],[5,2]], zoneA:[7,1], zoneB:[2,1], zoneNames:{A:"A 回收區",B:"B 垃圾區"},
     wasteWord:"海廢", tutorial:false, current:{dir:"right",label:"→ 往右（東）"}, stackLimit:2, cargoCapacity:4,
     wind:{dir:"up",strength:1,label:"↑ 往上・弱風（1 格）"},
-    prediction:"wasteAfter", predTrigger:"currentEvent", predInline:true, predLockFirst:true, requirePredictionMatch:true,
+    prediction:"wasteAfter", predTrigger:"currentEvent", predInline:true, predLockFirst:true, bonusPrediction:"env",
     tutorialPredictions:[{waste:0,event:"wind"}],
     rules:["回合結束時，海廢會先受洋流影響，再受到風影響。","本關風向固定往上，弱風會再推動 1 格。","小船不受風吹動，只靠指令移動。","RUN 前先看環境資訊再預判。"],
     rulesMore:[["💨 風的順序","先洋流，再風；兩段會分開顯示。"],["🧠 預判","想一想兩段環境影響後，預判目標最後會在哪一格。"]],
     rulesFull:["洋流更新完成後，再依風向移動海上的海廢。","Level 3-1 固定弱風：往上 1 格；船不受風影響。"],
     intro:[{sel:".mapcard",title:"新環境：風",text:"回合結束時，海廢會<b>先受到洋流</b>，再受到<b>風</b>影響。<br>本關是向上的弱風（1 格），小船不會被風吹動。"}],
     deck:{forward:8,backward:4,turnLeft:5,turnRight:5,loop:3}, openingGuarantee:false,
-    goalTotal:5, missionStudent:"正確處理 <b>5 個海廢</b>，並至少成功完成 <b>1 次受到風影響的預判</b>。",
+    goalTotal:5, missionStudent:"正確處理 <b>5 個海廢</b>。",
     completeText:"你已經能同時判斷洋流與風向了！",
   },
   "3-2": {
@@ -295,14 +297,14 @@ completeText: "2 個可回收海廢、2 個一般垃圾都分類正確，而且�
       {wind:{dir:"up",strength:1,label:"↑ 往上・弱風（1 格）"},fog:false},
       {wind:{dir:"up",strength:2,label:"↑ 往上・強風（2 格）"},fog:false},
     ],
-    prediction:"wasteAfter", predTrigger:"currentEvent", predInline:true, predLockFirst:true, requirePredictionMatch:true,
+    prediction:"wasteAfter", predTrigger:"currentEvent", predInline:true, predLockFirst:true, bonusPrediction:"env",
     tutorialPredictions:[{waste:0,event:"wind"}],
     rules:["每回合開始前都能看到風力預報。","弱風推 1 格，強風推 2 格。","強風會逐格移動，不會直接跳過障礙。","小船仍然不受風影響。"],
     rulesMore:[["📣 環境預報","風力會依固定順序變化，不是隨機。"],["💨 強風","強風會分兩次各移動 1 格，每一步都會判斷阻擋。"]],
     rulesFull:["本關風力固定依「弱風→強風」循環。","每次回合結束仍是先洋流，再依本回合預報執行 1 或 2 格的風移動。"],
     intro:[{sel:".current-banner",title:"風力也會改變",text:"弱風會推 <b>1 格</b>，強風會推 <b>2 格</b>。<br>先看本回合預報，再安排你的程式。"}],
     deck:{forward:8,backward:4,turnLeft:5,turnRight:5,loop:3}, openingGuarantee:false,
-    goalTotal:5, missionStudent:"正確處理 <b>5 個海廢</b>，並至少成功完成 <b>1 次風力預判</b>。",
+    goalTotal:5, missionStudent:"正確處理 <b>5 個海廢</b>。",
     completeText:"你已經能把風力大小也算進規劃裡！",
   },
   "3-3": {
@@ -317,14 +319,14 @@ completeText: "2 個可回收海廢、2 個一般垃圾都分類正確，而且�
       {wind:{dir:"up",strength:1,label:"↑ 往上・弱風（1 格）"},fog:false},
     ],
     fogHideCount:2,
-    prediction:"wasteAfter", predTrigger:"currentEvent", predInline:true, predLockFirst:true, requireFogPredictionMatch:true,
+    prediction:"wasteAfter", predTrigger:"currentEvent", predInline:true, predLockFirst:true, bonusPrediction:"fog",
     tutorialPredictions:[{waste:0,event:"wind"}],
     rules:["有霧時，部分海廢會暫時看不見。","礁石、小船與處理區仍然看得到。","洋流與風仍照預報正常發生。","利用前一回合觀察來推理位置。"],
     rulesMore:[["🌫️ 霧","看不見不代表消失；霧散後會在新的位置重新出現。"],["🧠 霧中預判","霧天也可以預判，試著根據規則推理。"]],
     rulesFull:["本關固定循環「晴→霧→晴」。","霧天隱藏部分海廢圖示，但實際位置與環境移動照常計算。"],
     intro:[{sel:".mapcard",title:"霧來了",text:"有霧時，部分海廢會暫時看不見，但它們沒有消失。<br>洋流與風仍然照常影響它們。"}],
     deck:{forward:8,backward:4,turnLeft:5,turnRight:5,loop:3}, openingGuarantee:false,
-    goalTotal:5, missionStudent:"正確處理 <b>5 個海廢</b>，並至少成功完成 <b>1 次霧天的預判</b>。",
+    goalTotal:5, missionStudent:"正確處理 <b>5 個海廢</b>。",
     completeText:"即使視野變差，你也能根據規則推理位置！",
   },
   "3-4": {
@@ -339,13 +341,13 @@ completeText: "2 個可回收海廢、2 個一般垃圾都分類正確，而且�
       {wind:{dir:"left",strength:2,label:"← 往左・強風（2 格）"},fog:false},
       {wind:{dir:"up",strength:1,label:"↑ 往上・弱風（1 格）"},fog:true},
     ], fogHideCount:2,
-    prediction:"wasteAfter", predTrigger:"currentEvent", predInline:true, requirePredictionMatch:true,
+    prediction:"wasteAfter", predTrigger:"currentEvent", predInline:true, bonusPrediction:"env",
     rules:["洋流、風、霧、聚集與纏繞都可能一起出現。","先看環境預報，再決定 RUN 或「等待一回合」。","塑膠袋碰到礁石會被纏住，不能直接拾取。","新指令「解纏」：被纏住的塑膠袋在小船右邊時，用它解開，再拾取。"],   // 階段 4.5B-6：修正「換牌」「沒有新的工具」
     rulesMore:[["📣 環境預報","每回合的風向、風力與霧都會事先顯示。"],["🧭 綜合規劃","先處理哪一個海廢，會影響後續局面。"]],
     rulesFull:["延續前面的聚集規則，並加入風、霧、塑膠袋纏繞、拆分與「解纏」指令。","環境條件採固定循環，確保每次挑戰可預測。"],   // 階段 4.5B-6：Level 2 沒有纏繞與解纏
     intro:[{sel:".current-banner",title:"環境綜合挑戰",text:"從這關開始，要一起看洋流、風向、風力與霧。<br>環境不是隨機的，先看預報再規劃。"}],
     deck:{forward:8,backward:4,turnLeft:5,turnRight:5,loop:3}, openingGuarantee:false,
-    goalTotal:6, goalKinds:{plastic:1}, missionStudent:"正確處理 <b>6 個海廢</b>，至少包含 <b>1 個塑膠袋</b>，成功<b>解纏 1 次</b>，並成功完成至少 <b>1 次環境預判</b>。",
+    goalTotal:6, goalKinds:{plastic:1}, missionStudent:"正確處理 <b>6 個海廢</b>，至少包含 <b>1 個塑膠袋</b>，並成功<b>解纏 1 次</b>。",
     completeText:"你已經能綜合判斷洋流、風、霧與纏繞！",
   },
   "3-5": {
@@ -361,13 +363,13 @@ completeText: "2 個可回收海廢、2 個一般垃圾都分類正確，而且�
       {wind:{dir:"up",strength:1,label:"↑ 往上・弱風（1 格）"},fog:true},
       {wind:{dir:"down",strength:1,label:"↓ 往下・弱風（1 格）"},fog:false},
     ], fogHideCount:2,
-    prediction:"wasteAfter", predTrigger:"currentEvent", predInline:true, requireFogPredictionMatch:true,
+    prediction:"wasteAfter", predTrigger:"currentEvent", predInline:true, bonusPrediction:"fog",
     rules:["這是 SEA SAVER 最終綜合任務。","洋流、風力、霧、聚集、纏繞與解纏都會出現。","所有環境條件都會事先預報，不靠運氣。","利用預判、迴圈與除錯完成任務。"],
     rulesMore:[["🏁 最終挑戰","不必清空所有海廢，重點是做出有效率的策略。"],["🌫️ 霧中推理","霧天也要利用已知資訊判斷海廢可能的位置。"]],
     rulesFull:["Level 3-5 不新增規則，整合前面所有機制。","環境循環固定為弱風→強風→霧→弱風。"],
     intro:[{sel:".current-banner",title:"SEA SAVER 最終任務",text:"沒有新規則了。<br>先觀察、再預判、安排程式，運用你前面學到的所有方法完成任務。"}],
     deck:{forward:8,backward:4,turnLeft:5,turnRight:5,loop:3}, openingGuarantee:false,
-    goalTotal:7, goalKinds:{plastic:2}, missionStudent:"SEA SAVER 最終任務！正確處理 <b>7 個海廢</b>，至少包含 <b>2 個塑膠袋</b>，成功<b>解纏 1 次</b>，並成功完成至少 <b>1 次霧天預判</b>。",
+    goalTotal:7, goalKinds:{plastic:2}, missionStudent:"SEA SAVER 最終任務！正確處理 <b>7 個海廢</b>，至少包含 <b>2 個塑膠袋</b>，並成功<b>解纏 1 次</b>。",
     completeText:"SEA SAVER 最終任務完成！你成功運用預測、規劃與除錯處理複雜環境。",
   },
-};
+};

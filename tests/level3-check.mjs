@@ -119,12 +119,13 @@ console.log("5. 解纏（3-4）");
 }
 
 // ── 6. 完成條件不變 ──
-console.log("6. Level 3 完成條件不變（需要答對預判、3-4 需要解纏）");
+// Stage 4.5C-1（使用者 2026-12-07）：預判改為額外挑戰，不是通關條件；3-4 仍要解纏（舊預期：還要答對預判）
+console.log("6. Level 3 完成條件（Stage 4.5C-1：預判是額外挑戰、3-4 仍需要解纏）");
 {
   const { ctx, pg } = await open("3-4");
   const g = await pg.evaluate(() => { state.delivered = 99; state.deliveredByZone = { A: 9, B: 9 }; state.deliveredByKind = Object.fromEntries(Object.keys(LEVEL.goalKinds || {}).map(k => [k, 9]));
-    const del = deliveriesDone(); const a = isLevelGoalMet(); state.untangles = 1; const b = isLevelGoalMet(); records.predictions.push({ status: "answered", match: true, fog: false }); const c = isLevelGoalMet(); return { del, a, b, c, req: { pred: !!LEVEL.requirePredictionMatch, unt: !!LEVEL.requireUntangle } }; });
-  ok(g.del && !g.a && !g.b && g.c && g.req.pred && g.req.unt, `送達足夠 → 還要解纏與答對預判才完成 ${J(g)}`);
+    const del = deliveriesDone(); const a = isLevelGoalMet(); state.untangles = 1; const b = isLevelGoalMet(); records.predictions.push({ status: "answered", match: true, fog: false }); const c = isLevelGoalMet(); return { del, a, b, c, req: { bonus: LEVEL.bonusPrediction, old: "requirePredictionMatch" in LEVEL, unt: !!LEVEL.requireUntangle } }; });
+  ok(g.del && !g.a && g.b && g.c && g.req.bonus === "env" && !g.req.old && g.req.unt, `送達足夠 → 還要解纏；不需要答對預判（預判是額外挑戰）${J(g)}`);
   await ctx.close();
 }
 
@@ -155,7 +156,7 @@ console.log("8. Level 1、2 不受影響");
 }
 
 // ── 10. 階段 4.4B：等待與預判、只拾取／只卸載、解纏範圍、迴圈要求 ──
-console.log("10. 等待不清除也不繞過預判；只拾取、只卸載的 RUN；完成條件");
+console.log("10. 等待不清除也不繞過預判；只拾取、只卸載的 RUN；完成條件（Stage 4.5C-1：預判不擋通關）");
 for (const lv of ["3-1", "3-3"]) {
   const { ctx, pg } = await open(lv);
   await click(pg, "forward"); let u = await ui(pg);
@@ -166,7 +167,7 @@ for (const lv of ["3-1", "3-3"]) {
   u = await ui(pg);
   ok(J(w.spec) === J(["forward"]) && u.predCard && !u.run && u.lockText, `${lv} 等待後程式保留，第一次預判鎖仍在（等待不能繞過）`);
   const met = await pg.evaluate(() => { state.delivered = 99; state.deliveredByZone = { A: 9, B: 9 }; state.deliveredByKind = Object.fromEntries(Object.keys(LEVEL.goalKinds || {}).map(k => [k, 9])); return isLevelGoalMet(); });
-  ok(!met, `${lv} 只靠等待（沒有答對預判）不會完成`);
+  ok(met, `${lv} Stage 4.5C-1：沒有答對預判，送達足夠也會完成（預判是額外挑戰；舊預期：不會完成）`);
   await ctx.close();
 }
 {

@@ -2059,3 +2059,39 @@ body[data-layout="split"][data-input="buttons"] .pred-card.inline > #pred-body >
 body[data-layout="split"] #hint.has-more::after{content:"▼ 還有內容，往下捲";position:sticky;bottom:-8px;display:block;margin:2px -12px -8px;padding:10px 12px 4px;text-align:right;font-size:12px;font-weight:700;color:#5b6b78;background:linear-gradient(to bottom,rgba(255,255,255,0),var(--hint-bg) 55%);pointer-events:none}
 /* 階段 4.5B-6：Level 2 在 1024 寬時「🌊 洋流預報」標籤差 6px 被省略號截斷（4.5B-5B 以前就存在）。只縮左右內距，不縮字。 */
 @media (max-width:1100px){ body[data-layout="split"] #game-screen .current-banner #current-text:not(.env-wrap){padding-left:9px;padding-right:9px} }
+
+/* ===== Stage 4.5C-1：任務進度清單、進入下一關、結算視窗 ===== */
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+/* 標題列：「⚓ 任務＋狀態」、任務進度、進入下一關。放得下就同一列，放不下就自動換行（不增加固定的新列） */
+.mission-head{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 14px;margin:0 0 8px}
+.mission-head > h2{margin:0;flex:0 0 auto;justify-content:flex-start;gap:8px}
+body[data-layout="split"] .b-mission > .mission-head{grid-column:1 / -1;margin:0}
+body[data-layout="split"] .b-mission > .mission-head > h2{margin:0;font-size:13px;line-height:1.4}
+.mission-progress{flex:1 1 240px;min-width:0;font-size:12.5px;line-height:1.5;display:flex;flex-wrap:wrap;gap:0 14px}
+.mission-progress:empty{display:none}
+.mission-progress .mp-row{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 8px}
+.mission-progress .mp-bonus{flex-basis:100%}
+.mission-progress .mp-h{font-weight:700;color:var(--ink-soft);font-size:12px;white-space:nowrap}
+.mission-progress ul{display:flex;flex-wrap:wrap;gap:0 10px;margin:0;padding:0;list-style:none}
+.mission-progress .mp-item{white-space:nowrap;color:var(--ink)}
+.mission-progress .mp-mark{display:inline-block;width:1.1em;font-weight:700;color:var(--ink-soft)}
+.mission-progress .mp-item.done .mp-mark{color:#1f8a5b}
+.mission-progress .mp-item.done{color:#1f6e4c}
+.mission-progress .mp-n{font-family:var(--f-num);font-variant-numeric:tabular-nums}
+.mission-progress .mp-bonus .mp-h{color:#9a6a00}
+.mission-progress .mp-note{font-size:11.5px;color:var(--ink-soft);white-space:nowrap}
+.mission-next{font:inherit;font-weight:700;font-size:12.5px;margin:0 0 0 auto;min-height:30px;padding:2px 12px;border-radius:10px;background:var(--ink);color:#fff;border:2px solid var(--ink);cursor:pointer;align-self:center;white-space:nowrap}
+.mission-next:disabled{opacity:.5;cursor:not-allowed}
+.settle-bonus{margin:0 0 12px;padding:7px 10px;border-radius:10px;background:#fff7e0;border:1px solid #e8c56a;line-height:1.55}
+.dlg-actions .dlg-link{background:none;border:2px solid transparent;color:var(--ink-soft);text-decoration:underline;padding:8px 10px;margin-right:auto}
+@media (max-width:600px){ .dlg-actions .dlg-link{margin-right:0} .mission-progress{flex-basis:100%} .mission-next{width:100%;margin:4px 0 0} }
+@media (pointer:coarse){ .mission-next{min-height:44px} }
+/* 結算按鈕：主要按鈕兩個並排（繼續清理／進入下一關），「返回關卡選擇」放在下面置中；最後一關兩個按鈕並排 */
+#settle-dlg .dlg-actions{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+#settle-dlg .dlg-actions button{min-height:44px}
+#settle-dlg .dlg-actions .dlg-link{grid-column:1 / -1;order:3;justify-self:center;margin:0}
+#settle-dlg .dlg-actions #settle-levels.dlg-ok{order:2}
+/* 任務卡多了進度列後，1024 寬時瀏覽器的「捲動錨定」可能改用左欄的區塊當錨點：
+   左欄的嵌入式教學卡關閉時，畫面會跟著捲回去，右欄的 RUN 與預判卡被往下推（4.5B-3：不推動右欄）。
+   左欄不當錨點 → 錨點留在右欄，RUN 與預判卡的位置不變（和 4.5B 相同）。 */
+body[data-layout="split"] .main-col{overflow-anchor:none}

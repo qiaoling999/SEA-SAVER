@@ -647,7 +647,7 @@
     { id: "tip-l3-pj", builtin: true, levels: LV3, on: ["predShown", "programChange"], anchor: "#pred-card", title: "預判要分兩段想",
       // 出題事件比預判卡畫出來早：排隊時只看題目資料，顯示前再確認預判卡真的開著、還沒作答
       when: () => predUnanswered() && !anyPending() && !running, valid: () => predCardOpen() && !running,
-      text: "預判海廢的位置時，要分成兩段來想：先看<b>洋流</b>，再看<b>風</b>。想好最後的位置，就在地圖上點一格。" },
+      text: "預判海廢的位置時，要分成兩段來想：先看<b>洋流</b>，再看<b>風</b>。想好最後的位置，就在地圖上點一格。<br><small>預判是額外挑戰，答錯或略過不影響通關。</small>" },   // Stage 4.5C-1
     { id: "tip-l3-fog", builtin: true, levels: LV3, on: ["runEnd", "waitEnd"], anchor: ".mapcard", title: introOf("3-3").title || "霧來了",
       when: l3Allow("tip-l3-fog"), valid: fogNow,   // 顯示前重新確認：已經放晴就作廢，等下次真的起霧
       text: () => introOf("3-3").text + "<br>想想看：它們上一回合在哪裡？現在可能被推到哪裡？" },

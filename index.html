@@ -4,7 +4,7 @@
 
 
 
-  <link rel="stylesheet" href="css/style.css?v=cc44c85a7a">
+  <link rel="stylesheet" href="css/style.css?v=5bc5b614ce">
 </head><body>
 <title>SEA SAVER｜海洋思考與問題解決挑戰</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -205,7 +205,12 @@
     <aside class="side">
       <span id="mission-home" hidden></span>
       <div class="box mission b-mission">
-        <h2>任務 <small id="mission-status">Level 1-1</small></h2>
+        <!-- Stage 4.5C-1：標題列＝任務名稱＋狀態、任務進度（放得下就和標題同一列）、進入下一關 -->
+        <div class="mission-head">
+          <h2>任務 <small id="mission-status">Level 1-1</small></h2>
+          <div class="mission-progress" id="mission-progress" aria-live="polite"></div>
+          <button type="button" class="mission-next" id="mission-next" hidden>進入下一關 ▶</button>
+        </div>
         <p class="student-only" id="mission-student"></p>
         <p class="teacher-only" id="mission-teacher"></p>
         <div class="current-banner" id="current-banner" hidden><span id="current-text">🌊 洋流方向：→ 往右（東）</span>
@@ -313,7 +318,7 @@
 
       <span id="pred-home" hidden></span>
       <div class="box predict pred-card" id="pred-card" hidden>
-        <h2><span id="pred-title">小預測</span> <small>可略過・不影響分數</small></h2>
+        <h2><span id="pred-title">小預測</span> <small id="pred-sub">可略過・不影響分數</small></h2>
         <div id="pred-body"></div>
         <ul class="pred-log teacher-only" id="pred-log"></ul>
       </div>
@@ -387,10 +392,11 @@
       <div><dt>執行指令</dt><dd id="stat-execs">0</dd></div>
     </dl>
     <p class="muted" id="settle-l2" hidden style="margin:0 0 12px;line-height:1.6"></p>
+    <p class="settle-bonus" id="settle-bonus" hidden></p>
     <div class="dlg-actions">
-      <button type="button" class="dlg-cancel" id="settle-levels">回到關卡選擇</button>
-      <button type="button" class="dlg-cancel" id="settle-free">繼續自由操作</button>
-      <button type="button" class="dlg-ok" id="settle-retry">再挑戰一次</button>
+      <button type="button" class="dlg-link" id="settle-levels">返回關卡選擇</button>
+      <button type="button" class="dlg-cancel" id="settle-free">繼續清理</button>
+      <button type="button" class="dlg-ok" id="settle-next">進入下一關</button>
     </div>
   </div>
 </div>
@@ -499,8 +505,8 @@
 
 
 
-  <script src="js/levels.js?v=cc44c85a7a"></script>
-  <script src="js/engine.js?v=cc44c85a7a"></script>
-  <script src="js/script.js?v=cc44c85a7a"></script>
-  <script src="js/tutorial.js?v=cc44c85a7a"></script>
+  <script src="js/levels.js?v=5bc5b614ce"></script>
+  <script src="js/engine.js?v=5bc5b614ce"></script>
+  <script src="js/script.js?v=5bc5b614ce"></script>
+  <script src="js/tutorial.js?v=5bc5b614ce"></script>
 </body></html>
