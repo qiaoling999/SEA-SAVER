@@ -24,22 +24,30 @@
   const loop = () => {
     const board = document.getElementById("board");
     const flowing = board && board.classList.contains("flowing");
-    if (flowing && !P.cur) P.cur = { tag: P.tag, flow: P.lastFlow, calls0: (P.pending = []), t0: performance.now(), frames: [], calls: P.pending, turn: typeof playingTurn === "function" ? playingTurn() : null, dir: (() => { try { return currentForTurn(playingTurn()).dir; } catch (e) { return "?"; } })() };
+    if (flowing && !P.cur) P.cur = { tag: P.tag, flow: P.lastFlow, calls0: (P.pending = []), t0: performance.now(), frames: [], calls: P.pending, turn: typeof playingTurn === "function" ? playingTurn() : null, dir: (P.boundary && P.boundary.dir) || (P.lastFlow && P.lastFlow.dir) || (() => { try { return currentForTurn(playingTurn()).dir; } catch (e) { return "?"; } })(), type: (P.boundary && P.boundary.type) || (P.lastFlow && P.lastFlow.type) || "current", arrow: [] };
     // 4.5B-8：測試用的「模擬掉影格」（只有 anim-sync --simulate-drop 會設定；正常測試不會跳過任何影格）
     const D = window.__ANIM_DROP_TEST, now = performance.now();
     const base = P.cur && P.cur.calls.length ? Math.min(...P.cur.calls.map(c => c.t)) : null;   // 以第一個動畫呼叫為起點（跨邊界在 700ms 的中點換位置）
     const dropNow = !!(D && base != null && (now - base) >= D.from && (now - base) <= D.to);
     if (P.cur && !dropNow) P.cur.frames.push({ t: now, m: snap() });
+    // Stage 4.5C-2：背景箭頭的實際動畫位移（::after 的 translate 計算值），用來驗證方向；不看 data-flow 或旋轉角度
+    if (P.cur && !dropNow) { const c = board.querySelector(".cell"); if (c) { const tr = getComputedStyle(c, "::after").translate; const m2 = String(tr).match(/(-?[\d.]+)(?:px|%)(?:\s+(-?[\d.]+)(?:px|%))?/); P.cur.arrow.push({ t: now, x: m2 ? +m2[1] : 0, y: m2 && m2[2] ? +m2[2] : 0, raw: String(tr) }); } }
     if (!flowing && P.cur) { P.phases.push(P.cur); P.cur = null; }
     requestAnimationFrame(loop);
   };
   requestAnimationFrame(loop);
   // 記錄這一次洋流的情況（漂移／受阻原因／聚集／跨邊界／跟進空格／小船事件），用來統計涵蓋範圍
   addEventListener("load", () => {
+    // Stage 4.5C-2：Level 3 的洋流與風的每一格是連續的幾段（中間沒有任何一個影格不在 flowing），
+    // 所以在每一段環境更新開始時切開，並記下這一段的種類與方向
+    for (const name of ["applyCurrentUpdate", "applyWindStep"]) {
+      const o = window[name]; if (typeof o !== "function") continue;
+      window[name] = function (ph) { if (P.cur) { P.phases.push(P.cur); P.cur = null; } P.boundary = { type: ph.type, dir: ph.dir, step: ph.step || null }; return o.apply(this, arguments); };
+    }
     const orig = window.computePhase;
     window.computePhase = function (ph) {
       const f = orig.apply(this, arguments);
-      if (ph && ph.type === "current") {
+      if (ph && (ph.type === "current" || ph.type === "wind")) {   // Stage 4.5C-2：風的每一格也記錄
         const startPos = new Map(state.bottles.map(w => [w[0] + "," + w[1], w.id]));
         P.lastFlow = {
           moves: f.moves.reduce((n, m) => n + m.ids.length, 0),
@@ -47,7 +55,7 @@
           follow: f.moves.filter(m => startPos.has(m.to[0] + "," + m.to[1]) || (state.ship.x === m.to[0] && state.ship.y === m.to[1])).length,
           blocks: f.blocks.map(b => b.reason + "×" + b.ids.length).join(" "),
           clusters: f.clusters.length, stackMoves: f.moves.filter(m => m.ids.length > 1).length,
-          ship: f.ship ? f.ship.event : null,
+          ship: f.ship ? f.ship.event : null, type: ph.type, dir: ph.dir, step: ph.step || null,
           kinds: [...new Set(state.bottles.map(w => (WASTE_TYPES[w[2]] || {}).label || w[2]))].join("、"), n: state.bottles.length };
       }
       return f;
@@ -97,7 +105,10 @@
         late, note: `結束後再位移 ${late}px 動畫呼叫[${calls.join(",")}] 位移 ${Math.round(Math.hypot(final.x - p0.x, final.y - p0.y))}px ${jumps.join(" ")}` };
     });
     const cs = ph.calls.filter(c => c.who !== "?").map(c => c.t);
-    return { turn: ph.turn, dir: ph.dir, flow: ph.flow, tag: ph.tag, batchSpread: cs.length ? Math.round(Math.max(...cs) - Math.min(...cs)) : null, cell: Math.round(cell), pageJump, objs };
+    // 背景箭頭：取這一段開始後 60～650ms 內的取樣，最後減最初＝實際移動方向（CSS 動畫 0.7 秒，之後回到原位）
+    const ar = (ph.arrow || []).filter(a => a.t - ph.t0 >= 60 && a.t - ph.t0 <= 650);
+    const arrow = ar.length >= 2 ? { dx: Math.round(ar[ar.length - 1].x - ar[0].x), dy: Math.round(ar[ar.length - 1].y - ar[0].y), n: ar.length } : { dx: 0, dy: 0, n: ar.length };
+    return { turn: ph.turn, dir: ph.dir, type: ph.type, arrow, flow: ph.flow, tag: ph.tag, batchSpread: cs.length ? Math.round(Math.max(...cs) - Math.min(...cs)) : null, cell: Math.round(cell), pageJump, objs };
   });
 })();
 // 依本回合洋流方向擺放測試情境（只在測試中使用，不影響遊戲）

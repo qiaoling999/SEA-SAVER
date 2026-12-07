@@ -190,7 +190,7 @@ function doUntangle(st) {
   if (!isInsideMap(c.x, c.y) || !target) return { ok:false, code: st.bottles.some(w => w[0] === c.x && w[1] === c.y) ? "UNTANGLE_NOT_TANGLED" : "UNTANGLE_NONE", cell:c, msg:`右側${isInsideMap(c.x,c.y) ? `（${where}）` : "是地圖外，"}沒有需要解纏的海廢。` };
   target.entangled = false;
   st.untangles = (st.untangles || 0) + 1;
-  return { ok:true, cell:c, msg:`解開 ${where} 纏在礁石上的塑膠袋。它會先留在原格，回合結束時才再次受到洋流影響。` };
+  return { ok:true, cell:c, msg:`解開 ${where} 纏在礁石上的塑膠袋。它會先留在原格，回合結束時才再次受到${LEVEL.wind || LEVEL.weatherSeq ? "洋流和風" : "洋流"}影響。` };
 }
 const COMMANDS = { pickup: doPickup, unload: doUnload, untangle: doUntangle };
 
@@ -410,7 +410,7 @@ function executeProgramSync(items, typeOf) {
 // ===== 回合結束：環境更新（實際 RUN／換牌與預判模擬共用） =====
 /**
  * 第 turnNo 回合結束時，依序發生的環境變化：
- *   洋流（海廢漂 1 格；Level 2 小船同時漂 1 格）→ 風（Level 3，強風拆成 2 步）
+ *   洋流（海廢漂 1 格；Level 2、3 小船同時漂 1 格）→ 風（Level 3，強風拆成 2 步；Stage 4.5C-2 起小船也被風推動）
  */
 function endOfTurnPhases(turnNo) {
   const phases = [];
@@ -420,7 +420,8 @@ function endOfTurnPhases(turnNo) {
   const env = environmentForTurn(Math.max(1, turnNo));
   if (env.wind) {
     const of = env.wind.strength || 1;
-    for (let step = 1; step <= of; step++) phases.push({ type: "wind", dir: env.wind.dir, step, of, env });
+    // Stage 4.5C-2：Level 3（shipDrift）小船也被風推動；強風拆成 2 個獨立階段，每一格都重新判斷阻擋（第一格成功、第二格受阻 → 停在第一格）
+    for (let step = 1; step <= of; step++) phases.push({ type: "wind", dir: env.wind.dir, step, of, env, withShip: !!LEVEL.shipDrift });
   }
   return phases;
 }
@@ -433,14 +434,15 @@ function commitPhase(ph, res) {
   // 同一階段的結果一次寫入：海廢與小船都依回合開始前的位置算好，這裡才統一更新
   if (res.ship) {
     if (res.ship.event === "drift") state.ship = res.ship.ship;
-    if (res.ship.event === "reef") state.currentReefBlocks++;   // 洋流受礁石阻擋（和主動撞礁分開統計）
+    // 洋流受礁石阻擋（和主動撞礁分開統計）。Stage 4.5C-2：風造成的阻擋另外記在 windReefBlocks，不混進 currentReefBlocks（Level 2 的統計語意不變）
+    if (res.ship.event === "reef") { if (ph.type === "wind") state.windReefBlocks = (state.windReefBlocks || 0) + 1; else state.currentReefBlocks++; }
   }
   state.bottles.forEach(w => { const p = res.pos[w.id]; if (p) { w[0] = p[0]; w[1] = p[1]; } });
   res.entangles.forEach(e => e.ids.forEach(id => { const w = state.bottles.find(x => x.id === id); if (w) w.entangled = true; }));
 }
 
 // ===== 預判模擬：程式＋回合結束，跑完後還原 state =====
-const SIM_FIELDS = ["ship", "bottles", "cargo", "delivered", "deliveredByZone", "deliveredByKind", "untangles", "reefHits", "currentReefBlocks", "warnCount", "loopsIncomplete", "execCount", "loopsUsed", "loopsValid"];
+const SIM_FIELDS = ["ship", "bottles", "cargo", "delivered", "deliveredByZone", "deliveredByKind", "untangles", "reefHits", "currentReefBlocks", "windReefBlocks", "warnCount", "loopsIncomplete", "execCount", "loopsUsed", "loopsValid"];
 function snapshotState() {
   const saved = {};
   SIM_FIELDS.forEach(k => { saved[k] = state[k]; });

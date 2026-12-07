@@ -3,6 +3,7 @@
 // 這一階段還沒有正式教學內容，所以用 SeaTutorial.register() 登錄「測試用提示」來驗證元件。
 // 用法：cd tests && CHROME_PATH=/usr/bin/google-chrome node tutorial-check.mjs [--shots 目錄]
 import { chromium } from "playwright";
+import { L3_ROUTES } from "./lib/l3-routes.mjs";
 import fs from "node:fs"; import path from "node:path"; import { fileURLToPath } from "node:url";
 const here = path.dirname(fileURLToPath(import.meta.url)), root = path.resolve(here, "..");
 const args = process.argv.slice(2), SHOTS = args.includes("--shots") ? path.resolve(args[args.indexOf("--shots") + 1]) : null;
@@ -183,7 +184,7 @@ console.log("3. RUN 執行、暫停與結算");
 {
   const { ctx, pg } = await open("3-1");
   await reg(pg, [{ id: "t-done", title: "測試：完成", text: "結算後才出現", on: "levelComplete" }]);
-  const R = [["forward", "forward", "turnLeft", "backward", "pickup"], ["backward", "backward", "turnRight", "forward", "pickup"], [{ loop: ["forward", "forward"] }, "pickup", "backward"], ["turnLeft", "turnLeft", "pickup", "turnRight", "unload"], ["turnLeft", "pickup", "turnRight", "unload"]];
+  const R = L3_ROUTES["3-1"];   // Stage 4.5C-2：小船漂移後的新路線（tests/lib/l3-routes.mjs）
   for (const r of R) { await pg.evaluate(x => __T.buildProgram(x), r); await pg.evaluate(() => __T.answerCorrect()); await runToEnd(pg); }
   await pg.waitForTimeout(200);
   let s = await snap(pg);
@@ -1036,7 +1037,9 @@ console.log("27. 五種寬度：迴圈教學與情境提示不遮擋操作");
 for (const [w, h] of SIZES) {
   const { ctx, pg, errs } = await open("1-4", { guide: true, tips: true, vp: { width: w, height: h }, mobile: w <= 820 });
   const res = [];
-  const chk = async (label, anchor) => { await pg.waitForTimeout(w <= 820 ? 700 : 150); const L = await layoutCheck(pg, anchor);
+  // Stage 4.5C-2：等畫面捲動停下來再量（嵌入式教學卡出現時會平順捲動約 0.5 秒；只量捲動中途會偶爾判定「不完整可見」）。驗收條件不變
+  const settle = async () => { let y0 = -1; for (let i = 0; i < 20; i++) { const y = await pg.evaluate(() => scrollY); if (y === y0) break; y0 = y; await pg.waitForTimeout(100); } };
+  const chk = async (label, anchor) => { await pg.waitForTimeout(w <= 820 ? 700 : 150); await settle(); const L = await layoutCheck(pg, anchor);
     const cardIn = await pg.evaluate(() => { const c = document.getElementById("coach").getBoundingClientRect(); return c.top >= -2 && c.bottom <= innerHeight + 2; });
     res.push({ label, cur: (await snap(pg)).current, ...L, cardIn }); };
   await chk("1", '#btn-cards [data-btn="loop"]'); await ok1(pg); await chk("2", '#btn-cards [data-btn="loop"]');
@@ -1412,21 +1415,21 @@ console.log("37. Level 2 提示的文案");
 }
 
 // ══════════ 4.5B-5B：Level 3 情境教學 ══════════
-const L3_RULES = ["先受到洋流", "再受到風", "小船不會再被洋流或風推動", "立刻停止"];
+const L3_RULES = ["小船和海廢", "先受到洋流", "再受到風", "小船遇到障礙物會停住", "立刻停止"];   // Stage 4.5C-2：小船也會被洋流與風推動（舊：「小船不會再被洋流或風推動」）
 const hasRules = tx => L3_RULES.every(k => tx.includes(k));
 const l3state = pg => pg.evaluate(() => JSON.stringify({ state, preds: records.predictions, runs: records.runCount, hist: records.runHistory.map(h => h.wait ? "wait" : (h.steps || []).map(x => x.status + (x.reason || ""))), goal: isLevelGoalMet(), runLocked: document.getElementById("btn-run").disabled }));
 // 預判卡開著就作答：ans = "skip" 或格子名稱
 const answer = async (pg, ans) => { if (!(await pg.isVisible("#pred-card"))) return false; if (ans === "skip") { if (await pg.isVisible("#pred-skip")) { await pg.click("#pred-skip"); return true; } return false; } await pg.click(`#board .cell[aria-label="${ans}"]`); await pg.waitForTimeout(120); return true; };
 const l3run = async (pg, cmds, ans = "skip") => { await pg.evaluate(x => __T.buildProgram(x), cmds); await pg.waitForTimeout(150); await answer(pg, ans); await runToEnd(pg); await pg.waitForTimeout(200); };
 const closeAll = async pg => openTips(pg, 6);
-const L3_TO_F7 = ["turnRight", "forward", "forward", "turnLeft", "forward"];   // 3-1／3-4：D8↑ → F7↑（測試用）
+const L3_TO_F7 = ["turnRight", "forward", "forward", "turnLeft", "forward"];   // 3-1／3-4：D8↑ → F7↑（測試用；Stage 4.5C-2 起回合結束小船會再被洋流與風推動，需要固定位置的檢查改用 __T.setup）
 
 console.log("38. Level 3 開場：不鎖畫面；共通規則只在第一次 Level 3 開場出現一次");
 {
   const { ctx, pg, errs } = await open("3-1", { tips: true });
   const s = await snap(pg), tx = await coachText(pg);
   const ui = await pg.evaluate(() => ({ tour: !document.getElementById("tour").hidden, inert: !!document.querySelector(".wrap").inert }));
-  ok(s.current === "tip-l3-rules" && s.queue.length === 0 && !ui.tour && !ui.inert && hasRules(tx), `3-1：沒有鎖畫面導覽；一張卡說明洋流→風、小船不會被推動、撞礁／出界 RUN 立刻停止 ${J(tx)}`);
+  ok(s.current === "tip-l3-rules" && s.queue.length === 0 && !ui.tour && !ui.inert && hasRules(tx), `3-1：沒有鎖畫面導覽；一張卡說明小船和海廢先洋流→再風、遇到障礙物會停住、撞礁／出界 RUN 立刻停止 ${J(tx)}`);
   await ok1(pg);
   await pg.evaluate(() => switchLevel("3-3")); await pg.waitForTimeout(500);
   ok(!(await snap(pg)).visible && !(await pg.isVisible("#tour")), "已看過共通規則後進入 3-3：沒有開場卡，也沒有導覽（等起霧時再說明）");
@@ -1675,6 +1678,7 @@ console.log("44. Level 3 撞礁仍是重大錯誤");
     if (await pg.isVisible("#tour-skip")) await pg.click("#tour-skip");
     if (tut) await closeAll(pg);
     await l3run(pg, L3_TO_F7, "skip"); if (tut) await closeAll(pg);
+    await pg.evaluate(() => __T.setup({ ship: { x: 6, y: 6, dir: "up" } }));   // Stage 4.5C-2：小船會漂移，直接放到 F6↑（前方 F5 是礁石）
     await l3run(pg, ["forward", "forward"], "skip");
     const r = await pg.evaluate(() => ({ fatal: records.runHistory[0].steps.some(x => x.status === "fatal"), ship: cellName(state.ship.x, state.ship.y) }));
     const after = tut ? await snap(pg) : null;
@@ -1833,7 +1837,7 @@ for (const lv of ["1-1", "1-4", "2-1", "3-1", "3-4"]) {
   const t1 = await tourOf("1-1"), t2 = await tourOf("2-1"), t3 = await tourOf("3-1");
   ok(!t1.includes("洋流") && !t1.includes("等待一回合"), "Level 1 操作說明：不提洋流、不介紹等待一回合");
   ok(t2.includes("小船和海廢會被洋流推動") && t2.includes("只有洋流推動"), "Level 2 操作說明：小船和海廢一起被洋流推動");
-  ok(t3.includes("小船不會被推動") && t3.includes("洋流和風") && !t3.includes("小船和海廢會被洋流推動") && !/只有洋流推動[^海]/.test(t3), `Level 3 操作說明：先洋流再風、小船不會被推動（不再沿用 Level 2 的說法）`);
+  ok(t3.includes("小船和海廢") && t3.includes("洋流和風") && !t3.includes("小船不會被推動") && !t3.includes("小船和海廢會被洋流推動") && !/只有洋流推動[^海]/.test(t3), `Level 3 操作說明：小船和海廢先被洋流、再被風推動（Stage 4.5C-2；不再說小船不會被推動）`);
 }
 
 console.log("50. Level 3 預判說明包含洋流與風；Level 1、2 依各自機制");
@@ -2031,7 +2035,7 @@ console.log("58. Level 1、2、3 的撞礁規則不混淆");
   ok(!/不會停止|繼續執行|留在原格/.test(reef) && /不會停止/.test(l2), "撞礁引導（Level 1、3）沒有說 RUN 會繼續；Level 2 的說明才說 RUN 不會停止");
   for (const lv of ["1-1", "3-1"]) {
     const o = lv === "1-1" ? await l1Ready() : await open("3-1", { tips: true });
-    if (lv === "3-1") { await closeAll(o.pg); await l3run(o.pg, L3_TO_F7, "skip"); await closeAll(o.pg); await l3run(o.pg, ["forward", "forward"], "skip"); }
+    if (lv === "3-1") { await closeAll(o.pg); await l3run(o.pg, L3_TO_F7, "skip"); await closeAll(o.pg); await o.pg.evaluate(() => __T.setup({ ship: { x: 6, y: 6, dir: "up" } })); await l3run(o.pg, ["forward", "forward"], "skip"); }   // Stage 4.5C-2：小船會漂移，直接放到 F6↑
     else await errRun(o.pg, L1_REEF);
     const r = await o.pg.evaluate(() => records.runHistory[0].steps.some(x => x.status === "fatal"));
     const s3 = await snap(o.pg);

@@ -324,7 +324,13 @@ body[data-theme="current"] select.lv{background-color:#0f766e}
 .board.has-current[data-flow="up"] .cell::after{transform:rotate(-90deg)}
 .board.has-current[data-flow="down"] .cell::after{transform:rotate(90deg)}
 .board.flowing .cell::after{animation:flowArrow .7s ease-in-out;opacity:.45}
-@keyframes flowArrow{from{translate:-30% 0}to{translate:30% 0}}
+/* Stage 4.5C-2：箭頭的移動方向依本回合方向。獨立的 translate 屬性是畫面座標（不跟著 transform 旋轉），
+   原本固定 -30%→30%（永遠由左往右）；改成依 data-flow 的方向變數。y 用 45%：箭頭框的高度比寬度小，移動距離看起來相近 */
+.board.has-current .cell::after{--fx:1;--fy:0}
+.board.has-current[data-flow="left"] .cell::after{--fx:-1;--fy:0}
+.board.has-current[data-flow="up"] .cell::after{--fx:0;--fy:-1}
+.board.has-current[data-flow="down"] .cell::after{--fx:0;--fy:1}
+@keyframes flowArrow{from{translate:calc(var(--fx) * -30%) calc(var(--fy) * -45%)}to{translate:calc(var(--fx) * 30%) calc(var(--fy) * 45%)}}
 .board.has-current .cell svg{z-index:1}
 .cell svg.w2{inset:auto;width:60%;height:60%}
 .cell svg.w2-0{left:4%;top:10%} .cell svg.w2-1{left:36%;top:30%}

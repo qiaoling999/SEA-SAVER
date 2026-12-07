@@ -5,6 +5,7 @@
 //   node run.mjs --only 1-4 只跑名稱包含 1-4 的情境
 // 環境變數：CHROME_PATH（指定瀏覽器）、TEST_SPEED（計時器加速倍數，預設 20）
 import http from "node:http";
+import { L3_ROUTES as L3_ROUTES_C2 } from "./lib/l3-routes.mjs";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -39,13 +40,16 @@ const L1_ROUTES = {
 // 1-4 不用迴圈的最少 RUN 路線（7 次；送達 4 個，但沒有合格迴圈）
 const L1_NOLOOP_14 = [["forward", "turnLeft", "backward", "turnLeft", "backward"], ["backward", "turnRight", "pickup", "turnLeft", "backward"], ["backward", "pickup", "backward", "turnRight", "unload"], ["forward", "forward", "turnLeft", "pickup", "turnLeft"], ["backward", "backward", "backward", "turnLeft", "backward"], ["turnRight", "pickup", "turnLeft", "forward", "turnLeft"], ["unload"]];
 // 階段 4.4B：Level 3 按鈕版的完整過關路線（回合求解器找到、已在真實遊戲重播過關；每回合 ≤ 5 單位；預判一律答對）
-const L3_ROUTES = {
+const L3_ROUTES_45B = {   // Stage 4.5C-2：小船漂移後這些路線全部失效（保留紀錄，不再執行；基準封存在 baseline/history/level3-c2-before/）
   "3-1": [["forward", "forward", "turnLeft", "backward", "pickup"], ["backward", "backward", "turnRight", "forward", "pickup"], [{ loop: ["forward", "forward"] }, "pickup", "backward"], ["turnLeft", "turnLeft", "pickup", "turnRight", "unload"], ["turnLeft", "pickup", "turnRight", "unload"]],
   "3-2": [["forward", "forward", "turnLeft", "pickup", "turnLeft"], [{ loop: ["backward", "backward"] }, "turnRight", "pickup"], ["turnLeft", "pickup", "backward", "backward", "pickup"], ["turnLeft", "forward", "forward", "turnLeft", "unload"], ["turnRight", { loop: ["backward", "backward"] }, "pickup"], [{ loop: ["forward", "forward"] }, "turnLeft", "unload"]],
   "3-3": [[{ loop: ["turnLeft", "backward", "backward", "backward"] }], ["pickup", "turnLeft", "pickup", "backward", "backward"], ["turnRight", { loop: ["backward", "backward"] }, "pickup"], ["pickup", "turnLeft", "forward", "turnLeft", "unload"], ["turnRight", "backward", "backward", "backward", "pickup"], ["forward", "forward", "forward", "turnLeft", "unload"]],
   "3-4": [["forward", "turnLeft", "pickup", "turnLeft", "backward"], ["backward", "backward", "turnRight", "untangle", "pickup"], ["turnRight", { loop: ["turnRight", "backward", "backward"] }], ["backward", "pickup", "turnLeft", "forward", "forward"], ["forward", "forward", "turnLeft", "unload", "turnRight"], ["pickup", { loop: ["backward", "backward"] }, "pickup"], [{ loop: ["forward", "forward"] }, "turnLeft", "unload"]],
   "3-5": [["forward", "pickup", "turnLeft", "pickup", "backward"], ["backward", "turnRight", "forward", "untangle", "pickup"], ["forward", { loop: ["forward", "forward"] }, "unload"], ["turnRight", "pickup", "backward", "backward", "turnLeft"], ["backward", "turnRight", "untangle", "pickup", "backward"], ["pickup", "turnRight", "pickup", "backward", "turnLeft"], ["forward", "forward", "forward", "turnLeft", "unload"]],
 };
+// Stage 4.5C-2：Level 3 小船也被洋流與風推動後的完整過關路線（和 completion-check 共用，見 tests/lib/l3-routes.mjs）
+const L3_ROUTES = L3_ROUTES_C2;
+
 // 封存：Level 3 抽牌時代的情境（基準在 baseline/history/level3-cards/；改成按鈕輸入後無法重播，只保留紀錄）
 const ARCHIVED_L3_CARDS = [
   ...L3.map((id, i) => ({ name: `${id}-play`, level: id, seed: 1000 + (i + 5) * 17, turns: 16, kind: "play" })),

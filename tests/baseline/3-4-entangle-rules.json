@@ -30,7 +30,7 @@
    },
    "outcome": {
     "turn": 1,
-    "ship": "D8:left",
+    "ship": "E7:left",
     "shipSnagged": false,
     "bottles": [
      [
@@ -139,7 +139,7 @@
    },
    "outcome": {
     "turn": 2,
-    "ship": "D8:up",
+    "ship": "D7:up",
     "shipSnagged": false,
     "bottles": [
      [
@@ -264,7 +264,7 @@
    },
    "outcome": {
     "turn": 3,
-    "ship": "F6:up",
+    "ship": "F5:up",
     "shipSnagged": false,
     "bottles": [
      [
@@ -395,7 +395,7 @@
    },
    "outcome": {
     "turn": 4,
-    "ship": "F6:up",
+    "ship": "F5:up",
     "shipSnagged": false,
     "bottles": [
      [
@@ -513,7 +513,7 @@
     "kind": "wasteAfter",
     "status": "answered",
     "predicted": "A8",
-    "actual": "B8",
+    "actual": "G8",
     "match": false,
     "targetId": 2
    },
@@ -531,7 +531,7 @@
      ],
      [
       2,
-      "B8",
+      "G8",
       "bottle",
       null,
       false
@@ -611,7 +611,7 @@
     "pickup",
     "turnLeft"
    ],
-   "answer": "B8",
+   "answer": "G8",
    "steps": [
     [
      "拾取",
@@ -626,14 +626,14 @@
     "no": 6,
     "kind": "wasteAfter",
     "status": "answered",
-    "predicted": "B8",
-    "actual": "C7",
+    "predicted": "G8",
+    "actual": "H7",
     "match": false,
     "targetId": 2
    },
    "outcome": {
     "turn": 6,
-    "ship": "C3:left",
+    "ship": "C2:left",
     "shipSnagged": false,
     "bottles": [
      [
@@ -645,7 +645,7 @@
      ],
      [
       2,
-      "C7",
+      "H7",
       "bottle",
       null,
       false

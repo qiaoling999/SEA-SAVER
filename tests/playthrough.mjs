@@ -8,6 +8,7 @@
 // 用法：cd tests && CHROME_PATH=/usr/bin/google-chrome node playthrough.mjs [--width 1366] [--height 768] [--speed 20] [--part all|route|errors|jump|teacher]
 import { chromium } from "playwright";
 import fs from "node:fs"; import path from "node:path"; import { fileURLToPath } from "node:url";
+import { L3_ROUTES } from "./lib/l3-routes.mjs";
 const here = path.dirname(fileURLToPath(import.meta.url)), root = path.resolve(here, "..");
 const arg = (k, d) => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : d; };
 const W = +arg("--width", 1366), H = +arg("--height", W <= 500 ? 844 : 768), SPEED = +arg("--speed", 20), PART = arg("--part", "all");
@@ -20,7 +21,9 @@ const ROUTES = { "1-1": "l1b-1-1-route", "1-2": "l1b-1-2-route", "1-3": "l1b-1-3
   "2-1": "l2cap5-path-2-1", "2-2": "l2cap5-path-2-2", "2-3": "l2cap5-path-2-3", "2-4": "l2s33-2-4-route", "2-5": "l2cap5-path-2-5",
   "3-1": "l3b-3-1-route", "3-2": "l3b-3-2-route", "3-3": "l3b-3-3-route", "3-4": "l3b-3-4-route", "3-5": "l3b-3-5-route" };
 const ORDER = Object.keys(ROUTES);
-const route = lv => JSON.parse(fs.readFileSync(path.join(here, "baseline", ROUTES[lv] + ".json"), "utf8")).turns.map(t => t.action);
+// Stage 4.5C-2：Level 3 用小船漂移後的新路線（tests/lib/l3-routes.mjs；正式基準檔在驗收前仍是舊路線）
+const route = lv => lv.startsWith("3-") ? L3_ROUTES[lv].map(r => r.length ? { run: r } : { wait: true })
+  : JSON.parse(fs.readFileSync(path.join(here, "baseline", ROUTES[lv] + ".json"), "utf8")).turns.map(t => t.action);
 
 async function newPage({ tutorials = true } = {}) {
   const ctx = await browser.newContext({ viewport: { width: W, height: H }, ...(MOBILE ? { isMobile: true, hasTouch: true, deviceScaleFactor: 2 } : {}) });

@@ -581,7 +581,8 @@
   // ===== 4.5B-5B：Level 3 的情境提示（共通規則、第一次預判、霧、纏繞與解纏） =====
   // 只讀引擎既有的事件與狀態：predShown／predResult、envEvent.entangles、untangleOk、state.bottles（.entangled）、
   // state.untangles、displayEnvironment()（和畫面上的預報、霧一致）；不重新模擬、不改預判鎖與完成條件。
-  const L3_COMMON = "回合結束時，海廢會先受到<b>洋流</b>影響，再受到<b>風</b>影響。<br>小船不會再被洋流或風推動。<br>小心！撞到礁石或開出地圖，RUN 會<b>立刻停止</b>。";
+  // Stage 4.5C-2：小船也會被洋流與風推動（取代 4.5B-5A「小船不會再被洋流或風推動」）
+  const L3_COMMON = "回合結束時，<b>小船和海廢</b>會先受到<b>洋流</b>影響，再受到<b>風</b>影響。風越強，移動的格數越多。<br>小船遇到障礙物會停住，漂移不會改變船頭方向。<br>小心！自己的指令撞到礁石或開出地圖，RUN 會<b>立刻停止</b>。";
   const L3_COMMON_KEY = "l3-common";   // 看過共通規則（不論是在哪一張開場卡裡看到的）
   const commonSeen = () => mem.seen.has(L3_COMMON_KEY);
   const markCommon = () => mem.seen.add(L3_COMMON_KEY);

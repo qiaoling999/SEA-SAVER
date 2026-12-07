@@ -19,6 +19,8 @@ export const STALE = [
   [/換牌/, "換牌（已改成等待一回合）"],
   [/最多\s*\d+\s*張|\d+\s*張(指令|卡)?(。|，|$)|幾張/, "以「張」計算指令（已改成指令單位）"],
   [/沒有新的工具/, "3-4 規則：實際有解纏"],
+  // Stage 4.5C-2：Level 3 小船也會被洋流與風推動
+  [/小船(不會再?被|不受|仍然不受)(洋流|風|吹動|推動)|船不受風|小船不會被(推動|吹動)/, "小船不受洋流或風影響（4.5C-2 起小船會漂移）"],
 ];
 
 const browser = await chromium.launch(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {});

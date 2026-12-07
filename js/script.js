@@ -159,6 +159,7 @@ function createInitialState() {
     untangles: 0,              // 成功解纏海廢次數（Level 3 舊機制：塑膠袋纏礁＋解纏按鈕）
     reefHits: 0,               // Level 2：小船主動撞礁的次數（條件不成立，停在原格）
     currentReefBlocks: 0,      // Level 2：回合結束洋流把小船推向礁石、被礁石阻擋的次數
+    windReefBlocks: 0,         // Stage 4.5C-2：Level 3 回合結束風把小船推向礁石、被礁石阻擋的次數（和洋流分開）
     warnCount: 0,              // 條件不成立的次數
     loopsIncomplete: 0,        // Level 2：迴圈裡有條件不成立、沒有完整成功的次數（RUN 不中止）
     completed: false,         // 正式任務結果：一旦完成就不再改變
@@ -320,19 +321,13 @@ function fogHiddenIds() {
 }
 const TURN_END_HOLD = 1200;   // Level 2：「本回合結束」至少停留的時間（毫秒）
 const BLOCK_TEXT = { reef: "被礁石擋住了", ship: "被船擋住了", zone: "前方是處理區", full: "前方聚集已滿" };
-/** 回合結束的洋流更新：同步計算 → 動畫 → 更新狀態。回傳一次性提示文字 */
-async function applyCurrentUpdate(ph) {
-  const perfT0 = performance.now();
-  const cur = ph;   // 這一回合（剛執行完的回合）的洋流（由 engine.js 的 endOfTurnPhases 決定）
-  const flow = computePhase(ph);
-  const banner = document.getElementById("current-banner"), board = document.getElementById("board");
-  banner.classList.add("updating");
-  document.getElementById("current-text").textContent = isBtnMode() ? "🌊 洋流更新" : LEVEL.currentSeq ? `🌊 洋流更新：${cur.label}` : "🌊 洋流更新";   // Level 2：方向已顯示在預報裡，這裡保持短字，預報列高度不變
-  board.classList.add("flowing");
-  await sleep(animDur(350));
+/** 一個環境階段（洋流，或風的一格）的物件動畫＋寫入狀態。
+ *  Stage 4.5C-2：原本只有洋流用這段（Level 2 的同步漂移：海廢、聚集、被擋、跨邊界、小船同一批開始、同時結束）；
+ *  Level 3 的風也改用同一段，小船跟著被風推動，強風的每一格都是獨立的一段。 */
+async function runEnvFlow(ph, flow, board) {
   const cellRect = (x, y) => board.querySelector(`.cell[aria-label="${cellName(x, y)}"]`).getBoundingClientRect();
   const a = cellRect(1, 1), b = cellRect(2, 1), c2 = cellRect(1, 2);
-  const cw = b.left - a.left, ch = c2.top - a.top, v = DIR_VEC[cur.dir];
+  const cw = b.left - a.left, ch = c2.top - a.top, v = DIR_VEC[ph.dir];
   const els = ids => ids.map(id => board.querySelector(`[data-wid="${id}"]`)).filter(Boolean);
   const anims = [];
   // Level 2（小船同步漂移）：本段所有動畫（漂移、被擋彈回、跨邊界）共用同一長度，確保同時開始、同時結束
@@ -395,6 +390,19 @@ async function applyCurrentUpdate(ph) {
     if (cell) { const t = document.createElement("span"); t.className = "flow-tip"; t.textContent = BLOCK_TEXT[bk.reason]; cell.appendChild(t); setTimeout(() => t.remove(), 1800); }
   });
   await Promise.all(after);
+}
+/** 回合結束的洋流更新：同步計算 → 動畫 → 更新狀態。回傳一次性提示文字 */
+async function applyCurrentUpdate(ph) {
+  const perfT0 = performance.now();
+  const cur = ph;   // 這一回合（剛執行完的回合）的洋流（由 engine.js 的 endOfTurnPhases 決定）
+  const flow = computePhase(ph);
+  const banner = document.getElementById("current-banner"), board = document.getElementById("board");
+  banner.classList.add("updating");
+  document.getElementById("current-text").textContent = isBtnMode() ? "🌊 洋流更新" : LEVEL.currentSeq ? `🌊 洋流更新：${cur.label}` : "🌊 洋流更新";   // Level 2：方向已顯示在預報裡，這裡保持短字，預報列高度不變
+  board.dataset.flow = ph.dir;   // Stage 4.5C-2：背景方向＝這一回合實際的洋流（不用下一回合預報）
+  board.classList.add("flowing");
+  await sleep(animDur(350));
+  await runEnvFlow(ph, flow, board);   // Stage 4.5C-2：洋流與風共用同一段物件動畫（含小船）
   board.classList.remove("flowing");
   banner.classList.remove("updating");
   if (LEVEL.currentSeq) document.getElementById("current-text").textContent = "🌊 洋流預報";
@@ -411,52 +419,44 @@ async function applyCurrentUpdate(ph) {
 }
 
 
-// ===== Level 2：小船漂移（只有設定 LEVEL.shipDrift 的關卡才會用到） =====
+// ===== 小船漂移（只有設定 LEVEL.shipDrift 的關卡才會用到：Level 2，Stage 4.5C-2 起也有 Level 3） =====
 const SHIP_STOP_TEXT = { edge: "已到地圖邊緣", reef: "前方是礁石", waste: "前方有海廢", zone: "前方是處理區" };
 /** Level 2：小船漂移結果的提示文字（漂移已在 applyCurrentUpdate 中與海廢同步完成） */
 function shipDriftNotes(d, cur) {
   const notes = [];
+  // Stage 4.5C-2：風也會推動 Level 3 的小船。依環境階段（ph.type）分開說明洋流與風，不把風的阻擋寫成洋流阻擋
+  const wind = cur.type === "wind", who = wind ? "風" : "洋流";
+  const step = wind && cur.of > 1 ? `（強風第 ${cur.step} 格）` : "";
   if (d.event === "drift") {
-    notes.push(`⛵ 小船被洋流推到 ${cellName(state.ship.x, state.ship.y)}。`);
-    if (!lv2.tips.ship) { lv2.tips.ship = true; notes.push("⛵ 小船也會受到洋流影響：回合結束時和海廢一起漂 1 格，RUN 前記得先看「本回合」的洋流。"); }
+    notes.push(`⛵ 小船被${who}推到 ${cellName(state.ship.x, state.ship.y)}${step}。`);
+    if (!lv2.tips.ship) { lv2.tips.ship = true; notes.push(hasWeather()
+      ? "⛵ 小船也會受到洋流和風影響：回合結束時和海廢一起漂移，船頭方向不變。RUN 前記得先看本回合的環境。"
+      : "⛵ 小船也會受到洋流影響：回合結束時和海廢一起漂 1 格，RUN 前記得先看「本回合」的洋流。"); }
   } else {
     notes.push(d.event === "reef"
-      ? `🪨 洋流受礁石阻擋：洋流想把小船往${DIR_ARROW[cur.dir]}推，但前方 ${cellName(...d.toward)} 是礁石，小船留在原地。`
-      : `⛵ 洋流想把小船往${DIR_ARROW[cur.dir]}推，但${SHIP_STOP_TEXT[d.event]}，小船留在原地。`);
+      ? `🪨 ${who}受礁石阻擋${step}：${who}想把小船往${DIR_ARROW[cur.dir]}推，但前方 ${cellName(...d.toward)} 是礁石，小船留在原地。`
+      : `⛵ ${who}想把小船往${DIR_ARROW[cur.dir]}推${step}，但${SHIP_STOP_TEXT[d.event]}，小船留在原地。`);
   }
   return notes;
 }
 
-/** Level 3：洋流之後再執行風。強風採逐格移動，每一步都重新判斷阻擋／纏繞。 */
-/** Level 3：洋流之後的風，一次處理一步（強風 2 格＝2 步）。回傳提示文字 */
+/** Level 3：洋流之後的風，一次處理一步（強風 2 格＝2 步，每一步重新判斷阻擋／纏繞）。回傳提示文字
+ *  Stage 4.5C-2：動畫改用 runEnvFlow（和洋流同一套，含小船）；背景箭頭在這一步改成本回合的風向 */
 async function applyWindStep(ph) {
   const notes = [];
   const board = document.getElementById("board"), banner = document.getElementById("current-banner");
   const flow = computePhase(ph);
   banner.classList.add("updating");
   document.getElementById("current-text").textContent = `💨 風影響 ${ph.step}/${ph.of}`;
+  board.dataset.flow = ph.dir;   // 背景方向＝本回合的風向（不是洋流方向）
   board.classList.add("flowing");
   await sleep(animDur(250));
-  const cellRect = (x, y) => board.querySelector(`.cell[aria-label="${cellName(x, y)}"]`).getBoundingClientRect();
-  const a=cellRect(1,1), b=cellRect(2,1), c2=cellRect(1,2), cw=b.left-a.left, ch=c2.top-a.top;
-  const v=DIR_VEC[ph.dir];
-  const els=ids=>ids.map(id=>board.querySelector(`[data-wid="${id}"]`)).filter(Boolean);
-  const anims=[];
-  flow.moves.forEach(m=>els(m.ids).forEach(el=>{
-    const dx=(m.to[0]-m.from[0])*cw, dy=(m.to[1]-m.from[1])*ch;
-    anims.push(el.animate([{transform:"translate(0,0)",opacity:1},{transform:`translate(${dx}px,${dy}px)`,opacity:m.wrapped?0:1}],
-      {duration:animDur(520),easing:"ease-in-out",fill:"forwards"}).finished);
-  }));
-  flow.blocks.forEach(bk=>els(bk.ids).forEach(el=>anims.push(el.animate([{transform:"translate(0,0)"},{transform:`translate(${v.dx*cw*.12}px,${v.dy*ch*.12}px)`},{transform:"translate(0,0)"}],
-    {duration:animDur(360),easing:"ease-out"}).finished)));
-  await Promise.all(anims);
-  commitPhase(ph, flow);
-  clearSimCache();
-  renderBoard();
+  await runEnvFlow(ph, flow, board);
   board.classList.remove("flowing"); banner.classList.remove("updating");
   if (flow.entangles.length) notes.push("🪢 風把塑膠袋推向礁石，形成了纏繞。");
   if (flow.splits.length) notes.push("🫧 風使含塑膠袋的聚集撞上礁石並拆分。");
-  tutEmit("envEvent", { phase: "wind", turn: state.turns, entangles: flow.entangles.length, splits: flow.splits.length, clusters: flow.clusters.length });
+  if (flow.ship) notes.push(...shipDriftNotes(flow.ship, ph));
+  tutEmit("envEvent", { phase: "wind", turn: state.turns, entangles: flow.entangles.length, splits: flow.splits.length, clusters: flow.clusters.length, ship: flow.ship ? flow.ship.event : null, windReefBlocks: flow.ship && flow.ship.event === "reef" ? 1 : 0 });
   return notes;
 }
 /**
@@ -477,7 +477,12 @@ async function playEndOfTurn(hooks = {}) {
       out.wind.push(...(await applyWindStep(ph)));
     }
   }
-  if (windStarted) renderEnvironmentBanner();
+  if (windStarted) {
+    renderEnvironmentBanner();
+    // Stage 4.5C-2：風的階段把背景箭頭換成風向；結束後恢復成洋流方向（和畫面上的環境資訊一致）
+    const bd = document.getElementById("board"), c = currentForTurn(state.turns + 1);
+    if (bd && c) bd.dataset.flow = c.dir;
+  }
   return out;
 }
 
@@ -1111,7 +1116,7 @@ const waitDlg = document.getElementById("wait-dlg");
 const envMovers = () => (LEVEL.wind || LEVEL.weatherSeq) ? "洋流和風" : "洋流";
 function openWaitDialog() {
   if (running || !isBtnMode() || !LEVEL.current) return;
-  if (LEVEL.wind || LEVEL.weatherSeq) document.getElementById("wait-desc").innerHTML = `目前的程式會保留，不會執行。<br>這一回合只有${envMovers()}會推動海廢（小船不會被吹動），算 1 回合。`;
+  if (LEVEL.wind || LEVEL.weatherSeq) document.getElementById("wait-desc").innerHTML = `目前的程式會保留，不會執行。<br>這一回合只有${envMovers()}會推動小船和海廢，算 1 回合。`;
   waitDlg.hidden = false;
   document.getElementById("wait-cancel").focus();
 }
@@ -1120,10 +1125,11 @@ async function waitOneTurn() {
   waitDlg.hidden = true;
   if (running || !isBtnMode()) return;
   running = true;
+  { const nb = document.getElementById("mission-next"); if (nb) nb.disabled = true; }   // Stage 4.5C-2：環境更新中不能切換關卡（和 RUN 相同）
   state.turns++; state.waitCount++;
   renderTurns(); renderControls(); renderProgram();
   clearSimCache();
-  showHint("", "🌊 等待一回合", LEVEL.wind || LEVEL.weatherSeq ? `這回合不執行程式。海廢正在受到${envMovers()}影響漂移…` : "這回合不執行程式。海廢和小船正在受到洋流影響漂移…");
+  showHint("", "🌊 等待一回合", LEVEL.wind || LEVEL.weatherSeq ? `這回合不執行程式。小船和海廢正在受到${envMovers()}影響漂移…` : "這回合不執行程式。海廢和小船正在受到洋流影響漂移…");
   const eot = await playEndOfTurn();
   const notes = [...eot.current, ...eot.ship, ...eot.wind];
   records.runHistory.unshift({ wait: true, turn: state.turns, notes, freePlay: state.freePlay });
@@ -1408,10 +1414,10 @@ async function runProgram() {
   let fatalHtml = null, predShipBlocked = false;
   if (LEVEL.current) {
     if (fatal) { fatalHtml = document.getElementById("hint-msg").innerHTML; await sleep(900); }   // 先讓學生看清楚重大錯誤
-    showHint("", "🌊 洋流更新", "程式執行完了，海廢正在受到洋流影響漂移…");
+    showHint("", "🌊 洋流更新", LEVEL.shipDrift ? "程式執行完了，小船和海廢正在受到洋流影響漂移…" : "程式執行完了，海廢正在受到洋流影響漂移…");
     const eot = await playEndOfTurn({
       beforeCurrent: () => { if (pred && pred.targetId === "ship") predFrom = cellName(state.ship.x, state.ship.y); },   // 小船預判：比較「洋流前（程式跑完）」與「洋流後」
-      beforeWind: () => showHint("", "💨 風影響", "洋流更新完成，現在依本回合風向與風力移動海廢…"),
+      beforeWind: () => showHint("", "💨 風影響", LEVEL.shipDrift ? "洋流更新完成，現在依本回合風向與風力移動小船和海廢…" : "洋流更新完成，現在依本回合風向與風力移動海廢…"),
     });
     runNotes.push(...eot.current, ...eot.ship, ...eot.wind);
     predShipBlocked = eot.shipEvent === "reef";   // 小船預判：這回合洋流受礁石阻擋
@@ -1460,7 +1466,7 @@ async function runProgram() {
   const turnEndAt = Date.now();
   if (LEVEL.current) {
     const notes = runNotes.map(n => `<br><small>${n}</small>`).join("");
-    if (fatal) showHint("error", "本回合結束", `${fatalHtml}<br><small>🌊 回合結束，洋流仍然更新了一次。</small>${notes}`);
+    if (fatal) showHint("error", "本回合結束", `${fatalHtml}<br><small>${hasWeather() ? "🌊💨 指令已停止，但本回合仍會受到洋流與風的影響。" : "🌊 回合結束，洋流仍然更新了一次。"}</small>${notes}`);   // Stage 4.5C-2（D-3）
     else showHint("ok", "本回合結束", `小船停在 ${cellName(state.ship.x, state.ship.y)}，${DIR_LABEL[state.ship.dir]}。<br><small>${LEVEL.wind || LEVEL.weatherSeq ? "🌊 洋流與 💨 風已依序更新。" : "🌊 洋流已更新。"}</small>${notes}${nextForecastNote()}`);
     if (fatal) appendHintNote(nextForecastNote(true));
   }
@@ -1723,7 +1729,8 @@ function chooseCurrentTarget() {
   const sim = simulateTurn();
   const ok = id => sim.remaining.has(id) && state.bottles.some(w => w.id === id);
   const tut = LEVEL.tutorialPredictions || [];
-  const shipEv = sim.ship ? sim.ship.event : null;
+  // Stage 4.5C-2（D-4）：Level 3 小船也會漂移，但只預判海廢，不出小船位置題（小船題只在 Level 2 的舊分支）
+  const shipEv = sim.ship && !hasWeather() ? sim.ship.event : null;
   for (let k = lv2.tutorPos; k < tut.length; k++) {
     const t = tut[k];
     if (t.target === "ship") { if (shipEv && (!t.event || t.event === shipEv)) return { id: "ship", tutor: k }; continue; }
@@ -2290,11 +2297,13 @@ function renderLevelTexts() {
     [LEVEL.zoneNames.B, cellName(...LEVEL.zoneB)],
     ["貨艙容量", String(cargoCapacity())],
     isBtnMode()
-      ? ["指令輸入", `指令卡按鈕：前進、後退、左轉、右轉、拾取、卸載${editorHas("loop") ? "、迴圈 ×2（迴圈 1＋裡面每個指令 1，結束迴圈不計）" : ""}${editorHas("untangle") ? "、解纏" : ""}，可重複點選；${cmdLimit() === Infinity ? `至少 1 個指令即可 RUN；指令數量不設上限（超過 ${LONG_PROGRAM} 個提醒一次、RUN 自動加快，可按「停止執行」）` : `每回合 1～${cmdLimit()} 個指令單位即可 RUN（失敗的指令也佔額度；刪除後可重新加入；調整順序不佔額度）`}${LEVEL.current ? `；「等待一回合」保留程式不執行，${hasWeather() ? "只有洋流和風推動海廢（小船不會被推動）" : "只有洋流推動"}，算 1 回合` : ""}`]
+      ? ["指令輸入", `指令卡按鈕：前進、後退、左轉、右轉、拾取、卸載${editorHas("loop") ? "、迴圈 ×2（迴圈 1＋裡面每個指令 1，結束迴圈不計）" : ""}${editorHas("untangle") ? "、解纏" : ""}，可重複點選；${cmdLimit() === Infinity ? `至少 1 個指令即可 RUN；指令數量不設上限（超過 ${LONG_PROGRAM} 個提醒一次、RUN 自動加快，可按「停止執行」）` : `每回合 1～${cmdLimit()} 個指令單位即可 RUN（失敗的指令也佔額度；刪除後可重新加入；調整順序不佔額度）`}${LEVEL.current ? `；「等待一回合」保留程式不執行，${hasWeather() ? "只有洋流和風推動小船和海廢" : "只有洋流推動"}，算 1 回合` : ""}`]
       : ["牌庫", Object.entries(LEVEL.deck || DECK_RECIPE).map(([k, n]) => `${ACTION_LABEL[k]}×${n}`).join("、") + `，共 ${Object.values(LEVEL.deck || DECK_RECIPE).reduce((a, b) => a + b, 0)} 張；${LEVEL.openingGuarantee === false ? "不做第一手保底" : "第一手保底"}`],
     ...(LEVEL.deck && LEVEL.deck.loop ? [["迴圈規則", `只能包前進／後退／左轉／右轉，不可放拾取、卸載或另一個迴圈；包住的序列重複 ${LOOP_TIMES} 次${LEVEL.requireLoop ? "；任務的「成功使用迴圈」只算合格迴圈：至少 2 個移動指令、兩輪都沒有被擋或重大錯誤、結束時小船位置改變" : ""}`]] : []),
     ...(LEVEL.currentSeq ? [["洋流預報", `依序循環：${LEVEL.currentSeq.map((c, i) => `第 ${i + 1} 回合 ${c.label}`).join("→")}；畫面同時顯示本回合與下一回合`]] : []),
-    ...(LEVEL.shipDrift ? [["小船漂移", "回合結束時，小船和海廢被同一股洋流同時推 1 格（都依回合開始前的位置計算）；小船不跨邊界，遇到邊緣、礁石、處理區或沒有移走的海廢就停在原格；小船移走後，後面的海廢可以跟進空出的格子"]] : []),
+    ...(LEVEL.shipDrift ? [["小船漂移", hasWeather()
+      ? "回合結束時，小船和海廢先被洋流、再被風同時推動（洋流 1 格；弱風 1 格；強風 2 格，每一格是獨立的一段，都依這一段開始前的位置計算）。小船不跨邊界，遇到邊緣、礁石、處理區或沒有移走的海廢就停在原格（強風第二格受阻時停在第一格）；漂移不改變船頭方向；環境阻擋不算重大錯誤。洋流與風造成的礁石阻擋分開記錄"
+      : "回合結束時，小船和海廢被同一股洋流同時推 1 格（都依回合開始前的位置計算）；小船不跨邊界，遇到邊緣、礁石、處理區或沒有移走的海廢就停在原格；小船移走後，後面的海廢可以跟進空出的格子"]] : []),
     ...(LEVEL.current ? [["洋流", `${LEVEL.currentSeq ? "每回合方向依預報" : LEVEL.current.label}；每回合結束（${isBtnMode() ? "RUN 或等待一回合" : "RUN 或換牌"}）海上的海廢同步漂 1 格，超出邊界從另一側出現`],
       ["阻擋", "礁石、船、處理區、已滿的聚集 → 留在原格"], ["聚集上限", `${LEVEL.stackLimit || 2} 個（拾取時整個聚集一起撿）`]] : []),
     ...((LEVEL.wind || LEVEL.weatherSeq) ? [["風／天氣", "回合開始前顯示預報；回合結束固定先洋流、再風；霧只影響能見度，不改變實際位置規則"]] : []),
@@ -2491,14 +2500,14 @@ const TOUR_STEPS_BTN_CALM = [
   TOUR_STEPS_BTN[3],
   { sel: "#btn-run",   title: "RUN", text: "準備好了就按 RUN！程式全部執行完，算 1 回合。<br>結果和你想的不一樣，就修正程式再試一次。" },
 ];
-// 階段 4.5B-6：Level 3（有風）的按鈕版操作說明：小船不會被洋流或風推動；回合結束時海廢先被洋流、再被風推
+// 階段 4.5B-6：Level 3（有風）的按鈕版操作說明。Stage 4.5C-2：小船和海廢一起先被洋流、再被風推
 const TOUR_STEPS_BTN_WEATHER = [
   { sel: ".b-mission", title: "任務與環境預報", text: "先看看這一關要完成什麼。<br>這裡也會顯示<b>下一回合</b>的洋流、風和霧。" },
-  { sel: ".mapcard",   title: "海洋地圖", text: "地圖上有小船、海廢、礁石與處理區。<br>小船只能透過指令行動；每回合結束時，海廢會先被<b>洋流</b>推，再被<b>風</b>推，<b>小船不會被推動</b>。" },
+  { sel: ".mapcard",   title: "海洋地圖", text: "地圖上有小船、海廢、礁石與處理區。<br>每回合結束時，<b>小船和海廢</b>會先被<b>洋流</b>推，再被<b>風</b>推；小船遇到障礙物會停住，船頭方向不變。" },
   TOUR_STEPS_BTN[2],
   TOUR_STEPS_BTN[3],
   { sel: "#btn-run",   title: "RUN", text: "準備好了就按 RUN！程式全部執行完，洋流和風各推動海廢一次，算 1 回合。<br>結果和你想的不一樣，就修正程式再試一次。" },
-  { sel: "#btn-wait",  title: "等待一回合", text: "想讓環境先變化一下？可以「等待一回合」。<br>程式會保留、不執行，只有洋流和風推動海廢，也算 1 回合。" },
+  { sel: "#btn-wait",  title: "等待一回合", text: "想讓環境先變化一下？可以「等待一回合」。<br>程式會保留、不執行，只有洋流和風推動小船和海廢，也算 1 回合。" },
 ];
 /** 有迴圈的關卡：在「程式排列區」那一步補上迴圈怎麼算 */
 const withLoopNote = steps => steps.map(st => st === TOUR_STEPS_BTN[3] && editorHas("loop") ? { ...st, text: st.text.replace("</b><br>", `</b><br>${LOOP_UNIT_NOTE}<br>`) } : st);

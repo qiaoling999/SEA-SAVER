@@ -268,28 +268,29 @@ completeText: "2 個可回收海廢、2 個一般垃圾都分類正確，而且�
   },
 
   // ===== Level 3：風與能見度 =====
+  // Stage 4.5C-2：shipDrift:true → 小船和海廢一起被洋流與風推動（共用 Level 2 的同步漂移計算；強風每一格一個階段）。
   // Stage 4.5C-1：bonusPrediction 取代舊的 requirePredictionMatch／requireFogPredictionMatch。
   //   預判只是「額外挑戰」（"env"：任何一次答對；"fog"：霧天答對一次），不是通關條件；isLevelGoalMet() 不讀它。
   "3-1": {
     inputMode: "buttons", cmdLimit: 5, editor: { loop: true },   // 階段 4.4A：改用共用按鈕編輯器（每次 RUN 最多 5 個指令單位）；換牌改為「等待一回合」
-    id:"3-1", name:"Level 3-1", theme:"current", ship:{x:4,y:8,dir:"up"},
+    id:"3-1", name:"Level 3-1", theme:"current", shipDrift:true, ship:{x:4,y:8,dir:"up"},
     wastes:[[5,5,"bottle"],[2,5,"bottle"],[7,6,"bottle"],[3,4,"cup"],[6,3,"cup"],[1,7,"plastic","clean"]],
     reefs:[[3,3],[6,5],[8,4],[5,2]], zoneA:[7,1], zoneB:[2,1], zoneNames:{A:"A 回收區",B:"B 垃圾區"},
     wasteWord:"海廢", tutorial:false, current:{dir:"right",label:"→ 往右（東）"}, stackLimit:2, cargoCapacity:4,
     wind:{dir:"up",strength:1,label:"↑ 往上・弱風（1 格）"},
     prediction:"wasteAfter", predTrigger:"currentEvent", predInline:true, predLockFirst:true, bonusPrediction:"env",
     tutorialPredictions:[{waste:0,event:"wind"}],
-    rules:["回合結束時，海廢會先受洋流影響，再受到風影響。","本關風向固定往上，弱風會再推動 1 格。","小船不受風吹動，只靠指令移動。","RUN 前先看環境資訊再預判。"],
+    rules:["回合結束時，小船和海廢會先受洋流影響，再受到風影響。","本關風向固定往上，弱風會再推動 1 格。","小船遇到障礙物會停住；漂移不會改變船頭方向。","RUN 前先看環境資訊再預判。"],
     rulesMore:[["💨 風的順序","先洋流，再風；兩段會分開顯示。"],["🧠 預判","想一想兩段環境影響後，預判目標最後會在哪一格。"]],
-    rulesFull:["洋流更新完成後，再依風向移動海上的海廢。","Level 3-1 固定弱風：往上 1 格；船不受風影響。"],
-    intro:[{sel:".mapcard",title:"新環境：風",text:"回合結束時，海廢會<b>先受到洋流</b>，再受到<b>風</b>影響。<br>本關是向上的弱風（1 格），小船不會被風吹動。"}],
+    rulesFull:["洋流更新完成後，再依風向移動小船與海上的海廢。","Level 3-1 固定弱風：往上 1 格；小船也會被推動（不跨邊界，遇到礁石、處理區、沒有移走的海廢就停住）。"],
+    intro:[{sel:".mapcard",title:"新環境：風",text:"回合結束時，小船和海廢會<b>先受到洋流</b>，再受到<b>風</b>影響。<br>本關是向上的弱風（1 格）。"}],
     deck:{forward:8,backward:4,turnLeft:5,turnRight:5,loop:3}, openingGuarantee:false,
     goalTotal:5, missionStudent:"正確處理 <b>5 個海廢</b>。",
     completeText:"你已經能同時判斷洋流與風向了！",
   },
   "3-2": {
     inputMode: "buttons", cmdLimit: 5, editor: { loop: true },   // 階段 4.4A：改用共用按鈕編輯器（每次 RUN 最多 5 個指令單位）；換牌改為「等待一回合」
-    id:"3-2", name:"Level 3-2", theme:"current", ship:{x:4,y:8,dir:"up"},
+    id:"3-2", name:"Level 3-2", theme:"current", shipDrift:true, ship:{x:4,y:8,dir:"up"},
     wastes:[[4,5,"bottle"],[1,6,"bottle"],[7,5,"bottle"],[3,3,"cup"],[6,6,"cup"],[8,2,"plastic","clean"],[2,4,"cup"]],
     reefs:[[5,3],[7,4],[3,6],[6,2]], zoneA:[7,1], zoneB:[2,1], zoneNames:{A:"A 回收區",B:"B 垃圾區"},
     wasteWord:"海廢", tutorial:false, current:{dir:"right",label:"→ 往右（東）"}, stackLimit:2, cargoCapacity:4,
@@ -299,7 +300,7 @@ completeText: "2 個可回收海廢、2 個一般垃圾都分類正確，而且�
     ],
     prediction:"wasteAfter", predTrigger:"currentEvent", predInline:true, predLockFirst:true, bonusPrediction:"env",
     tutorialPredictions:[{waste:0,event:"wind"}],
-    rules:["每回合開始前都能看到風力預報。","弱風推 1 格，強風推 2 格。","強風會逐格移動，不會直接跳過障礙。","小船仍然不受風影響。"],
+    rules:["每回合開始前都能看到風力預報。","弱風推 1 格，強風推 2 格。","強風會逐格移動，不會直接跳過障礙。","小船也會被風推動，遇到障礙物就停住。"],
     rulesMore:[["📣 環境預報","風力會依固定順序變化，不是隨機。"],["💨 強風","強風會分兩次各移動 1 格，每一步都會判斷阻擋。"]],
     rulesFull:["本關風力固定依「弱風→強風」循環。","每次回合結束仍是先洋流，再依本回合預報執行 1 或 2 格的風移動。"],
     intro:[{sel:".current-banner",title:"風力也會改變",text:"弱風會推 <b>1 格</b>，強風會推 <b>2 格</b>。<br>先看本回合預報，再安排你的程式。"}],
@@ -309,7 +310,7 @@ completeText: "2 個可回收海廢、2 個一般垃圾都分類正確，而且�
   },
   "3-3": {
     inputMode: "buttons", cmdLimit: 5, editor: { loop: true },   // 階段 4.4A：改用共用按鈕編輯器（每次 RUN 最多 5 個指令單位）；換牌改為「等待一回合」
-    id:"3-3", name:"Level 3-3", theme:"current", ship:{x:4,y:8,dir:"up"},
+    id:"3-3", name:"Level 3-3", theme:"current", shipDrift:true, ship:{x:4,y:8,dir:"up"},
     wastes:[[5,5,"bottle"],[2,4,"bottle"],[8,6,"bottle"],[3,3,"cup"],[6,6,"cup"],[1,7,"plastic","clean"],[7,3,"cup"]],
     reefs:[[4,3],[6,4],[3,6],[8,5]], zoneA:[7,1], zoneB:[2,1], zoneNames:{A:"A 回收區",B:"B 垃圾區"},
     wasteWord:"海廢", tutorial:false, current:{dir:"right",label:"→ 往右（東）"}, stackLimit:2, cargoCapacity:4,
@@ -331,7 +332,7 @@ completeText: "2 個可回收海廢、2 個一般垃圾都分類正確，而且�
   },
   "3-4": {
     inputMode: "buttons", cmdLimit: 5, editor: { loop: true, untangle: true },   // 階段 4.4A：改用共用按鈕編輯器（每次 RUN 最多 5 個指令單位）；換牌改為「等待一回合」
-    id:"3-4", name:"Level 3-4", theme:"current", ship:{x:4,y:8,dir:"up"},
+    id:"3-4", name:"Level 3-4", theme:"current", shipDrift:true, ship:{x:4,y:8,dir:"up"},
     wastes:[[3,4,"plastic","clean"],[6,6,"plastic","clean"],[8,3,"bottle"],[2,5,"bottle"],[5,5,"bottle"],[1,3,"cup"],[4,6,"cup"],[7,7,"cup"]],
     reefs:[[4,3],[7,4],[3,6],[7,6],[5,2],[8,5]], zoneA:[7,1], zoneB:[2,1], zoneNames:{A:"A 回收區",B:"B 垃圾區"},
     wasteWord:"海廢", tutorial:false, current:{dir:"right",label:"→ 往右（東）"}, stackLimit:2, cargoCapacity:4,
@@ -352,7 +353,7 @@ completeText: "2 個可回收海廢、2 個一般垃圾都分類正確，而且�
   },
   "3-5": {
     inputMode: "buttons", cmdLimit: 5, editor: { loop: true, untangle: true },   // 階段 4.4A：改用共用按鈕編輯器（每次 RUN 最多 5 個指令單位）；換牌改為「等待一回合」
-    id:"3-5", name:"Level 3-5", theme:"current", ship:{x:4,y:8,dir:"up"},
+    id:"3-5", name:"Level 3-5", theme:"current", shipDrift:true, ship:{x:4,y:8,dir:"up"},
     wastes:[[2,4,"plastic","clean"],[6,6,"plastic","clean"],[8,3,"bottle"],[3,5,"bottle"],[5,4,"bottle"],[1,3,"cup"],[4,6,"cup"],[7,7,"cup"],[5,7,"cup"]],
     reefs:[[4,3],[7,4],[3,6],[7,6],[5,2],[8,5]], zoneA:[7,1], zoneB:[2,1], zoneNames:{A:"A 回收區",B:"B 垃圾區"},
     wasteWord:"海廢", tutorial:false, current:{dir:"right",label:"→ 往右（東）"}, stackLimit:2, cargoCapacity:4,

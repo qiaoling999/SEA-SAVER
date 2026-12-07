@@ -14,8 +14,9 @@ const fails = []; let checks = 0; const notes = {};
 const ok = (cond, msg) => { checks++; if (!cond) { fails.push(msg); console.log("  ✗ " + msg); } };
 const J = v => JSON.stringify(v);
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-const ROUTES = { "3-1": "l3b-3-1-route", "3-2": "l3b-3-2-route", "3-3": "l3b-3-3-route", "3-4": "l3b-3-4-route", "3-5": "l3b-3-5-route" };
-const route = lv => JSON.parse(fs.readFileSync(path.join(here, "baseline", ROUTES[lv] + ".json"), "utf8")).turns.map(t => t.action);
+// Stage 4.5C-2：Level 3 路線改由共用模組提供（小船漂移後的新路線；正式基準檔在使用者驗收前仍是舊路線）
+import { L3_ROUTES } from "./lib/l3-routes.mjs";
+const route = lv => L3_ROUTES[lv].map(r => r.length ? { run: r } : { wait: true });
 
 async function open(level, { vp = { width: 1366, height: 768 }, mobile = false, tutorials = false, unlockAll = true } = {}) {
   const ctx = await browser.newContext({ viewport: vp, ...(mobile ? { isMobile: true, hasTouch: true, deviceScaleFactor: 2 } : {}) });

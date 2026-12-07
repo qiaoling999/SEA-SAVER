@@ -117,7 +117,8 @@ CHROME_PATH=/usr/bin/google-chrome node run.mjs            # 規則、基準、�
 CHROME_PATH=/usr/bin/google-chrome node level1-check.mjs   # Level 1 按鈕模式與迴圈
 CHROME_PATH=/usr/bin/google-chrome node level3-check.mjs   # Level 3 按鈕模式與預判
 CHROME_PATH=/usr/bin/google-chrome node editor-check.mjs   # 共用按鈕編輯器
-CHROME_PATH=/usr/bin/google-chrome node anim-sync.mjs      # Level 2 洋流動畫同步（結果：通過／失敗（結束碼 1）／無法判斷（結束碼 2，取樣間隔異常、重新取樣後仍不足，不算通過））
+CHROME_PATH=/usr/bin/google-chrome node anim-sync.mjs      # Level 2、3 環境動畫同步與背景方向（結果：通過／失敗（結束碼 1）／無法判斷（結束碼 2，取樣間隔異常、重新取樣後仍不足，不算通過））
+node env-check.mjs                                         # Stage 4.5C-2：Level 3 小船漂移的碰撞規則（不用瀏覽器；直接執行遊戲引擎原檔）
 CHROME_PATH=/usr/bin/google-chrome node anim-classify-check.mjs   # anim-sync 三種判定的單元檢查
 CHROME_PATH=/usr/bin/google-chrome node layout-check.mjs   # 版面（五種尺寸）
 CHROME_PATH=/usr/bin/google-chrome node tutorial-check.mjs # 新手教學
@@ -137,3 +138,9 @@ CHROME_PATH=/usr/bin/google-chrome node playthrough.mjs --width 1366   # 依序�
 `layout-check.mjs` 在 1440×900、1366×768、1024×768、820×1180、390×844（學生與教師模式）檢查：沒有水平溢出；欄字母、列號與格子中心偏差 ≤ 2px；小船與海廢在格子中心；預報的回合數與方向完整、沒有被截斷；1366 寬以上地圖 ≥ 420px，且地圖、指令卡、程式區、RUN 不用捲動就看得到；第六張提示出現且不遮住指令卡、程式裡的卡片、工具列、RUN、等待一回合；拾取失敗暫停時「繼續執行」「停止執行」與原因都看得到、標題顯示「暫停中・」、桌機不捲動，按繼續之後到回合結束地圖完全不移動；切回 Level 1-1 版面還原。截圖存在 `results/layout-*.png`。
 
 階段 3.2 把 Level 2 的預報文字改短（「往右（東）」→「→ 東」），所以 Level 2 基準裡的預報文字一起更新；已確認基準的其他內容（船、海廢、貨艙、每一步、統計）完全沒有變動。
+
+## Stage 4.5C-2：研究工具（不在固定回歸中）
+
+- `lib/headless-engine.mjs`：在 Node 載入 `js/levels.js`、`js/engine.js` 原檔（加上 `script.js` 裡引擎需要的資料），不用瀏覽器就能執行遊戲規則。
+- `l3-route-search.mjs`：Level 3 的有限路線搜尋（束搜尋）。找到的路線放在 `lib/l3-routes.mjs`，由 `run.mjs`、`completion-check.mjs`、`playthrough.mjs`、`tutorial-check.mjs` 共用。找到的不是最少回合；找不到也不代表無解。
+- `l3-untangle-search.mjs`：3-4、3-5「必須解纏」會不會無法補救（刻意朝「還沒解纏就把塑膠袋清光」搜尋）。

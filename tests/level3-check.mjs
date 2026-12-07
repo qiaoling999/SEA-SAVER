@@ -77,7 +77,7 @@ for (const lv of ["3-1", "3-2", "3-3"]) {
   await ctx.close();
 }
 
-// ── 4. 等待一回合（取代換牌）：程式保留、環境推進、小船不動 ──
+// ── 4. 等待一回合（取代換牌）：程式保留、環境推進。Stage 4.5C-2：小船也被洋流與風推動（舊預期：小船不動）──
 console.log("4. 等待一回合");
 {
   const { ctx, pg } = await open("3-2");
@@ -85,12 +85,12 @@ console.log("4. 等待一回合");
   const before = await pg.evaluate(() => ({ ship: cellName(state.ship.x, state.ship.y) + state.ship.dir, wastes: state.bottles.map(w => cellName(w[0], w[1])).join(","), turns: state.turns }));
   await pg.click("#btn-wait");
   const desc = await pg.evaluate(() => document.getElementById("wait-desc").textContent);
-  ok(/洋流和風/.test(desc) && /小船不會被吹動/.test(desc), `確認視窗說明洋流和風、小船不會被吹動：${desc}`);
+  ok(/洋流和風/.test(desc) && /推動小船和海廢/.test(desc) && !/小船不會/.test(desc), `確認視窗說明洋流和風會推動小船和海廢：${desc}`);
   await pg.click("#wait-ok");
   await pg.waitForFunction(() => !running, null, { timeout: 20000 });
   const after = await pg.evaluate(() => ({ ship: cellName(state.ship.x, state.ship.y) + state.ship.dir, wastes: state.bottles.map(w => cellName(w[0], w[1])).join(","), turns: state.turns, waits: state.waitCount, spec: __T.programSpec(), hint: document.getElementById("hint-msg").textContent }));
   ok(after.turns === before.turns + 1 && after.waits === 1, "算 1 回合、等待次數 +1");
-  ok(after.ship === before.ship, `小船不動：${after.ship}`);
+  ok(before.ship === "D8up" && after.ship === "E7up", `小船被洋流（→）推到 E8、再被弱風（↑）推到 E7，船頭仍朝上：${before.ship} → ${after.ship}`);
   ok(after.wastes !== before.wastes, `海廢被洋流和風推動：${before.wastes} → ${after.wastes}`);
   ok(J(after.spec) === J(["turnLeft", "pickup"]), "程式保留，沒有執行");
   ok(/洋流和風已更新/.test(after.hint), "結果欄說明洋流和風已更新");

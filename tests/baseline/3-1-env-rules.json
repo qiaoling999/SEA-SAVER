@@ -30,7 +30,7 @@
    },
    "outcome": {
     "turn": 1,
-    "ship": "D8:left",
+    "ship": "E7:left",
     "shipSnagged": false,
     "bottles": [
      [
@@ -139,7 +139,7 @@
    },
    "outcome": {
     "turn": 2,
-    "ship": "H8:right",
+    "ship": "H7:right",
     "shipSnagged": false,
     "bottles": [
      [
@@ -254,7 +254,7 @@
    },
    "outcome": {
     "turn": 3,
-    "ship": "F6:up",
+    "ship": "G5:up",
     "shipSnagged": false,
     "bottles": [
      [
@@ -329,7 +329,7 @@
    "waited": true,
    "outcome": {
     "turn": 4,
-    "ship": "F6:up",
+    "ship": "H5:up",
     "shipSnagged": false,
     "bottles": [
      [
@@ -437,7 +437,7 @@
    },
    "outcome": {
     "turn": 5,
-    "ship": "D3:up",
+    "ship": "E3:up",
     "shipSnagged": false,
     "bottles": [
      [
@@ -533,7 +533,7 @@
    },
    "outcome": {
     "turn": 6,
-    "ship": "D3:down",
+    "ship": "F2:down",
     "shipSnagged": false,
     "bottles": [
      [
