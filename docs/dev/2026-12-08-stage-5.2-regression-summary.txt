@@ -1,0 +1,28 @@
+env rc=0 0s 檢查 46 項，全部通過 結果：全部通過 
+loop rc=0 0s 檢查 32 項，全部通過 結果：全部通過 
+stage5 rc=0 85s 檢查 65 項，全部通過 結果：全部通過 
+editor rc=0 18s 檢查 57 項，全部通過 結果：全部通過 
+level1 rc=0 45s 檢查 97 項，全部通過 結果：全部通過 
+level3 rc=0 106s 檢查 112 項，全部通過 結果：全部通過 
+completion rc=0 454s 檢查 182 項，全部通過 結果：全部通過 
+text rc=0 186s 
+animclass rc=0 1s 檢查 10 項，全部通過 
+animsync rc=0 637s 結果：全部通過（所有物件同一批開始、同時結束、無瞬移、預判＝實際） 
+run rc=0 201s 結果：全部通過 
+--- 第二輪（info 卡改嵌入結果欄下方後）
+stage5b rc=0 88s 檢查 65 項，全部通過 結果：全部通過 
+play1440 rc=0 592s 問題 0 項 
+play1366 rc=0 579s 問題 0 項 
+play1024 rc=0 578s 問題 0 項 
+play820 rc=0 645s 問題 0 項 
+play390 rc=0 646s 問題 0 項 
+layout rc=0 1133s 結果：全部通過 
+tutorial rc=1 1221s 檢查 676 項，失敗 1 項 結果：失敗 
+ALLDONE
+--- 第三輪（海洋情報卡在桌面改浮動、≤860 嵌入）
+stage5c rc=0 84s 檢查 65 項，全部通過 結果：全部通過 
+tutorial3 rc=0 1217s 檢查 676 項，全部通過 結果：全部通過 
+play1366c rc=0 577s 問題 0 項 
+play390c rc=0 646s 問題 0 項 
+layout3 rc=0 1132s 結果：全部通過 
+ALLDONE3

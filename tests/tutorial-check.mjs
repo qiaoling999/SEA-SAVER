@@ -1098,7 +1098,7 @@ console.log("28. 迴圈教學與情境提示的文案");
 {
   const { ctx, pg } = await open("1-4", { guide: true, tips: true });
   const T = await pg.evaluate(() => SeaTutorial.guideTexts("guide-1-4"));
-  const tips = (await pg.evaluate(() => SeaTutorial.tipTexts())).filter(x => !x.id.startsWith("tip-l2") && !x.id.startsWith("tip-l3") && !x.id.startsWith("tip-err"));   // 4.5B-4／4.5B-5B：Level 2、3 的提示在第 37、47 節檢查；4.5B-7 錯誤引導在第 66 節
+  const tips = (await pg.evaluate(() => SeaTutorial.tipTexts())).filter(x => !x.id.startsWith("tip-l2") && !x.id.startsWith("tip-l3") && !x.id.startsWith("tip-err") && !x.id.startsWith("info-"));   // Stage 5.1：海洋情報在 stage5-check 檢查   // 4.5B-4／4.5B-5B：Level 2、3 的提示在第 37、47 節檢查；4.5B-7 錯誤引導在第 66 節
   const all = [...T.flatMap(t => [t.title, t.text, ...t.variants, t.wait, t.ok]), ...tips.flatMap(t => [t.title, t.text])].filter(Boolean).map(x => x.replace(/<[^>]+>/g, ""));
   const CMD = "(前進|後退|左轉|右轉|拾取|卸載|解纏)";
   const leaks = all.filter(t => /[A-H]\s?[1-8](?![0-9])/.test(t) || /第\s*\d+\s*回合/.test(t) || new RegExp(`${CMD}\\s*(→|➜|>|，?再|然後|接著)\\s*${CMD}`).test(t)
@@ -1263,7 +1263,7 @@ console.log("32. 等待一回合（L2-wait、L2-wait2）");
   ok(s2.current === "tip-l2-wait2" && tx.includes("等待也會用掉一回合") && !/一定|比較快|更省/.test(tx), `第一次等待後：出現「等待之後」，不暗示等待一定比較好 ${J(tx)}`);
   ok(await okLabel(pg) === "繼續探索", "C-4：等待之後按鈕是「繼續探索」");
   await ok1(pg); await doWait(pg);
-  ok(!(await snap(pg)).visible, "再等待：不再出現");
+  { const s3 = await snap(pg); ok(s3.current !== "tip-l2-wait2" && (!s3.visible || String(s3.current).startsWith("info-")), `再等待：「等待之後」不再出現（Stage 5.1 起可能接著出現海洋情報：${s3.current}）`); }
   ok(errs.length === 0, `沒有頁面錯誤 ${errs.join(" ")}`);
   await ctx.close();
 }
@@ -1556,7 +1556,7 @@ console.log("41. 霧：第一次真正起霧時出現；延後時重新確認");
   const tx = await coachText(pg);
   ok(tx.includes("沒有消失") && tx.includes("上一回合") && tx.includes("可能被推到哪裡"), `文案 ${J(tx)}`);
   await ok1(pg); await doWait(pg);
-  ok(!(await pg.evaluate(() => displayEnvironment().fog)) && !(await snap(pg)).visible, "放晴：不再出現");
+  { const s4 = await snap(pg); ok(!(await pg.evaluate(() => displayEnvironment().fog)) && s4.current !== "tip-l3-fog" && (!s4.visible || String(s4.current).startsWith("info-")), `放晴：「霧來了」不再出現（Stage 5.1 起可能接著出現海洋情報：${s4.current}）`); }
   ok(errs.length === 0, `沒有頁面錯誤 ${errs.join(" ")}`);
   await ctx.close();
 }

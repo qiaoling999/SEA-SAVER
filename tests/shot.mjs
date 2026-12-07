@@ -12,6 +12,7 @@ const pg = await b.newPage({ viewport: { width: +w, height: +h } });
 const errs = []; pg.on("pageerror", e => errs.push(e.message));
 await pg.goto(`http://127.0.0.1:${srv.address().port}/index.html${extra}`);
 await pg.waitForTimeout(400);
+if (scene !== "home") await pg.evaluate(() => { const a = document.getElementById("sound-ask-off"); if (a) a.click(); });
 if (scene !== "home") {
   if (scene.includes("teacher")) await pg.evaluate(() => { document.body.dataset.mode = "teacher"; refreshLevelOptions(); });
   else await pg.evaluate(id => { for (const x of LEVEL_ORDER) { unlockedLevelIds.add(x); if (x === id) break; } refreshLevelOptions(); }, level);

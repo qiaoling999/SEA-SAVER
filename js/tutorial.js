@@ -782,7 +782,7 @@
   })));
   // Stage 5.1：海洋情報排在所有教學提示之後：同一次回合結束已有其他提示（含錯誤引導）時讓位
   // 錯誤引導想出現時（errWanted），海洋情報也讓位
-  if (TIPS_ON) TUTORIALS.push(...INFO_CARDS.map(c => Object.assign({ errYield: true, builtin: true, info: true, reviewSeenOnly: true, on: ["runEnd", "waitEnd"], anchor: ".mapcard", tag: "🌊 海洋情報", ok: "繼續探索" }, c)));
+  if (TIPS_ON) TUTORIALS.push(...INFO_CARDS.map(c => Object.assign({ errYield: true, builtin: true, info: true, reviewSeenOnly: true, on: ["runEnd", "waitEnd"], anchor: "#hint", tag: "🌊 海洋情報", ok: "繼續探索" }, c)));
 
   // ----- 排隊與顯示時機 -----
   function flushSoon() { setTimeout(flush, 0); }
