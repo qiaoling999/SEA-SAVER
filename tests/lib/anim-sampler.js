@@ -25,7 +25,11 @@
     const board = document.getElementById("board");
     const flowing = board && board.classList.contains("flowing");
     if (flowing && !P.cur) P.cur = { tag: P.tag, flow: P.lastFlow, calls0: (P.pending = []), t0: performance.now(), frames: [], calls: P.pending, turn: typeof playingTurn === "function" ? playingTurn() : null, dir: (() => { try { return currentForTurn(playingTurn()).dir; } catch (e) { return "?"; } })() };
-    if (P.cur) P.cur.frames.push({ t: performance.now(), m: snap() });
+    // 4.5B-8：測試用的「模擬掉影格」（只有 anim-sync --simulate-drop 會設定；正常測試不會跳過任何影格）
+    const D = window.__ANIM_DROP_TEST, now = performance.now();
+    const base = P.cur && P.cur.calls.length ? Math.min(...P.cur.calls.map(c => c.t)) : null;   // 以第一個動畫呼叫為起點（跨邊界在 700ms 的中點換位置）
+    const dropNow = !!(D && base != null && (now - base) >= D.from && (now - base) <= D.to);
+    if (P.cur && !dropNow) P.cur.frames.push({ t: now, m: snap() });
     if (!flowing && P.cur) { P.phases.push(P.cur); P.cur = null; }
     requestAnimationFrame(loop);
   };
@@ -49,6 +53,17 @@
       return f;
     };
   });
+  /** 4.5B-8：相鄰兩個取樣影格的判定（判斷標準與原本相同：移動 > 0.3 格、兩個影格的不透明度都 > 0.05）
+   *  - 取樣間隔正常（≤ 正常間隔的 1.5 倍）→ 確認是看得見的瞬移（FAIL）
+   *  - 取樣間隔異常（> 1.5 倍）→ 資料不足、無法判斷（INCONCLUSIVE）：間隔太長時，正常移動一格的海廢也會超過 0.3 格，
+   *    分不出是瞬移還是正常移動；由 anim-sync.mjs 用同一個情境重新取樣，真正的瞬移在正常取樣中仍會判為 FAIL
+   *  回傳 "ok"／"jump"／"unsure" */
+  const classify = window.__animClassify = (a, b, gap, medGap, cell) => {
+    const dp = Math.hypot(b.x - a.x, b.y - a.y);
+    if (!(dp > cell * .3 && b.op > .05 && a.op > .05)) return "ok";
+    if (gap > medGap * 1.5) return "unsure";
+    return "jump";
+  };
   P.report = () => P.phases.map(ph => {
     const T0 = ph.calls.length ? Math.min(...ph.calls.map(c => c.t)) : ph.t0;
     const ids = new Set(); ph.frames.forEach(f => f.m && Object.keys(f.m).forEach(k => k !== "__page" && ids.add(k)));
@@ -56,15 +71,21 @@
     const pg = ph.frames.filter(f => f.m && f.m.__page).map(f => f.m.__page);
     let pageJump = 0; for (let i = 1; i < pg.length; i++) pageJump = Math.max(pageJump, Math.round(Math.hypot(pg[i].x - pg[i - 1].x, pg[i].y - pg[i - 1].y)));
     const cell = (() => { const c = document.querySelectorAll("#board .cell"); return c.length > 1 ? c[1].getBoundingClientRect().left - c[0].getBoundingClientRect().left : 60; })();
+    // 這一段洋流動畫的正常取樣間隔（中位數）
+    const gaps = []; for (let i = 1; i < ph.frames.length; i++) gaps.push(ph.frames[i].t - ph.frames[i - 1].t);
+    const medGap = gaps.length ? gaps.slice().sort((x, y) => x - y)[Math.floor(gaps.length / 2)] : 16.7;
     const objs = [...ids].map(id => {
       const fr = ph.frames.filter(f => f.m && f.m[id]).map(f => ({ t: f.t, ...f.m[id] }));
-      const p0 = fr[0]; let start = null, end = null, jumps = [];
+      const p0 = fr[0]; let start = null, end = null, jumps = [], unsure = [];
       for (let i = 1; i < fr.length; i++) {
         const d0 = Math.hypot(fr[i].x - p0.x, fr[i].y - p0.y), dp = Math.hypot(fr[i].x - fr[i - 1].x, fr[i].y - fr[i - 1].y);
         const dop = Math.abs(fr[i].op - fr[i - 1].op);
         if (start == null && (d0 > 1 || Math.abs(fr[i].op - p0.op) > .03)) start = fr[i - 1].t;
         if (dp > 1 || dop > .03) end = fr[i].t;
-        if (dp > cell * .3 && fr[i].op > .05 && fr[i - 1].op > .05) jumps.push(`${Math.round(fr[i].t - T0)}ms 瞬移 ${Math.round(dp)}px`);
+        const gap = fr[i].t - fr[i - 1].t, cls = classify(fr[i - 1], fr[i], gap, medGap, cell);
+        if (cls === "jump") jumps.push(`${Math.round(fr[i].t - T0)}ms 瞬移 ${Math.round(dp)}px（取樣間隔 ${Math.round(gap)}ms，不透明度 ${fr[i - 1].op.toFixed(2)}→${fr[i].op.toFixed(2)}）`);
+        else if (cls === "unsure") unsure.push({ t: Math.round(fr[i].t - T0), gap: Math.round(gap), medGap: Math.round(medGap * 10) / 10, dp: Math.round(dp),
+          from: { x: Math.round(fr[i - 1].x), y: Math.round(fr[i - 1].y), op: +fr[i - 1].op.toFixed(2) }, to: { x: Math.round(fr[i].x), y: Math.round(fr[i].y), op: +fr[i].op.toFixed(2) } });
       }
       const myc = ph.calls.filter(c => c.who === id);
       const calls = myc.map(c => `${Math.round(c.t - T0)}+${c.dur}→${c.fin == null ? "?" : Math.round(c.fin - T0)}`);
@@ -72,7 +93,7 @@
       const lastCall = ph.calls.filter(c => c.who === id).reduce((m, c) => Math.max(m, c.t + c.dur), T0);
       const atEnd = fr.filter(f => f.t <= lastCall + 17).pop() || p0;
       const late = Math.round(Math.hypot(final.x - atEnd.x, final.y - atEnd.y) * 10) / 10;
-      return { who: id, kind: p0.kind, callStart: myc.length ? Math.round(Math.min(...myc.map(c => c.t)) - T0) : null, callEnd: myc.length ? Math.round(Math.max(...myc.map(c => c.fin || 0)) - T0) : null, durs: myc.map(c => c.dur), jumps: jumps.length, start: start == null ? null : Math.round(start - T0), end: end == null ? null : Math.round(end - T0),
+      return { who: id, kind: p0.kind, callStart: myc.length ? Math.round(Math.min(...myc.map(c => c.t)) - T0) : null, callEnd: myc.length ? Math.round(Math.max(...myc.map(c => c.fin || 0)) - T0) : null, durs: myc.map(c => c.dur), jumps: jumps.length, jumpNotes: jumps, unsure, start: start == null ? null : Math.round(start - T0), end: end == null ? null : Math.round(end - T0),
         late, note: `結束後再位移 ${late}px 動畫呼叫[${calls.join(",")}] 位移 ${Math.round(Math.hypot(final.x - p0.x, final.y - p0.y))}px ${jumps.join(" ")}` };
     });
     const cs = ph.calls.filter(c => c.who !== "?").map(c => c.t);

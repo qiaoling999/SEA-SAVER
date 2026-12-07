@@ -271,7 +271,8 @@ console.log("6. 教師控制");
   await pg.click("#more-btn"); await pg.click("#menu-review"); await pg.click('#tut-review [data-tut="t-t"]'); await pg.waitForTimeout(60);
   ok((await snap(pg)).current === "t-t", "關閉自動提示時，仍可從教學回顧手動觀看"); await pg.click("#coach-ok");
   await pg.click("#more-btn"); await pg.click("#menu-tut-toggle"); await pg.evaluate(() => setMenu(false));
-  await pg.evaluate(() => SeaTutorial.emit("testT")); await pg.waitForTimeout(60);
+  // 4.5B-8：「不出現」的檢查要等過教學層的下一次檢查（每 300ms），否則來不及出現的卡也會被當成沒出現
+  await pg.evaluate(() => SeaTutorial.emit("testT")); await pg.waitForTimeout(400);
   ok(!(await snap(pg)).visible, "重新開啟後，看過的提示仍不重複");
   await pg.click("#more-btn"); await pg.click("#menu-tut-reset"); await pg.evaluate(() => setMenu(false));
   s = await snap(pg); ok(s.seen.length === 0 && s.guide.status === "idle" && s.guide.step === 1, "重設教學紀錄：看過的提示、1-1 引導狀態清空");
@@ -405,10 +406,10 @@ console.log("10. 1-1 九步教學：自動開始、依實際操作完成");
   await runToEnd(pg); await pg.waitForTimeout(100); s = await snap(pg);
   ok(s.current === "guide-1-1:6" && s.guide.facts.runs === 1 && s.guide.facts.pickupOk, `RUN 結束 → 第 6 步（比較結果，再修改）${J(s.guide.facts)}`);
   ok(s.guide.facts.compareSeen && !s.guide.facts.undoAfterRun && !s.guide.facts.modified, "已看過第 6 步，但還沒有復原、沒有修改（分開記錄）");
-  await ok1(pg); s = await snap(pg); ok(s.current === "guide-1-1:7", "第 6 步按「知道了」就繼續，不強迫復原或再 RUN");
-  ok(await pg.evaluate(() => document.getElementById("coach-ok").textContent === "自己試試看"), "第 7 步按鈕是「自己試試看」");
-  await ok1(pg); await pg.waitForTimeout(80); s = await snap(pg);
-  ok(s.guide.status === "done" && s.current === "guide-1-1:8", `主流程完成；剛才已經撿到寶特瓶 → 接著出現第 8 步（撿到了）${J({ st: s.guide.status, cur: s.current })}`);
+  // 4.5B-8 最終修正：這次 RUN 已經成功拾取 → 第 7 步「小船的右邊是作業側」已經用操作達成，不再顯示（第 7 步照常出現的情況見第 68 節）
+  await ok1(pg); await pg.waitForFunction(() => SeaTutorial.snapshot().current === "guide-1-1:8", null, { timeout: 1500 }).catch(() => {}); s = await snap(pg);
+  ok(s.guide.status === "done" && s.current === "guide-1-1:8", `第 6 步按「知道了」就繼續，不強迫復原或再 RUN；剛才已經撿到寶特瓶 → 主流程完成，接著出現第 8 步（撿到了）${J({ st: s.guide.status, cur: s.current })}`);
+  ok(s.guide.auto.includes(7) && s.guide.completed.includes(7) && !s.seen.includes("guide-1-1:7"), `第 7 步記為「透過操作完成」，沒有記為看過 ${J({ auto: s.guide.auto, seen: s.seen })}`);
   ok(await pg.evaluate(() => document.getElementById("coach-tag").textContent === "🧭 新手教學"), "第 8 步不顯示「x／7」（主流程之後的情境步驟）");
   await ok1(pg); await pg.waitForTimeout(80); s = await snap(pg);
   ok(!s.visible, "第 9 步要等真的卸載成功才出現");
@@ -507,7 +508,9 @@ console.log("14. 教師關閉、重設");
   await pg.click("#more-btn"); await pg.click("#menu-tut-toggle"); await pg.evaluate(() => setMenu(false)); await pg.waitForTimeout(80);
   let s = await snap(pg); ok(!s.visible && s.guide.status === "active", "教師關閉教學：教學卡消失（進度保留）");
   await btn(pg, "forward"); await pg.waitForTimeout(60); ok(!(await snap(pg)).visible, "關閉期間操作也不會跳出教學卡");
-  await pg.click("#more-btn"); await pg.click("#menu-tut-toggle"); await pg.evaluate(() => setMenu(false)); await pg.waitForTimeout(80);
+  await pg.click("#more-btn"); await pg.click("#menu-tut-toggle"); await pg.evaluate(() => setMenu(false));
+  // 4.5B-8：重新開啟時選單還開著，教學卡要等選單關上後的下一次檢查（每 300ms）才出現 → 等它出現（最多 1.5 秒），不用固定 80ms
+  await pg.waitForFunction(() => SeaTutorial.snapshot().visible, null, { timeout: 1500 }).catch(() => {}); await pg.waitForTimeout(60);
   s = await snap(pg); ok(s.current === "guide-1-1:2", "重新開啟：從原本的第 2 步繼續");
   await actBtn(pg, "skip"); await pg.waitForTimeout(60);
   await pg.click("#more-btn"); await pg.click("#menu-tut-reset"); await pg.evaluate(() => setMenu(false));
@@ -578,9 +581,11 @@ for (const [w, h] of SIZES) {
   await check("1"); await ok1(pg); await check("2"); await ok1(pg); await check("3");
   if (SHOTS && w !== 1366) await pg.screenshot({ path: path.join(SHOTS, `4.5b2-step3-${w}.png`) });
   await btn(pg, "forward"); await check("4"); await ok1(pg); await check("5");
-  await pg.evaluate(() => __T.buildProgram(["forward", "turnLeft", "pickup", "turnLeft", "backward"])); await runToEnd(pg); await check("6");
+  // 4.5B-8：第一次 RUN 就成功拾取時第 7 步不再出現（第 68 節）。這裡要檢查第 7 步的版面，所以第一次 RUN 不拾取；第 8 步改在之後真的拾取時檢查
+  await pg.evaluate(() => __T.buildProgram(["forward", "turnLeft", "turnLeft", "backward"])); await runToEnd(pg); await check("6");
   if (SHOTS) await pg.screenshot({ path: path.join(SHOTS, `4.5b2-step6-${w}.png`) });
-  await ok1(pg); await check("7"); await ok1(pg); await check("8");
+  await ok1(pg); await check("7"); await ok1(pg);
+  await pg.evaluate(() => __T.setup({ faceWaste: state.bottles[0].id })); await btn(pg, "pickup"); await runToEnd(pg); await check("8");
   const bad = res.filter(r => r.hits.length || r.hscroll > 0 || r.ringPE !== "none" || !r.cardVis || (r.mode === "floating" && !r.inView));
   ok(bad.length === 0, `1-1 ${w}×${h}：第 1～8 步都沒有蓋住 RUN、結果、預測卡等；提示卡完整在畫面內；沒有橫向捲動 ${bad.length ? J(bad.map(b => ({ s: b.label, hits: b.hits, cv: b.cardVis, hs: b.hscroll }))) : ""}`);
   if (w <= 860) {
@@ -2223,6 +2228,77 @@ console.log("66. 錯誤引導的文案：一個問題、不洩漏路線");
   await ctx.close();
 }
 
+
+console.log("67. 五種寬度：「更多」選單、等待確認、教學回顧完整顯示在畫面內（4.5B-8）");
+for (const [w, h] of SIZES) {
+  const { ctx, pg } = await open("2-1", { tips: true, vp: { width: w, height: h }, mobile: w <= 820 });
+  await openTips(pg, 6); await pg.evaluate(() => scrollTo(0, 0));
+  const inV = sel => pg.evaluate(s => { const b = document.querySelector(s).getBoundingClientRect(); return { l: Math.round(b.left), r: Math.round(b.right), t: Math.round(b.top), b: Math.round(b.bottom), ok: b.left >= 0 && b.right <= innerWidth && b.top >= 0 && b.bottom <= innerHeight }; }, sel);
+  await pg.click("#more-btn"); await pg.waitForTimeout(100); const menu = await inV("#more-menu");
+  await pg.click("#menu-review"); await pg.waitForTimeout(150); const review = await inV("#tut-review .dlg, #tut-review > div"); await pg.click("#tut-review-close"); await pg.waitForTimeout(100);
+  await pg.click("#btn-wait"); await pg.waitForTimeout(150); const wait = await inV("#wait-dlg .dlg, #wait-dlg > div");
+  ok(menu.ok && review.ok && wait.ok, `${w}×${h}：選單、教學回顧、等待確認都在畫面內 ${J({ menu, review, wait })}`);
+  await ctx.close();
+}
+
+console.log("68. 1-1 第一次 RUN 就成功拾取：第 7 步透過操作完成；第 9 步之後不接著出現「小預測」（4.5B-8 最終修正）");
+{
+  const ROUTE11 = JSON.parse(fs.readFileSync(path.join(here, "baseline", "l1b-1-1-route.json"), "utf8")).turns.map(t => t.action);
+  /** 學生的關閉方式：有主要按鈕就按（記錄每一段連續按掉的卡） */
+  const readAll = async pg => { const ids = []; for (let i = 0; i < 8; i++) { await pg.waitForTimeout(140); const s = await snap(pg); if (!s.visible || !(await pg.isVisible("#coach-ok"))) break; ids.push(s.current); await pg.click("#coach-ok"); } return ids; };
+  const play = async (pg, prog) => { for (const c of prog) { await btn(pg, c); await pg.waitForTimeout(40); await readAll(pg); }
+    await pg.evaluate(() => { const p = currentPrediction(); if (p && p.answer == null) __T.answerPrediction(); }); await pg.waitForTimeout(120); await readAll(pg);
+    await runToEnd(pg); await pg.waitForTimeout(250); return readAll(pg); };
+  // A. 第一次 RUN 就成功拾取（已驗證路線的第 1 回合：前進、左轉、拾取…）
+  const { ctx, pg, errs } = await open("1-1", { tips: true, guide: true });
+  await readAll(pg);
+  const after1 = await play(pg, ROUTE11[0].run);
+  const g = (await snap(pg)).guides["guide-1-1"], sA = await snap(pg);
+  ok(await pg.evaluate(() => state.cargo.length > 0), "前提：第一次 RUN 成功拾取了寶特瓶");
+  ok(J(after1) === J(["guide-1-1:6", "guide-1-1:8"]), `RUN 結束：第 6 步「比較結果，再修改」→ 第 8 步「撿到了！」，不出現第 7 步 ${J(after1)}`);
+  ok(g.auto.includes(7) && g.completed.includes(7) && !sA.seen.includes("guide-1-1:7"), `第 7 步記為「透過操作完成」，沒有記為看過 ${J({ auto: g.auto, completed: g.completed, seen: sA.seen })}`);
+  ok(sA.seen.includes("guide-1-1:6") && sA.seen.includes("guide-1-1:8") && !g.auto.includes(6), "第 6、8 步照常顯示並記為看過；第 6 步不是透過操作完成");
+  // 教學回顧：第 7 步仍然可以看到；回顧不改變紀錄
+  const before = J((await snap(pg)).guides["guide-1-1"]), seenB = J((await snap(pg)).seen);
+  await pg.click("#more-btn"); await pg.click("#menu-review"); await pg.click('#tut-review [data-tut="guide-1-1"]'); await pg.waitForTimeout(120);
+  for (let i = 0; i < 6; i++) { await pg.click("#coach-ok"); await pg.waitForTimeout(60); }
+  const rv = await snap(pg), rvText = await coachText(pg);
+  ok(rv.current === "guide-1-1:7" && /右邊是作業側|右邊相鄰格/.test(rvText), `教學回顧仍可以看到第 7 步 ${J({ cur: rv.current })}`);
+  await pg.click("#coach-x"); await pg.waitForTimeout(80);
+  ok(J((await snap(pg)).guides["guide-1-1"]) === before && J((await snap(pg)).seen) === seenB, "回顧第 7 步不改變完成與看過紀錄");
+  // 接著照路線玩完：第 9 步之後不連續出現「小預測」；小預測沒顯示就不算看過
+  const runs = [];
+  for (const act of ROUTE11.slice(1)) { runs.push(await play(pg, act.run)); if (await pg.isVisible("#settle-dlg")) break; }
+  const chain = runs.find(r => r.includes("guide-1-1:9")) || [];
+  const L = await pg.evaluate(() => SeaTutorial.log().filter(e => e.kind === "show").map(e => e.a));
+  const sB = await snap(pg);
+  ok(chain.length > 0 && chain[0] === "guide-1-1:9" && !chain.includes("tip-pred-first"), `第一次成功卸載的回合：只出現第 9 步「送達！」，沒有接著出現小預測 ${J(runs)}`);
+  ok(sB.seen.includes("tip-pred-first") === L.includes("tip-pred-first"), `小預測：真的顯示才記為看過 ${J({ shown: L.includes("tip-pred-first"), seen: sB.seen.includes("tip-pred-first") })}`);
+  ok(runs.every(r => r.filter(x => !x.startsWith("guide-1-1:6") && !x.startsWith("guide-1-1:8")).length <= 1), `每次回合結束（第一次 RUN 的第 6→8 步以外）最多按掉一張 ${J(runs)}`);
+  ok(errs.length === 0, `沒有頁面錯誤 ${errs.join(" ")}`);
+  await ctx.close();
+}
+{
+  // B. 第一次 RUN 沒有成功拾取：第 7 步照原本流程出現
+  const { ctx, pg } = await open("1-1", { tips: true, guide: true });
+  await ok1(pg); await ok1(pg); await btn(pg, "turnLeft"); await pg.waitForTimeout(120); await ok1(pg);
+  await btn(pg, "turnRight"); await answer(pg, "skip"); await runToEnd(pg); await pg.waitForTimeout(300);
+  const a = await snap(pg); await ok1(pg); await pg.waitForTimeout(150); const b = await snap(pg);
+  ok(a.current === "guide-1-1:6" && b.current === "guide-1-1:7" && !b.guides["guide-1-1"].auto.includes(7), `沒有拾取：第 6 步之後照常出現第 7 步 ${J({ a: a.current, b: b.current })}`);
+  ok(await pg.evaluate(() => document.getElementById("coach-ok").textContent === "自己試試看"), "第 7 步按鈕是「自己試試看」（原第 10 節的檢查移到這裡）");
+  await ok1(pg); await pg.waitForTimeout(100);
+  const c = await snap(pg);
+  ok(c.seen.includes("guide-1-1:7") && c.guides["guide-1-1"].completed.includes(7) && !c.guides["guide-1-1"].auto.includes(7), "按「自己試試看」：第 7 步記為看過、完成（不是透過操作完成）");
+  await ctx.close();
+}
+{
+  // C. 跳過教學後：第 7 步不受影響（跳過不會把剩下的步驟記成完成）；第一次拾取仍出現第 8 步
+  const { ctx, pg } = await open("1-1", { tips: true, guide: true });
+  await pg.click("#coach-x"); await pg.waitForTimeout(120);
+  const sk = (await snap(pg)).guides["guide-1-1"];
+  ok(sk.status === "skipped" && !sk.completed.includes(7) && !sk.auto.includes(7), `跳過教學：第 7 步不記為完成 ${J(sk)}`);
+  await ctx.close();
+}
 
 console.log(`\n檢查 ${checks} 項，${fails.length ? `失敗 ${fails.length} 項` : "全部通過"}`);
 console.log(fails.length ? "結果：失敗" : "結果：全部通過");

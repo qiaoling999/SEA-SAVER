@@ -582,9 +582,14 @@ async function uiScenario(page) {
   await step("RUN 後復原找回上一回合程式：5 張，不超過上限", () => tool("undo"), { program: ["turnLeft", "turnRight", "turnLeft", "turnRight", "turnLeft"], count: "本回合指令 5/5 已滿" });
   await step("找回後再點一張 → 仍被擋下", () => card("forward"), { program: ["turnLeft", "turnRight", "turnLeft", "turnRight", "turnLeft"], hintTitle: "本回合指令 5/5 已滿" });
   await step("RUN 後按停止執行 → 後面不執行、回合 +1、洋流只作用 1 次", async () => {
+    // 階段 4.5B-8：測試平常用 20 倍速（每一步約 32ms），電腦忙時「停止執行」常在 RUN 已經跑完後才按到（偶發失敗）。
+    // 這一步改用正常速度執行，讓「執行中按停止」真的發生在執行中；驗收條件（有未執行的指令、提示文字、回合 +1、洋流 1 次）不變。
+    const speed0 = await page.evaluate(() => { const s = window.__TEST_CONFIG.speed; window.__TEST_CONFIG.speed = 1; return s; });
     await page.click("#btn-run");
     await page.waitForFunction(() => document.querySelector("#program .bslot.active"), null, { timeout: 20000, polling: 5 });
-    await page.click("#btn-stop"); await waitTurn(page);
+    await page.click("#btn-stop");
+    await page.evaluate(s => { window.__TEST_CONFIG.speed = s; }, speed0);
+    await waitTurn(page);
   }, { runs: 4, turn: w0.turn + 3, phases: w0.phases + 3, program: [] });
   const last = await page.evaluate(() => ({ st: (records.runHistory[0] && records.runHistory[0].steps || []).map(s => s.status), msg: document.getElementById("hint-msg").textContent }));
   recs.push({ action: { ui: "停止後的執行紀錄與提示" }, state: { executed: last.st.filter(x => x === "ok").length, skipped: last.st.filter(x => x === "skipped").length },

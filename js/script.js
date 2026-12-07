@@ -2263,6 +2263,9 @@ function setMenu(open) {
   moreMenu.hidden = !open;
   moreBtn.setAttribute("aria-expanded", String(open));
   if (open) { document.getElementById("menu-restart").disabled = running; document.getElementById("menu-tour").disabled = running; const rv = document.getElementById("menu-review"); if (rv) rv.disabled = running; }
+  // 階段 4.5B-8：窄螢幕（390）標題列換行後「更多」按鈕在左邊，選單靠右對齊會超出畫面左緣（文字被切掉）→ 改成靠左對齊
+  moreMenu.style.left = ""; moreMenu.style.right = "";
+  if (open && moreMenu.getBoundingClientRect().left < 4) { moreMenu.style.left = "0"; moreMenu.style.right = "auto"; }
 }
 let pendingLevel = null;   // 切換關卡時借用同一個確認視窗
 function openRestartDialog() {

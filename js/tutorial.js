@@ -47,7 +47,9 @@
           ? "剛剛有一步<b>沒有成功</b>。看看執行結果：那時小船在哪一格、船頭朝哪裡？<br>按「<b>復原</b>」把程式拿回來，再改改看。"
           : "小船停的位置和你想的一樣嗎？<br>RUN 之後程式會清空。想修改的話，按「<b>復原</b>」把剛剛的程式拿回來，再調整你覺得要改的地方。" },
       { key: "rightSide", kind: "info", anchor: "#btn-cards [data-btn=\"pickup\"]", title: "小船的右邊是作業側",
-        text: "拾取時，寶特瓶要在小船的<b>右邊相鄰格</b>。想一想：怎麼讓寶特瓶出現在小船的右邊？", ok: "自己試試看" },
+        text: "拾取時，寶特瓶要在小船的<b>右邊相鄰格</b>。想一想：怎麼讓寶特瓶出現在小船的右邊？", ok: "自己試試看",
+        // 4.5B-8：學生已經成功拾取過，這一步的問題已經用操作回答了 → 記為「透過操作完成」，不顯示（不記為看過）
+        doneBy: f => f.pickupOk },
       { key: "pickupOk", kind: "after", when: f => f.pickupOk, anchor: ".b-cargo", title: "撿到了！",
         text: "寶特瓶進了<b>貨艙</b>。貨艙最多放 2 個，裝好後要送到<b>回收區</b>。" },
       { key: "unloadOk", kind: "after", when: f => f.unloadOk, anchor: ".board .dock-a", title: "送達！",
@@ -379,7 +381,9 @@
   // ===== 引導流程管理（九步教學、迴圈教學共用） =====
   function autoAdvance(gd) {
     const st = GS[gd.id];
-    while (st.status === "active" && st.step < gd.mainEnd && gd.steps[st.step].kind === "action" && gd.steps[st.step].done(st.facts)) {
+    // 動手步驟做到了，或說明步驟的內容已經用操作達成（doneBy，4.5B-8）：直接完成，不顯示、不記為看過
+    const doneNow = sp => (sp.kind === "action" && sp.done(st.facts)) || (sp.kind === "info" && typeof sp.doneBy === "function" && sp.doneBy(st.facts));
+    while (st.status === "active" && st.step < gd.mainEnd && doneNow(gd.steps[st.step])) {
       st.auto.push(st.step + 1); st.completed.push(st.step + 1); log("guide", gd.id + " auto", st.step + 1); st.step++;   // 學生已經做到：直接完成，不要求重做
     }
     if (st.status === "active" && st.step >= gd.mainEnd) { st.status = "done"; log("guide", gd.id + " status", "done"); }
@@ -492,7 +496,9 @@
   const hasLoopEditor = () => !!(typeof LEVEL === "object" && LEVEL && LEVEL.editor && LEVEL.editor.loop);
   if (TIPS_ON) TUTORIALS.push(
     { id: "tip-pred-first", builtin: true, levels: LV1, on: "predShown", anchor: "#pred-card", title: "小預測",
-      when: () => !g11Active(), valid: predCardOpen,   // 1-1：九步主教學結束或跳過後才出現；排隊時題目已經不在就作廢（下次出題再出現）
+      // 1-1：九步主教學結束或跳過後才出現；排隊時題目已經不在就作廢（下次出題再出現）
+      // 4.5B-8：同一次回合結束已經有教學卡（引導流程要出現的步驟、排隊或顯示中的提示）時不追加，延到下一次出題；沒顯示就不算看過
+      when: () => !g11Active() && !guideCardNow() && !anyPending(), valid: predCardOpen,
       text: "RUN 之前先猜一猜結果。<b>猜錯不扣分</b>，也可以按「略過」。RUN 之後會告訴你實際結果。" },
     { id: "tip-pred-result", builtin: true, levels: LV1, on: "predResult", anchor: "#pred-card", title: "預測和結果",
       when: d => d.status === "answered" && !g11Active(), valid: () => visible($("pred-card")),
