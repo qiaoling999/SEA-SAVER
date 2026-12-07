@@ -57,7 +57,7 @@
     ],
   };
   // 4.5B-3：Level 1-4 迴圈 ×2 動手教學（4.5A 第 4.2 節＋第 11.4 節）。
-  //   「迴圈操作教學完成」只看操作事件（打開、放進 2 個移動、結束迴圈）；「有效迴圈」只讀引擎在 RUN 中的判定（runEnd.loops），不自己判斷。
+  //   「迴圈操作教學完成」只看操作事件（打開、放進移動指令、結束迴圈）；「有效迴圈」只讀引擎在 RUN 中的判定（runEnd.loops），不自己判斷。
   // 迴圈的結果（4.5B-3 最終驗收）：完整的錯誤原因已經寫在上方的 RUN 結果裡，這裡不重複，只給引導問句
   const LOOP_OK = "這次的迴圈<b>算數</b>！重複的路線交給迴圈，程式就變短了。";
   const LOOP_NOT_YET = "這次的迴圈還沒有符合任務要求。看看上方的 RUN 結果，想一想：哪些指令<b>重複執行</b>了？小船每次都成功移動嗎？";
@@ -72,7 +72,7 @@
       { key: "open", kind: "action", anchor: "#btn-cards [data-btn=\"loop\"]", title: "打開迴圈", done: f => f.loopOpened,
         text: "按「<b>迴圈 ×2</b>」，程式排列區會出現一個迴圈框。", wait: "打開後會自動進到下一步。" },
       { key: "fill", kind: "action", anchor: "#program .bloop", title: "在迴圈裡放指令", done: f => f.loopFilled || f.loopClosed,
-        text: "把至少 <b>2 個移動指令</b>放進迴圈。<br>迴圈本身算 1 個單位，裡面每個指令各算 1 個，「結束迴圈」不算。", wait: "放好 2 個後會自動進到下一步。" },
+        text: "把至少 <b>1 個移動指令</b>放進迴圈。<br>迴圈本身算 1 個單位，裡面每個指令各算 1 個，「結束迴圈」不算。", wait: "放好後會自動進到下一步。" },
       { key: "close", kind: "action", anchor: ".loop-act[data-loopact=\"close\"]", title: "結束迴圈", done: f => f.loopClosed,
         text: "放好了就按「<b>結束迴圈</b>」。迴圈外面還可以再加其他指令。", wait: "按下後會自動進到下一步。" },
       { key: "think", kind: "info", anchor: "#program .bloop", title: "RUN 時會做兩輪",
@@ -111,7 +111,7 @@
     pickupOk: false, unloadOk: false,
     // 1-4（迴圈）
     loopOpened: false,      // 打開過迴圈
-    loopFilled: false,      // 迴圈框裡放了 2 個以上的移動指令
+    loopFilled: false,      // 迴圈框裡放了 1 個以上的移動指令
     loopClosed: false,      // 關上了一個有 2 個以上指令的迴圈（＝迴圈操作教學完成）
     loopRuns: 0,            // 有迴圈被執行的 RUN 次數
     lastLoop: null,         // 最近一次執行的迴圈結果（引擎判定）：{ valid, notValid, fatal }
@@ -445,7 +445,7 @@
       if (hasMove()) f.moveAdded = true;
       if (st.restoredSpec !== null && progSpec() !== st.restoredSpec) f.modified = true;
       const ol = typeof openLoop !== "undefined" ? openLoop : null;   // 正在編輯的迴圈（只讀）
-      if (ol && (ol.body || []).filter(b => MOVES.includes(typeOf(b))).length >= 2) f.loopFilled = true;
+      if (ol && (ol.body || []).filter(b => MOVES.includes(typeOf(b))).length >= 1) f.loopFilled = true;
     } else if (name === "undo") {
       // 「成功復原程式」：把清空的程式拿回來（RUN 之後程式會清空）
       if (data.before === 0 && data.after > 0 && f.runs > 0) { f.undoAfterRun = true; st.restoredSpec = progSpec(); }

@@ -62,9 +62,9 @@ console.log("2. A2 計數：標頭 1、裡面每個 1、結束迴圈不計");
   ok(J(vis) === J(["forward", "backward", "turnLeft", "turnRight", "pickup", "unload", "untangle", "loop"]), `開啟後 8 個按鈕：${J(vis)}`);
   await click(pg, "loop"); let s = await st(pg);
   ok(s.units === 1 && s.open === 0 && /1\/5・剩 4/.test(s.count), `迴圈標頭佔 1 個單位：${s.count}`);
-  ok(/放入 2 個以上的移動指令/.test(s.count), "開啟後提示下一步：放入 2 個以上的移動指令");
+  ok(/放入至少 1 個移動指令/.test(s.count), "開啟後提示下一步：放入至少 1 個移動指令");
   await click(pg, "forward"); s = await st(pg);
-  ok(s.units === 2 && /再放 1 個移動指令/.test(s.count), `裡面第 1 個指令 +1：${s.count}`);
+  ok(s.units === 2 && /可以再放，或按「結束迴圈」/.test(s.count), `裡面第 1 個指令 +1：${s.count}`);
   await click(pg, "turnLeft"); s = await st(pg);
   ok(s.units === 3 && J(s.spec) === J([{ loop: ["forward", "turnLeft"] }]), `裡面第 2 個指令 +1：${s.count}`);
   await pg.click('[data-loopact="close"]'); const s2 = await st(pg);
@@ -84,15 +84,21 @@ console.log("3. 五單位上限（迴圈裡外都一樣）");
   ok(J(s.spec) === J([{ loop: ["forward", "forward", "forward", "forward"] }]), "迴圈裡第 5 個指令不加入");
 }
 
-// ── 4. 剩餘不足 3 個單位不能開迴圈 ──
-console.log("4. 剩不到 3 個單位不能開新迴圈");
+// ── 4. C-3：剩餘不足 2 個單位不能開迴圈 ──
+console.log("4. 剩不到 2 個單位不能開新迴圈（C-3）");
 {
-  await reset(pg); for (const t of ["forward", "forward", "forward"]) await click(pg, t);
+  await reset(pg); for (const t of ["forward", "forward", "forward", "forward"]) await click(pg, t);
   await click(pg, "loop"); let s = await st(pg);
-  ok(s.spec.length === 3 && s.open === -1 && /只剩 2 個單位/.test(s.note), `剩 2 個：不開迴圈，原因「${s.note}」`);
-  await reset(pg); for (const t of ["forward", "forward"]) await click(pg, t);
+  ok(s.spec.length === 4 && s.open === -1 && /只剩 1 個單位/.test(s.note) && /至少要 2 個單位/.test(s.note), `剩 1 個：不開迴圈，原因「${s.note}」`);
+  await reset(pg); for (const t of ["forward", "forward", "forward"]) await click(pg, t);
   await click(pg, "loop"); s = await st(pg);
-  ok(s.open === 2 && s.units === 3, "剩 3 個：可以開迴圈");
+  ok(s.open === 3 && s.units === 4, "剩 2 個：可以開迴圈（標頭 1）");
+  await click(pg, "forward"); s = await st(pg);
+  ok(s.units === 5 && J(s.spec[3]) === J({ loop: ["forward"] }), `迴圈＋1 個移動＝2 單位，總數 5：${J(s.spec)}`);
+  await click(pg, "forward"); s = await st(pg);
+  ok(s.units === 5, "滿 5 個單位後不能再加");
+  await pg.click('[data-loopact="close"]'); s = await st(pg);
+  ok(s.units === 5 && s.open === -1, "結束迴圈不算單位");
 }
 
 // ── 5. 迴圈裡不能放拾取、卸載、解纏；不能巢狀 ──

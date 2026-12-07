@@ -357,21 +357,24 @@ function* executeProgram(items, typeOf) {
         continue;
       }
       // 迴圈：把包住的移動序列完整重複 LOOP_TIMES 次
-      let fatalAt = null, warnInLoop = 0;
+      let fatalAt = null, warnInLoop = 0, stillPass = 0;
       const sx = state.ship.x, sy = state.ship.y;   // 階段 4.3B：合格迴圈要比較迴圈前後的位置
       for (let pass = 1; pass <= LOOP_TIMES && !run.fatal; pass++) {
         yield { ev: "loopPass", i, pass };
+        let movedThisPass = false;   // C-3：每一輪都要有成功位移（只轉向不算）
         for (let j = 0; j < item.body.length; j++) {
           const r = yield* move(typeOf(item.body[j].id), `${i}.${j}`, `${i + 1}-${j + 1}`, pass);
           if (r === "fatal") { fatalAt = j; break; }
           if (r === "warn") warnInLoop++;   // 條件不成立不中止，繼續讀取迴圈與後面的指令
+          if (r === "ok" && (item.body[j].id != null) && /^(forward|backward)$/.test(typeOf(item.body[j].id))) movedThisPass = true;
         }
+        if (!movedThisPass && !run.fatal) stillPass++;
       }
       if (!run.loopEndCell) { run.loopEndCell = shipCell(); run.loopEndIncomplete = !!run.fatal; }
       if (run.fatal) { yield { ev: "loopEnd", i, n: i + 1, item, result: "fatal", fatalAt }; yield { ev: "stopped", i }; break; }
-      // 階段 4.3B：合格迴圈（任務「成功使用迴圈」用）＝裡面至少 2 個移動指令、兩輪都順利執行（沒有被擋、沒有重大錯誤）、
-      //           結束時小船的位置和迴圈開始前不同。loopsUsed 維持原意（執行完成、沒有重大錯誤），另外記 loopsValid
-      const notValid = item.body.length < 2 ? "short" : warnInLoop ? "blocked" : (state.ship.x === sx && state.ship.y === sy) ? "still" : null;
+      // C-3：合格迴圈（任務「成功使用迴圈」用）＝裡面至少 1 個移動指令（合法輸入）、兩輪都順利執行（沒有被擋、沒有重大錯誤）、
+      //       兩輪都有成功位移、結束時小船的位置和迴圈開始前不同。loopsUsed 維持原意（執行完成、沒有重大錯誤），另外記 loopsValid
+      const notValid = warnInLoop ? "blocked" : (stillPass || (state.ship.x === sx && state.ship.y === sy)) ? "still" : null;
       if (!notValid) state.loopsValid = (state.loopsValid || 0) + 1;
       // Level 2：迴圈裡有條件不成立（撞礁、海廢擋住、出界）→ 記為「未完整成功」，但 RUN 不中止，繼續讀取後面的指令
       if (LEVEL.reefBlock && warnInLoop) {

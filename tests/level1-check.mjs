@@ -171,15 +171,18 @@ console.log("9. Level 2、3 不受影響");
 }
 
 // ── 12b. 階段 4.3B：合格迴圈判定（1-4，起點 F8↑） ──
-console.log("9b. 合格迴圈：至少 2 個移動指令、兩輪順利、沒有重大錯誤、位置改變");
+console.log("9b. 合格迴圈（C-3）：至少 1 個移動指令、兩輪順利且都有位移、沒有重大錯誤、位置改變");
 {
   const { ctx, pg } = await open("1-4");
   const start = await pg.evaluate(() => cellName(state.ship.x, state.ship.y) + ":" + state.ship.dir);
   ok(start === "F8:up", `1-4 起點是 F8↑：${start}`);
   const cases = [
     { name: "合格（前進、左轉、後退、後退）", ship: null, body: ["forward", "turnLeft", "backward", "backward"], valid: 1, used: 1, mark: "done", note: "" },
-    { name: "只有 1 個指令", ship: null, body: ["turnLeft"], valid: 0, used: 1, mark: "nq", note: "迴圈裡至少要有 2 個移動指令喔！" },
-    { name: "原地（左轉、右轉）", ship: null, body: ["turnLeft", "turnRight"], valid: 0, used: 1, mark: "nq", note: "小船繞了一圈又回到原地，試試不同的移動方式！" },
+    { name: "單一前進（C-3 合格，D8↑）", ship: { x: 4, y: 8, dir: "up" }, body: ["forward"], valid: 1, used: 1, mark: "done", note: "" },
+    { name: "單一左轉（合法但只轉向）", ship: null, body: ["turnLeft"], valid: 0, used: 1, mark: "nq", note: "小船兩輪都要真的移動到新位置" },
+    { name: "重複轉向（左轉、左轉）", ship: null, body: ["turnLeft", "turnLeft"], valid: 0, used: 1, mark: "nq", note: "小船兩輪都要真的移動到新位置" },
+    { name: "前進、後退（每輪回原地）", ship: null, body: ["forward", "backward"], valid: 0, used: 1, mark: "nq", note: "小船兩輪都要真的移動到新位置" },
+    { name: "原地（左轉、右轉）", ship: null, body: ["turnLeft", "turnRight"], valid: 0, used: 1, mark: "nq", note: "小船兩輪都要真的移動到新位置" },
     { name: "有指令被海廢擋住", ship: { x: 7, y: 5, dir: "up" }, body: ["forward", "turnRight"], valid: 0, used: 1, mark: "nq", note: "小船在迴圈中遇到障礙，試著調整路線吧！" },
     { name: "第 1 輪成功、第 2 輪開出地圖（重大錯誤）", ship: { x: 2, y: 3, dir: "up" }, body: ["forward", "forward"], valid: 0, used: 0, mark: "failed", note: "" },
   ];
@@ -209,13 +212,13 @@ console.log("9b. 合格迴圈：至少 2 個移動指令、兩輪順利、沒有
   await click(pg, "loop"); await click(pg, "turnLeft"); await click(pg, "turnRight"); await pg.click('[data-loopact="close"]');
   await run(pg);
   let h = await pg.evaluate(() => ({ title: document.getElementById("hint-title").textContent, msg: document.getElementById("hint-msg").textContent, completed: state.completed, valid: state.loopsValid, settle: document.getElementById("settle-dlg").open }));
-  ok(!h.completed && !h.settle && h.valid === 0 && h.title === "還差一步" && h.msg.includes("小船繞了一圈又回到原地"), `送達足夠＋原地迴圈：不過關、提示「還差一步」並保留原因 ${JSON.stringify({ title: h.title, completed: h.completed })}`);
+  ok(!h.completed && !h.settle && h.valid === 0 && h.title === "還差一步" && h.msg.includes("小船兩輪都要真的移動到新位置"), `送達足夠＋原地迴圈：不過關、提示「還差一步」並保留原因 ${JSON.stringify({ title: h.title, completed: h.completed })}`);
   // 不合格迴圈之後又發生重大錯誤：重大錯誤說明後面仍有迴圈原因
   await pg.evaluate(() => { restartLevel(); });
   await click(pg, "loop"); await click(pg, "turnLeft"); await pg.click('[data-loopact="close"]'); await click(pg, "forward");   // F8↑ (左轉)×2 → 朝下；前進 → 開出地圖：重大錯誤
   await run(pg);
   h = await pg.evaluate(() => ({ title: document.getElementById("hint-title").textContent, msg: document.getElementById("hint-msg").textContent, fatal: records.runHistory[0].fatal }));
-  ok(h.fatal && h.msg.includes("迴圈裡至少要有 2 個移動指令喔！"), `不合格迴圈＋之後重大錯誤：重大錯誤說明後仍有迴圈原因 ${JSON.stringify({ title: h.title })}`);
+  ok(h.fatal && h.msg.includes("小船兩輪都要真的移動到新位置"), `不合格迴圈＋之後重大錯誤：重大錯誤說明後仍有迴圈原因 ${JSON.stringify({ title: h.title })}`);
   // 迴圈不合格時在程式區的標示（琥珀色虛線）
   await pg.evaluate(() => restartLevel());
   await click(pg, "loop"); await click(pg, "turnLeft"); await click(pg, "turnRight"); await pg.click('[data-loopact="close"]');

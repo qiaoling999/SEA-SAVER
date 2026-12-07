@@ -155,7 +155,7 @@ function createInitialState() {
     deliveredByZone: { A: 0, B: 0 },
     deliveredByKind: {},      // 依種類統計已正確卸載的數量（Level 2-1 的完成條件用）
     loopsUsed: 0,             // 成功完整執行的迴圈次數
-    loopsValid: 0,            // 階段 4.3B：合格迴圈次數（≥2 個移動指令、兩輪順利、位置改變）；任務「成功使用迴圈」看這個
+    loopsValid: 0,            // 階段 4.3B：合格迴圈次數（≥1 個移動指令、兩輪順利且都有位移、位置改變）；任務「成功使用迴圈」看這個
     untangles: 0,              // 成功解纏海廢次數（Level 3 舊機制：塑膠袋纏礁＋解纏按鈕）
     reefHits: 0,               // Level 2：小船主動撞礁的次數（條件不成立，停在原格）
     currentReefBlocks: 0,      // Level 2：回合結束洋流把小船推向礁石、被礁石阻擋的次數
@@ -872,14 +872,13 @@ const BTN_TYPES = ["forward", "backward", "turnLeft", "turnRight", "pickup", "un
 const BTN_EXTRA = ["loop", "untangle"];
 const editorHas = f => !!(LEVEL.editor && LEVEL.editor[f]);
 const btnAllowed = t => BTN_TYPES.includes(t) || (BTN_EXTRA.includes(t) && editorHas(t));
-const LOOP_MIN_UNITS = 3;
+const LOOP_MIN_UNITS = 2;   // C-3：迴圈標頭 1＋裡面至少 1 個移動指令
 // 階段 4.3B：合格迴圈的條件與不算的原因（學生看得到的文字）
-const LOOP_RULE_TEXT = "成功使用迴圈：迴圈裡至少放 2 個移動指令，兩次都順利執行（沒有被擋住），而且小船要移動到新的位置。";
+const LOOP_RULE_TEXT = "成功使用迴圈：迴圈裡至少放 1 個移動指令，兩次都順利執行（沒有被擋住），每一次都要真的移動（只轉向不算），而且小船要移動到新的位置。";
 const LOOP_NOT_VALID = {
-  short: "迴圈裡至少要有 2 個移動指令喔！",
   blocked: "小船在迴圈中遇到障礙，試著調整路線吧！",
-  still: "小船繞了一圈又回到原地，試試不同的移動方式！",
-};   // A2：迴圈標頭 1＋裡面至少 2 個移動指令 → 剩不到 3 個單位就不能開新迴圈
+  still: "小船兩輪都要真的移動到新位置（只轉向或繞回原地都不算），試試不同的移動方式！",
+};   // C-3：迴圈標頭 1＋裡面至少 1 個移動指令 → 剩不到 2 個單位就不能開新迴圈
 const hasEmptyLoop = () => program.some(it => it.kind === "loop" && !it.body.length);
 /** 程式的複本（迴圈連同內容一起複製），復原紀錄不會被之後的編輯改到 */
 const cloneProgram = list => list.map(it => it.kind === "loop" ? { ...it, body: it.body.slice() } : it);
@@ -932,7 +931,7 @@ function setLoopOpen(i, open) {
   if (running || !isBtnMode()) return;
   if (!open) {
     if (!openLoop) return;
-    if (!openLoop.body.length) { editorNote("迴圈還是空的", "迴圈裡還沒有指令。請放入 2 個以上的移動指令，或選取迴圈後按「刪除」。"); return; }
+    if (!openLoop.body.length) { editorNote("迴圈還是空的", "迴圈裡還沒有指令。請放入至少 1 個移動指令，或選取迴圈後按「刪除」。"); return; }
     const one = openLoop.body.length === 1, closed = openLoop;
     openLoop = null;
     tutEmit("loopClose", { size: closed.body.length, moves: closed.body.length });
@@ -957,7 +956,7 @@ function addButtonCard(type) {
   const lim = cmdLimit(), used = cardCount(program);
   if (type === "loop") {   // 階段 4.2：開新迴圈（A2：標頭佔 1 個單位）
     if (openLoop) { editorNote("不能放進迴圈", "迴圈裡不能再放另一個迴圈。請先按「結束迴圈」。"); return; }
-    if (lim - used < LOOP_MIN_UNITS) { editorNote("放不下迴圈", `本回合只剩 ${lim - used} 個單位。迴圈要 3 個單位：迴圈 1 個＋裡面至少 2 個移動指令。`); return; }
+    if (lim - used < LOOP_MIN_UNITS) { editorNote("放不下迴圈", `本回合只剩 ${lim - used} 個單位。迴圈至少要 2 個單位：迴圈 1 個＋裡面至少 1 個移動指令。`); return; }
     pushUndo();
     const id = btnSeq++; btnCards.set(id, { id, type: "loop" });
     openLoop = { kind: "loop", id, body: [] };
@@ -1072,7 +1071,7 @@ function renderProgramBtn(marks = {}, reasons = {}, loopPass = {}) {
   if (lim === Infinity) { pc.textContent = program.length ? `${program.length} 個指令` : "點指令卡加入"; pc.classList.remove("full"); }
   else if (editorHas("loop")) {   // 階段 4.2：有迴圈的關卡顯示剩餘單位與迴圈編輯的下一步
     const left = lim - n, ol = openLoop && !running ? openLoop.body.length : null;
-    const guide = ol == null ? "" : ol === 0 ? "｜迴圈：放入 2 個以上的移動指令" : ol === 1 ? "｜迴圈：再放 1 個移動指令" : left > 0 ? "｜迴圈：可以再放，或按「結束迴圈」" : "｜迴圈：請按「結束迴圈」";
+    const guide = ol == null ? "" : ol === 0 ? "｜迴圈：放入至少 1 個移動指令" : left > 0 ? "｜迴圈：可以再放，或按「結束迴圈」" : "｜迴圈：請按「結束迴圈」";
     pc.textContent = (n >= lim ? `本回合 ${lim}/${lim} 已滿` : `本回合 ${n}/${lim}・剩 ${left}`) + guide;
     pc.classList.toggle("full", n >= lim);
   }
@@ -2299,7 +2298,7 @@ function renderLevelTexts() {
     isBtnMode()
       ? ["指令輸入", `指令卡按鈕：前進、後退、左轉、右轉、拾取、卸載${editorHas("loop") ? "、迴圈 ×2（迴圈 1＋裡面每個指令 1，結束迴圈不計）" : ""}${editorHas("untangle") ? "、解纏" : ""}，可重複點選；${cmdLimit() === Infinity ? `至少 1 個指令即可 RUN；指令數量不設上限（超過 ${LONG_PROGRAM} 個提醒一次、RUN 自動加快，可按「停止執行」）` : `每回合 1～${cmdLimit()} 個指令單位即可 RUN（失敗的指令也佔額度；刪除後可重新加入；調整順序不佔額度）`}${LEVEL.current ? `；「等待一回合」保留程式不執行，${hasWeather() ? "只有洋流和風推動小船和海廢" : "只有洋流推動"}，算 1 回合` : ""}`]
       : ["牌庫", Object.entries(LEVEL.deck || DECK_RECIPE).map(([k, n]) => `${ACTION_LABEL[k]}×${n}`).join("、") + `，共 ${Object.values(LEVEL.deck || DECK_RECIPE).reduce((a, b) => a + b, 0)} 張；${LEVEL.openingGuarantee === false ? "不做第一手保底" : "第一手保底"}`],
-    ...(LEVEL.deck && LEVEL.deck.loop ? [["迴圈規則", `只能包前進／後退／左轉／右轉，不可放拾取、卸載或另一個迴圈；包住的序列重複 ${LOOP_TIMES} 次${LEVEL.requireLoop ? "；任務的「成功使用迴圈」只算合格迴圈：至少 2 個移動指令、兩輪都沒有被擋或重大錯誤、結束時小船位置改變" : ""}`]] : []),
+    ...(LEVEL.deck && LEVEL.deck.loop ? [["迴圈規則", `至少包 1 個、只能包前進／後退／左轉／右轉，不可放拾取、卸載或另一個迴圈；包住的序列重複 ${LOOP_TIMES} 次${LEVEL.requireLoop ? "；任務的「成功使用迴圈」只算合格迴圈：至少 1 個移動指令、兩輪都沒有被擋或重大錯誤、兩輪都有前進或後退成功、結束時小船位置改變" : ""}`]] : []),
     ...(LEVEL.currentSeq ? [["洋流預報", `依序循環：${LEVEL.currentSeq.map((c, i) => `第 ${i + 1} 回合 ${c.label}`).join("→")}；畫面同時顯示本回合與下一回合`]] : []),
     ...(LEVEL.shipDrift ? [["小船漂移", hasWeather()
       ? "回合結束時，小船和海廢先被洋流、再被風同時推動（洋流 1 格；弱風 1 格；強風 2 格，每一格是獨立的一段，都依這一段開始前的位置計算）。小船不跨邊界，遇到邊緣、礁石、處理區或沒有移走的海廢就停在原格（強風第二格受阻時停在第一格）；漂移不改變船頭方向；環境阻擋不算重大錯誤。洋流與風造成的礁石阻擋分開記錄"
