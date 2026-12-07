@@ -50,9 +50,9 @@
         text: "拾取時，寶特瓶要在小船的<b>右邊相鄰格</b>。想一想：怎麼讓寶特瓶出現在小船的右邊？", ok: "自己試試看",
         // 4.5B-8：學生已經成功拾取過，這一步的問題已經用操作回答了 → 記為「透過操作完成」，不顯示（不記為看過）
         doneBy: f => f.pickupOk },
-      { key: "pickupOk", kind: "after", when: f => f.pickupOk, anchor: ".b-cargo", title: "撿到了！",
+      { key: "pickupOk", kind: "after", when: f => f.pickupOk, anchor: ".b-cargo", title: "撿到了！", ok: "繼續任務",
         text: "寶特瓶進了<b>貨艙</b>。貨艙最多放 2 個，裝好後要送到<b>回收區</b>。" },
-      { key: "unloadOk", kind: "after", when: f => f.unloadOk, anchor: ".board .dock-a", title: "送達！",
+      { key: "unloadOk", kind: "after", when: f => f.unloadOk, anchor: ".board .dock-a", title: "送達！", ok: "繼續任務",
         text: "卸載時，回收區也要在小船的<b>右邊</b>。繼續完成任務吧！" },
     ],
   };
@@ -80,9 +80,10 @@
       { key: "result", kind: "after", when: f => f.loopRuns > 0, anchor: "#hint", inlineAfter: "#hint", title: "迴圈的結果",
         text: f => !f || f.lastLoop == null ? "RUN 之後，會告訴你這次的迴圈算不算數。"
           : f.lastLoop.valid ? LOOP_OK : f.lastLoop.fatal ? LOOP_STOPPED : LOOP_NOT_YET,
-        lint: () => [LOOP_OK, LOOP_STOPPED, LOOP_NOT_YET] },
+        lint: () => [LOOP_OK, LOOP_STOPPED, LOOP_NOT_YET],
+        ok: f => f && f.lastLoop && f.lastLoop.valid ? "繼續任務" : f && f.lastLoop ? "我來試試" : "" },
       // 第一次不算數、之後才成功：再告訴學生一次（第一次就成功的話不需要這一步）
-      { key: "valid", kind: "after", when: f => f.loopValid, skipIf: f => f.firstLoopValid === true, anchor: "#hint", inlineAfter: "#hint", title: "迴圈算數了！",
+      { key: "valid", kind: "after", when: f => f.loopValid, skipIf: f => f.firstLoopValid === true, anchor: "#hint", inlineAfter: "#hint", title: "迴圈算數了！", ok: "繼續任務",
         text: "這次的迴圈<b>算數</b>了！你找到了可以重複的路線。" },
     ],
   };
@@ -356,7 +357,8 @@
     $("coach-text").innerHTML = (typeof item.def.text === "function" ? item.def.text(item.data || null) : item.def.text) || "";
     const w = $("coach-wait"); w.textContent = item.def.wait || ""; w.hidden = !item.def.wait;
     const nt = $("coach-note"); nt.textContent = item.def.note || ""; nt.hidden = !item.def.note;
-    renderActions(opts.actions || [{ label: "知道了", act: "ok", primary: true }]);
+    const okLabel = (typeof item.def.ok === "function" ? item.def.ok(item.data || null) : item.def.ok) || "知道了";   // C-4：依情境的按鈕文字（功能不變）
+    renderActions(opts.actions || [{ label: okLabel, act: "ok", primary: true }]);
     $("coach-x").setAttribute("aria-label", opts.xLabel || "關閉提示");
     $("coach-x").title = opts.xLabel || "關閉提示";
     card.classList.toggle("is-guide", !!opts.guide);
@@ -415,8 +417,8 @@
   function showGuide(gd, i) {
     const s = gd.steps[i], main = i < gd.mainEnd;
     const actions = s.kind === "action" ? [{ label: "跳過教學", act: "skip" }]
-      : main ? [{ label: "跳過教學", act: "skip" }, { label: s.ok || "知道了", act: "ok", primary: true }]
-      : [{ label: "知道了", act: "ok", primary: true }];
+      : main ? [{ label: "跳過教學", act: "skip" }, { label: s.ok || "下一步", act: "ok", primary: true }]   // C-4：逐步教學「下一步」
+      : [{ label: (typeof s.ok === "function" ? s.ok(GS[gd.id].facts) : s.ok) || "知道了", act: "ok", primary: true }];
     show({ def: guideDef(gd, i), level: gd.level }, { guide: { id: gd.id, index: i }, tag: main ? gd.tag(i + 1, gd.mainEnd) : gd.tagAfter, actions, xLabel: main ? gd.xLabel : "關閉提示" });
     if (s.key === "compare") GS[gd.id].facts.compareSeen = true;
   }
@@ -502,6 +504,7 @@
       text: "RUN 之前先猜一猜結果。<b>猜錯不扣分</b>，也可以按「略過」。RUN 之後會告訴你實際結果。" },
     { id: "tip-pred-result", builtin: true, levels: LV1, on: "predResult", anchor: "#pred-card", title: "預測和結果",
       when: d => d.status === "answered" && !g11Active(), valid: () => visible($("pred-card")),
+      ok: d => d && d.match === true ? "繼續任務" : d && d.match === false ? "再想想" : "繼續探索",
       text: "和你想的一樣嗎？如果不一樣，找找看是<b>哪一步</b>和你想的不同。" },
     { id: "tip-pred-program", builtin: true, levels: ["1-2"], on: "predShown", anchor: "#pred-card", title: "跟程式有關的預測",
       when: () => mem.seen.has("tip-pred-first"), valid: predCardOpen,
@@ -560,11 +563,11 @@
       when: openingWhen, valid: () => visible($("rules-fold")),
       text: "想不出來的時候，可以打開「<b>本關小提醒</b>」，裡面有思考提示。一次只看一層，先自己想想，再看下一層。" },
     // 第一次「程式步驟」撞礁（不是洋流造成的阻擋）：RUN 結束後才說明（暫停時已有完整說明，不插話）
-    { id: "tip-l2-reef", builtin: true, levels: LV2, on: "runEnd", anchor: "#hint", inlineAfter: "#hint", title: "礁石的規則不一樣了",
+    { id: "tip-l2-reef", builtin: true, levels: LV2, on: "runEnd", anchor: "#hint", inlineAfter: "#hint", title: "礁石的規則不一樣了", ok: "我來試試",
       when: () => l2.stepReef,
       text: "和 Level 1 不一樣：在這裡撞到礁石，RUN <b>不會停止</b>。想一想：小船停在原格之後，後面的指令還會帶它到你想去的地方嗎？" },
     // 第一次 RUN 結束：比較預報與結果（同一次 RUN 先出現撞礁說明時，延到下一次 RUN）
-    { id: "tip-l2-look", builtin: true, levels: LV2, on: "runEnd", anchor: "#hint", inlineAfter: "#hint", title: "預報與結果",
+    { id: "tip-l2-look", builtin: true, levels: LV2, on: "runEnd", anchor: "#hint", inlineAfter: "#hint", title: "預報與結果", ok: "繼續探索",
       when: () => !reefFirstNow() && !pendingId("tip-l2-reef") && !openPending(),
       text: "回想剛才的「本回合」洋流方向。小船和海廢都往那個方向移動了嗎？如果沒有，可能被什麼擋住了？結果欄可以往下捲，看完整說明。" },
     // Level 2 第二次（以後）RUN 結束、還沒用過等待：介紹等待一回合（不和其他 RUN 後的說明連續出現）
@@ -573,7 +576,7 @@
         && !reefFirstNow() && !openPending() && !errWanted(),   // 4.5B-7：這次 RUN 有錯誤要引導時，等待的介紹延到之後
       valid: () => !l2.waited,
       text: "不想移動時，可以按「<b>等待一回合</b>」。程式會保留、不執行，只有洋流推動一次，也算 1 回合。" },
-    { id: "tip-l2-wait2", builtin: true, levels: LV2, on: "waitEnd", anchor: "#hint", inlineAfter: "#hint", title: "等待之後",
+    { id: "tip-l2-wait2", builtin: true, levels: LV2, on: "waitEnd", anchor: "#hint", inlineAfter: "#hint", title: "等待之後", ok: "繼續探索",
       when: () => !openPending(),
       text: "看看等待後，小船和海廢的位置有什麼變化。和直接出發相比，等待有幫助嗎？別忘了，等待也會用掉一回合。" },
   );
@@ -652,15 +655,15 @@
     { id: "tip-l3-fog", builtin: true, levels: LV3, on: ["runEnd", "waitEnd"], anchor: ".mapcard", title: introOf("3-3").title || "霧來了",
       when: l3Allow("tip-l3-fog"), valid: fogNow,   // 顯示前重新確認：已經放晴就作廢，等下次真的起霧
       text: () => introOf("3-3").text + "<br>想想看：它們上一回合在哪裡？現在可能被推到哪裡？" },
-    { id: "tip-l3-pjmiss", builtin: true, levels: LV3, on: ["runEnd", "waitEnd"], anchor: "#hint", inlineAfter: "#hint", title: "和預判不一樣",
+    { id: "tip-l3-pjmiss", builtin: true, levels: LV3, on: ["runEnd", "waitEnd"], anchor: "#hint", inlineAfter: "#hint", title: "和預判不一樣", ok: "再想想",
       when: l3Allow("tip-l3-pjmiss"), valid: () => l3.lastMiss,
       text: "先想想洋流會把海廢推到哪裡，再想想風會讓它移動幾格。你是哪個地方想得不一樣呢？" },
     { id: "tip-l3-tangle", builtin: true, levels: LV3, on: ["runEnd", "waitEnd"], anchor: '#btn-cards [data-btn="untangle"]', title: "怎麼解開纏繞",
       when: l3Allow("tip-l3-tangle"), valid: () => entangledIds().length > 0 && readState("untangles") === 0,   // 排隊期間纏繞都解開了就不顯示
-      text: "要解開纏住的塑膠袋：讓它在小船的<b>右邊</b>，再用「<b>解纏</b>」。這一關要成功解纏 1 次。" },
+      text: "要解開纏住的塑膠袋：讓它在小船的<b>右邊</b>，再用「<b>解纏</b>」。這一關要成功解纏 1 次。<br>解開塑膠袋後，記得在同一回合拾取，否則它可能再次被推向礁石喔！" },
     // 4.5B-5B 最後修正：「解纏之後」依引擎狀態選文案——剛才解開的塑膠袋若又被纏住（w.entangled），就照實說；
     // 還沒纏住才用一般的環境提醒。已經被拾取（不在地圖上）就不顯示。不給指令組合。
-    { id: "tip-l3-untangled", builtin: true, levels: LV3, on: ["runEnd", "waitEnd"], anchor: "#hint", inlineAfter: "#hint", title: "解纏之後",
+    { id: "tip-l3-untangled", builtin: true, levels: LV3, on: ["runEnd", "waitEnd"], anchor: "#hint", inlineAfter: "#hint", title: "解纏之後", ok: "我來試試",
       when: l3Allow("tip-l3-untangled"), valid: () => freedOnMap().length > 0,
       text: () => freedRetangled() ? L3_UNTANGLED_AGAIN : L3_UNTANGLED_MOVED,
       variants: () => [L3_UNTANGLED_AGAIN, L3_UNTANGLED_MOVED] },
@@ -728,7 +731,7 @@
   const guideCardNow = () => guideBusy() || !!(current && current.guide && !current.review);
   function errWanted() { const gd = errGuideFor(err.issue); return gd && !mem.seen.has(gd.id) && !guideCardNow() ? gd : null; }
   if (TIPS_ON) TUTORIALS.push(...ERR_GUIDES.map(gd => ({
-    id: gd.id, builtin: true, reviewSeenOnly: true, levels: gd.levels, on: "runEnd", anchor: "#hint", inlineAfter: "#hint", title: gd.title, text: gd.text,
+    id: gd.id, builtin: true, reviewSeenOnly: true, levels: gd.levels, on: "runEnd", anchor: "#hint", inlineAfter: "#hint", title: gd.title, text: gd.text, ok: "我來試試",
     // 同一次回合結束已有其他提示（排在前面的專屬提示、預測結果、開場等）就讓位
     when: () => { const w = errWanted(); return !!w && w.id === gd.id && !anyPending(); },
     // 顯示前、被收起後恢復前都再確認：仍是這次 RUN 的同一類錯誤（下一次 RUN、等待、重新開始、切換關卡後就作廢）
@@ -912,7 +915,7 @@
     openReview, closeReview, replay, setEnabled, reset, dismiss: () => dismiss("api"), act: onAct,
     /** 九步教學的文字（測試檢查是否洩漏路線） */
     guideTexts: (id = GUIDE11.id) => { const gd = GUIDES.find(x => x.id === id); const T = s => typeof s.text === "function" ? s.text : () => s.text;
-      return gd.steps.map(s => ({ key: s.key, title: s.title, text: T(s)(null), textIssue: s.key === "compare" ? T(s)({ lastRunIssue: true }) : "", variants: s.lint ? s.lint() : [], wait: s.wait || "", ok: s.ok || "" })); },
+      return gd.steps.map(s => ({ key: s.key, title: s.title, text: T(s)(null), textIssue: s.key === "compare" ? T(s)({ lastRunIssue: true }) : "", variants: s.lint ? s.lint() : [], wait: s.wait || "", ok: typeof s.ok === "function" ? "（依結果）" : s.ok || "" })); },
     /** 正式情境提示的文字（測試檢查是否洩漏路線） */
     tipTexts: () => TUTORIALS.filter(d => d.builtin).map(d => ({ id: d.id, title: d.title, text: typeof d.text === "function" ? d.text() : d.text,
       variants: typeof d.variants === "function" ? d.variants() : undefined })),

@@ -27,6 +27,7 @@ async function open(level, { vp = { width: 1366, height: 768 }, tut = true, guid
   return { ctx, pg, errs };
 }
 const snap = pg => pg.evaluate(() => SeaTutorial.snapshot());
+const okLabel = pg => pg.evaluate(() => (document.getElementById("coach-ok") || {}).textContent || "");   // C-4：主要按鈕文字
 const reg = (pg, defs) => pg.evaluate(ds => SeaTutorial.register(ds.map(d => ({ ...d, when: d.whenSrc ? new Function("d", d.whenSrc) : undefined }))), defs);
 /** 遊戲狀態指紋：船、海廢、貨艙、程式、回合、預判、紀錄、完成狀態（提示前後必須完全相同） */
 const gameFp = pg => pg.evaluate(() => JSON.stringify({ state, program: __T.programSpec(), runCount: records.runCount, preds: records.predictions, hist: records.runHistory.length,
@@ -394,6 +395,7 @@ console.log("10. 1-1 九步教學：自動開始、依實際操作完成");
   ok(await pg.evaluate(() => document.getElementById("coach-tag").textContent.includes("1／7")), "第 1 步標示「新手教學 1／7」");
   const fp0 = await gameFp(pg);
   await ok1(pg); s = await snap(pg); ok(s.current === "guide-1-1:2", "按「開始」→ 第 2 步（認識小船）");
+  ok(await okLabel(pg) === "下一步", "C-4：逐步教學第 2 步按鈕是「下一步」");
   ok(await pg.evaluate(() => { const r = document.getElementById("coach-ring").getBoundingClientRect(), sh = document.querySelector(".board .ship-img").getBoundingClientRect(); return r.left <= sh.left && r.right >= sh.right && r.top <= sh.top && r.bottom >= sh.bottom; }), "第 2 步高亮框圍住小船");
   ok((await gameFp(pg)) === fp0, "第 1、2 步不改變遊戲狀態");
   await ok1(pg); s = await snap(pg);
@@ -417,6 +419,7 @@ console.log("10. 1-1 九步教學：自動開始、依實際操作完成");
   for (const r of L11.slice(1, 4)) { await pg.evaluate(x => __T.buildProgram(x), r); await runToEnd(pg); await settle(pg); }
   s = await snap(pg);
   ok(s.current === "guide-1-1:9" && s.guide.facts.unloadOk, `第一次卸載成功 → 第 9 步（送達）${J({ cur: s.current })}`);
+  ok(await okLabel(pg) === "繼續任務", "C-4：第 9 步（送達）按鈕是「繼續任務」");
   await ok1(pg); await pg.waitForTimeout(80); s = await snap(pg);
   ok(s.guide.status === "complete" && !s.visible, "九步全部完成（complete）");
   for (const r of L11.slice(4)) { await pg.evaluate(x => __T.buildProgram(x), r); await runToEnd(pg); }
@@ -781,6 +784,7 @@ console.log("22. 1-1 小預測：主教學進行中不出現；結束或跳過�
   s = await snap(pg);
   ok(during && !during.visible, "RUN 執行中沒有任何教學卡");
   ok(s.current === "tip-pred-result", `RUN 結束後出現「預測和結果」說明 ${J({ cur: s.current })}`);
+  ok(["繼續任務", "再想想"].includes(await okLabel(pg)), `C-4：預測和結果依答對答錯是「繼續任務」或「再想想」：${await okLabel(pg)}`);
   await ok1(pg);
   // 不重複
   await turnsOnly(pg); await runToEnd(pg); await pg.waitForTimeout(80);
@@ -889,6 +893,7 @@ const G14 = async pg => (await snap(pg)).guides["guide-1-4"];
   const engineValid = await pg.evaluate(() => state.loopsValid);
   const still = await pg.evaluate(() => LOOP_NOT_VALID.still), hintTxt = await pg.evaluate(() => document.getElementById("hint").textContent);
   ok(s.current === "guide-1-4:6" && engineValid === fpA && t1.includes("還沒有符合任務要求") && t1.includes("RUN 結果") && t1.includes("重複執行") && t1.includes("每次都成功移動"), `迴圈不算數（引擎判定）：引導學生看 RUN 結果並提出問題 ${J(t1)}`);
+  ok(await okLabel(pg) === "我來試試", "C-4：迴圈不算數時按鈕是「我來試試」");
   ok(!t1.includes(still) && hintTxt.includes(still), `不重複完整錯誤原因：原因只留在 RUN 結果裡（引擎資訊保留）${J(hintTxt)}`);
   ok(await pg.evaluate(() => { const c = document.getElementById("coach"); return c.classList.contains("inline") && c.previousElementSibling && c.previousElementSibling.id === "hint"; }), "迴圈結果嵌入在 RUN 結果下面");
   await ok1(pg);
@@ -896,6 +901,7 @@ const G14 = async pg => (await snap(pg)).guides["guide-1-4"];
   await pg.evaluate(x => __T.buildProgram(x), LOOP_OK); await runToEnd(pg); await pg.waitForTimeout(120);
   s = await snap(pg);
   ok(s.current === "guide-1-4:7" && (await pg.evaluate(() => state.loopsValid)) >= 1 && (await G14(pg)).facts.loopValid, "之後第一次迴圈算數（引擎判定）：出現「迴圈算數了！」");
+  ok(await okLabel(pg) === "繼續任務", "C-4：迴圈算數了！按鈕是「繼續任務」");
   await ok1(pg); s = await snap(pg);
   ok((await G14(pg)).status === "complete" && !s.visible, "迴圈教學全部完成");
   ok(errs.length === 0, `沒有頁面錯誤 ${errs.join(" ")}`);
@@ -909,6 +915,7 @@ const G14 = async pg => (await snap(pg)).guides["guide-1-4"];
   await runToEnd(pg); await pg.waitForTimeout(120);
   const t = await pg.evaluate(() => document.getElementById("coach-text").textContent);
   ok((await snap(pg)).current === "guide-1-4:6" && t.includes("算數"), `第一次就算數：第 6 步顯示「這次的迴圈算數！」${J(t)}`);
+  ok(await okLabel(pg) === "繼續任務", "C-4：迴圈第一次就算數：按鈕是「繼續任務」");
   await ok1(pg); const g = await G14(pg);
   ok(g.status === "complete" && !g.completed.includes(7) && !(await snap(pg)).visible, "第 7 步不需要（不出現，也不記成完成）");
   await ctx.close();
@@ -1160,6 +1167,7 @@ console.log("30. 預報與結果（L2-look）");
   while (await pg.evaluate(() => running)) await pg.waitForTimeout(40); await pg.waitForTimeout(200);
   const s = await snap(pg), tx = await coachText(pg);
   ok(s.current === "tip-l2-look" && await pg.evaluate(() => { const c = document.getElementById("coach"); return c.classList.contains("inline") && c.previousElementSibling && c.previousElementSibling.id === "hint"; }), "第一次 RUN 結束：出現「預報與結果」，嵌入在 RUN 結果下面");
+  ok(await okLabel(pg) === "繼續探索", "C-4：預報與結果按鈕是「繼續探索」");
   ok(tx.includes("本回合") && tx.includes("如果沒有") && tx.includes("擋住") && tx.includes("往下捲"), `文案：回想本回合方向、可能被擋住、結果欄可以往下捲 ${J(tx)}`);
   ok(!/一定|都會|全部都/.test(tx), "文案沒有說「一定」會跟著洋流移動");
   await ok1(pg);
@@ -1193,6 +1201,7 @@ console.log("31. 礁石的規則不一樣了（L2-reef）：只在程式步驟�
   const s = await snap(pg);
   ok(pausedShown === false, "撞礁暫停時：教學卡不插話（暫停說明已經很完整）");
   ok(s.l2.stepReef && !s.l2.envReef && s.current === "tip-l2-reef" && !s.queue.includes("tip-l2-look"), `程式步驟撞礁：RUN 結束後出現「礁石的規則不一樣了」；「預報與結果」延到下一次 RUN ${J({ l2: s.l2, q: s.queue })}`);
+  ok(await okLabel(pg) === "我來試試", "C-4：礁石的規則不一樣了按鈕是「我來試試」");
   const tx = await coachText(pg);
   ok(tx.includes("Level 1") && tx.includes("不會停止") && tx.includes("想一想"), `文案：對照 Level 1、引導問句 ${J(tx)}`);
   ok(await pg.evaluate(() => /礁石/.test(document.getElementById("hint").textContent) || records.runHistory[0].steps.some(x => x.status === "warn")), "RUN 結果與執行紀錄照舊保留（遊戲判定不變）");
@@ -1252,6 +1261,7 @@ console.log("32. 等待一回合（L2-wait、L2-wait2）");
   ok(after.turns === before.turns + 1 && after.waits === before.waits + 1 && after.prog === before.prog, `等待：用掉 1 回合、程式保留沒有執行 ${J({ before, after })}`);
   const s2 = await snap(pg), tx = await coachText(pg);
   ok(s2.current === "tip-l2-wait2" && tx.includes("等待也會用掉一回合") && !/一定|比較快|更省/.test(tx), `第一次等待後：出現「等待之後」，不暗示等待一定比較好 ${J(tx)}`);
+  ok(await okLabel(pg) === "繼續探索", "C-4：等待之後按鈕是「繼續探索」");
   await ok1(pg); await doWait(pg);
   ok(!(await snap(pg)).visible, "再等待：不再出現");
   ok(errs.length === 0, `沒有頁面錯誤 ${errs.join(" ")}`);
@@ -1578,6 +1588,7 @@ console.log("42. 第一次預判答錯");
   await l3run(pg, ["turnRight"], "A1");
   const p3 = await pg.evaluate(() => records.predictions.at(-1)), s = await snap(pg), tx = await coachText(pg);
   ok(p3 && p3.match === false && s.current === "tip-l3-pjmiss", `真的作答而且答錯：RUN 結束後出現 ${J({ m: p3 && p3.match, cur: s.current })}`);
+  ok(await okLabel(pg) === "再想想", "C-4：和預判不一樣按鈕是「再想想」");
   ok(tx.includes("洋流") && tx.includes("風") && tx.includes("哪個地方想得不一樣") && !/[A-H][1-8]/.test(tx) && !/一定是|都是因為/.test(tx), `不洩漏座標、不暗示一定是洋流或風 ${J(tx)}`);
   ok(await pg.evaluate(() => { const c = document.getElementById("coach"); return c.classList.contains("inline") && c.previousElementSibling && c.previousElementSibling.id === "hint"; }), "嵌入在 RUN 結果下面（不遮住結果）");
   await ctx.close();
@@ -1601,6 +1612,7 @@ console.log("43. 纏繞、解纏、拾取");
   await doWait(pg);
   const s = await snap(pg), ent = await pg.evaluate(() => state.bottles.filter(w => w.entangled).map(w => w[2]));
   ok(s.current === "tip-l3-tangle" && ent.length > 0 && ent.every(k => k === "plastic"), `第一次真的纏繞（纏住的是塑膠袋）：回合結束後出現「怎麼解開纏繞」${J(ent)}`);
+  ok(await okLabel(pg) === "知道了" && (await pg.evaluate(() => document.getElementById("coach-text").textContent)).includes("解開塑膠袋後，記得在同一回合拾取，否則它可能再次被推向礁石喔！"), "C-4：怎麼解開纏繞含同回合拾取提醒、按鈕「知道了」");
   ok(await pg.evaluate(() => { const r = document.getElementById("coach-ring").getBoundingClientRect(), b = document.querySelector('#btn-cards [data-btn="untangle"]').getBoundingClientRect(); return !document.getElementById("coach-ring").hidden && r.left <= b.left && r.right >= b.right && r.top <= b.top && r.bottom >= b.bottom; }), "高亮框圍住「解纏」指令卡");
   const tx = await coachText(pg);
   ok(tx.includes("右邊") && tx.includes("解纏") && tx.includes("1 次"), `文案 ${J(tx)}`);
@@ -1611,6 +1623,7 @@ console.log("43. 纏繞、解纏、拾取");
   await l3run(pg, ["forward", "untangle"], "skip");
   const s2 = await snap(pg), fr = await pg.evaluate(() => ({ unt: state.untangles, bag: state.bottles.filter(w => w[2] === "plastic").map(w => [cellName(w[0], w[1]), !!w.entangled]) }));
   ok(fr.unt === 1 && s2.current === "tip-l3-untangled" && s2.l3.freed.length === 1 && fr.bag.length === 2, `解纏成功、塑膠袋沒被拾取（仍在地圖上）：出現「解纏之後」${J(fr)}`);
+  ok(await okLabel(pg) === "我來試試", "C-4：解纏之後按鈕是「我來試試」");
   const t2 = await coachText(pg), ttl = await pg.evaluate(() => document.getElementById("coach-title").textContent);
   const freedNow = await pg.evaluate(() => { const ids = new Set(SeaTutorial.snapshot().l3.freed); return state.bottles.filter(w => ids.has(w.id)).map(w => !!w.entangled); });
   ok(ttl === "解纏之後" && freedNow.every(Boolean) && t2.includes("又被洋流和風推回礁石纏住了") && t2.includes("怎麼安排指令"), `實際情況：剛才解開的塑膠袋在回合結束時又被纏住 → 文案照實說「又被…纏住了」${J({ freedNow, t2 })}`);
@@ -2039,6 +2052,7 @@ console.log("58. Level 1、2、3 的撞礁規則不混淆");
     const r = await o.pg.evaluate(() => records.runHistory[0].steps.some(x => x.status === "fatal"));
     const s3 = await snap(o.pg);
     ok(r && s3.err.issue && s3.err.issue.code === "REEF" && s3.err.issue.fatal && s3.current === "tip-err-reef", `${lv} 撞礁：重大錯誤（RUN 停止），出現撞礁引導 ${J({ cur: s3.current, issue: s3.err.issue })}`);
+    if (s3.current === "tip-err-reef") ok(await okLabel(o.pg) === "我來試試", `C-4：${lv} 錯誤引導按鈕是「我來試試」`);
     await o.ctx.close();
   }
 }

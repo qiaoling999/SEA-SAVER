@@ -1647,9 +1647,9 @@ const PRED_TYPES = {
                fmt: v => DIR_ARROW[v], aria: v => DIR_LABEL[v], wide: false },
   firstZone: { intro: "船長在出發前，會先想想這次任務可能會發生什麼。",
                q: "看看你剛剛排好的程式，你覺得這次 RUN 會先在哪一區成功卸載？", options: ["A", "B", "none"],
-               fmt: v => v === "none" ? "這次不會卸載" : `${v} 區`,
-               fmtActual: v => v === "none" ? "這次沒有成功卸載" : `${v} 區`,
-               aria: v => v === "none" ? "這次不會卸載" : `${v} 區`, wide: true },
+               fmt: v => v === "none" ? "這次不會卸載" : ZONE_LABEL[v],
+               fmtActual: v => v === "none" ? "這次沒有成功卸載" : ZONE_LABEL[v],
+               aria: v => v === "none" ? "這次不會卸載" : ZONE_LABEL[v], wide: true },
 };
 /** 1-3：兩個海廢的組合（不分順序），依本關實際有的海廢數量列出可能組合 */
 const cargoKey = kinds => kinds.slice().sort().join("+");
@@ -2289,7 +2289,7 @@ function renderLevelTexts() {
   document.getElementById("mission-info").innerHTML = [
     ...(LEVEL.coordsTodo ? [["座標狀態", "暫定配置（TODO：待設計者確認）"]] : []),
     ["船起點", `${cellName(s.x, s.y)}（x=${s.x}, y=${s.y}），${DIR_LABEL[s.dir]}`],
-    ...types.map(t => [`${infoOf(t).label}（→ ${infoOf(t).zone}）`, list(t)]),
+    ...types.map(t => [`${infoOf(t).label}（→ ${ZONE_LABEL[infoOf(t).zone]}）`, list(t)]),
     ["礁石", LEVEL.reefs.map(([x, y]) => cellName(x, y)).join("、")],
     ...(LEVEL.reefBlock ? [["礁石阻擋", "礁石是一般障礙物：小船撞礁、出界 → 停在原格，條件不成立，後面的指令繼續執行（不會重大錯誤、不會停止 RUN）。回合結束被洋流推向礁石 → 小船停在原格，記為「洋流受礁石阻擋」。每次 RUN 只在第一次條件不成立時暫停"]] : []),
     [LEVEL.zoneNames.A, cellName(...LEVEL.zoneA)],

@@ -147,7 +147,7 @@ completeText: "2 個可回收海廢、2 個一般垃圾都分類正確，而且�
     ship: { x: 4, y: 8, dir: "up" },                                                      // D8 朝上
     wastes: [[5,4,"plastic","clean"],[1,6,"plastic","clean"],[2,5,"bottle"],[8,6,"bottle"],[3,4,"cup"],[4,2,"cup"]],
     reefs: [[3,3],[6,4],[7,5],[5,6],[8,3],[4,4],[7,7]],   // C3、F4、G5、E6、H3、D4、G7（Level 2 礁石都是一般障礙物）
-    zoneA: [7,1], zoneB: [2,1], zoneNames: { A: "A 回收區", B: "B 垃圾區" }, wasteWord: "海廢", tutorial: false,
+    zoneA: [7,1], zoneB: [2,1], zoneNames: { A: "回收區", B: "垃圾區" }, wasteWord: "海廢", tutorial: false,
     current: CURRENT_DIRS.up,
     currentSeq: [CURRENT_DIRS.up, CURRENT_DIRS.right, CURRENT_DIRS.up, CURRENT_DIRS.left],
     shipDrift: true, reefBlock: true, warnPauseOnce: true, stackLimit: 2, cargoCapacity: 3,
@@ -165,7 +165,7 @@ completeText: "2 個可回收海廢、2 個一般垃圾都分類正確，而且�
     ],
     rulesFull: [
       "🪨 <b>礁石阻擋</b>：小船撞礁或出界時停在原格，該指令條件不成立，後面的指令照常執行（不會重大錯誤）。回合結束被洋流推向礁石時，小船停在原格，記為「洋流受礁石阻擋」。",
-      "📣 洋流依「↑、→、↑、←」4 回合循環。塑膠袋是一般海廢（乾淨塑膠袋 → A 回收區）。",
+      "📣 洋流依「↑、→、↑、←」4 回合循環。塑膠袋是一般海廢（乾淨塑膠袋 → 回收區）。",
     ],
     intro: [{ sel: ".mapcard", title: "提醒：礁石會擋住小船", text: "小船撞到<b>礁石</b>時會停在原格，這一步<b>條件不成立</b>，後面的指令照常執行。<br>回合結束時，洋流把小船推向礁石，小船也會被擋住、留在原地。<br>前方有礁石時，試試看其他方向！" }],
     goalTotal: 4, goalKinds: { plastic: 1 },
@@ -176,7 +176,7 @@ completeText: "2 個可回收海廢、2 個一般垃圾都分類正確，而且�
     id: "2-3", name: "Level 2-3", theme: "current", ship: { x: 4, y: 8, dir: "up" },
     wastes: [[5,4,"bottle"],[4,4,"plastic","clean"],[2,5,"bottle"],[8,6,"bottle"],[3,2,"cup"],[1,6,"plastic","clean"],[4,2,"cup"]],
     reefs: [[3,3],[6,4],[7,5],[5,6],[2,7],[6,2]],   // C3、F4、G5、E6、B7、F2（Level 2 礁石都是一般障礙物）
-    zoneA: [7,1], zoneB: [2,1], zoneNames: { A: "A 回收區", B: "B 垃圾區" }, wasteWord: "海廢", tutorial: false,
+    zoneA: [7,1], zoneB: [2,1], zoneNames: { A: "回收區", B: "垃圾區" }, wasteWord: "海廢", tutorial: false,
     current: CURRENT_DIRS.right,
     currentSeq: [CURRENT_DIRS.right, CURRENT_DIRS.up, CURRENT_DIRS.up, CURRENT_DIRS.left, CURRENT_DIRS.down],   // 5 回合一循環
     shipDrift: true, reefBlock: true, warnPauseOnce: true, stackLimit: 2, cargoCapacity: 4,
@@ -207,7 +207,7 @@ completeText: "2 個可回收海廢、2 個一般垃圾都分類正確，而且�
     // 階段 3.3：方案 C「先撿近的，再躲在礁石旁等」（研究報告 https://claude.ai/artifact/AKE12b1x97ERgfwef9wGCt；舊版 2-4 資料見 tests/baseline/history/level2-2-4-v1/）
     wastes: [[1,4,"plastic","clean"],[1,5,"bottle"],[5,6,"cup"],[8,8,"bottle"]],   // A4 乾淨塑膠袋、A5 寶特瓶、E6 紙飲料杯、H8 寶特瓶
     reefs: [[2,3],[6,3],[2,4],[4,4],[2,5]],   // B3、F3、B4、D4、B5（Level 2 礁石都是一般障礙物）
-    zoneA: [7,1], zoneB: [2,1], zoneNames: { A: "A 回收區", B: "B 垃圾區" }, wasteWord: "海廢", tutorial: false,
+    zoneA: [7,1], zoneB: [2,1], zoneNames: { A: "回收區", B: "垃圾區" }, wasteWord: "海廢", tutorial: false,
     current: CURRENT_DIRS.up,
     currentSeq: [CURRENT_DIRS.up, CURRENT_DIRS.up, CURRENT_DIRS.up, CURRENT_DIRS.left, CURRENT_DIRS.up],   // 5 回合一循環
     shipDrift: true, reefBlock: true, warnPauseOnce: true, stackLimit: 2, cargoCapacity: 4,
@@ -215,7 +215,7 @@ completeText: "2 個可回收海廢、2 個一般垃圾都分類正確，而且�
     cmdLimit: 5,   // 階段 3.1：每回合最多 5 張指令
     rules: [
       "這關沒有新規則：洋流預報、跨邊界、聚集和礁石都和前面一樣。",
-      "這關要把 4 個海廢全部送到 A 回收區。",
+      "這關要把 4 個海廢全部送到回收區。",
       "RUN 與「等待一回合」都會讓洋流更新，小船也會一起被推動。",
       "先觀察，再決定什麼時候行動。",
     ],
@@ -235,14 +235,14 @@ completeText: "2 個可回收海廢、2 個一般垃圾都分類正確，而且�
       "延續 Level 2 全部規則，不新增規則。研究結果：最少 6 回合、18 個指令單位；允許或不使用「等待一回合」都一樣。立刻去追左上兩個海廢約需 6 回合、29 個指令單位。",
     ],
     goalTotal: 4, goalKinds: { plastic: 1 },
-    missionStudent: "把 <b>4 個海廢全部</b>送到 A 回收區，其中包含 <b>1 個塑膠袋</b>。<br><small>觀察洋流預報，想想什麼時候行動最省力。</small>",
+    missionStudent: "把 <b>4 個海廢全部</b>送到回收區，其中包含 <b>1 個塑膠袋</b>。<br><small>觀察洋流預報，想想什麼時候行動最省力。</small>",
     completeText: "你觀察洋流預報、選擇行動的時機，把 4 個海廢全部送回來了！",
   },
   "2-5": {
     id: "2-5", name: "Level 2-5", theme: "current", ship: { x: 4, y: 8, dir: "up" },
     wastes: [[3,4,"plastic","clean"],[6,6,"plastic","clean"],[8,3,"bottle"],[2,5,"bottle"],[5,5,"bottle"],[1,3,"cup"],[4,6,"cup"],[7,7,"cup"]],
     reefs: [[4,3],[7,4],[3,6],[7,6],[5,2],[8,5],[5,7],[6,3],[2,3]],   // D3、G4、C6、G6、E2、H5、E7、F3、B3（Level 2 礁石都是一般障礙物）
-    zoneA: [7,1], zoneB: [2,1], zoneNames: { A: "A 回收區", B: "B 垃圾區" }, wasteWord: "海廢", tutorial: false,
+    zoneA: [7,1], zoneB: [2,1], zoneNames: { A: "回收區", B: "垃圾區" }, wasteWord: "海廢", tutorial: false,
     current: CURRENT_DIRS.right,
     currentSeq: [CURRENT_DIRS.right, CURRENT_DIRS.up, CURRENT_DIRS.left, CURRENT_DIRS.up, CURRENT_DIRS.right, CURRENT_DIRS.down],   // 6 回合一循環
     shipDrift: true, reefBlock: true, warnPauseOnce: true, stackLimit: 2, cargoCapacity: 4,
@@ -275,7 +275,7 @@ completeText: "2 個可回收海廢、2 個一般垃圾都分類正確，而且�
     inputMode: "buttons", cmdLimit: 5, editor: { loop: true },   // 階段 4.4A：改用共用按鈕編輯器（每次 RUN 最多 5 個指令單位）；換牌改為「等待一回合」
     id:"3-1", name:"Level 3-1", theme:"current", shipDrift:true, ship:{x:4,y:8,dir:"up"},
     wastes:[[5,5,"bottle"],[2,5,"bottle"],[7,6,"bottle"],[3,4,"cup"],[6,3,"cup"],[1,7,"plastic","clean"]],
-    reefs:[[3,3],[6,5],[8,4],[5,2]], zoneA:[7,1], zoneB:[2,1], zoneNames:{A:"A 回收區",B:"B 垃圾區"},
+    reefs:[[3,3],[6,5],[8,4],[5,2]], zoneA:[7,1], zoneB:[2,1], zoneNames:{A:"回收區",B:"垃圾區"},
     wasteWord:"海廢", tutorial:false, current:{dir:"right",label:"→ 往右（東）"}, stackLimit:2, cargoCapacity:4,
     wind:{dir:"up",strength:1,label:"↑ 往上・弱風（1 格）"},
     prediction:"wasteAfter", predTrigger:"currentEvent", predInline:true, predLockFirst:true, bonusPrediction:"env",
@@ -292,7 +292,7 @@ completeText: "2 個可回收海廢、2 個一般垃圾都分類正確，而且�
     inputMode: "buttons", cmdLimit: 5, editor: { loop: true },   // 階段 4.4A：改用共用按鈕編輯器（每次 RUN 最多 5 個指令單位）；換牌改為「等待一回合」
     id:"3-2", name:"Level 3-2", theme:"current", shipDrift:true, ship:{x:4,y:8,dir:"up"},
     wastes:[[4,5,"bottle"],[1,6,"bottle"],[7,5,"bottle"],[3,3,"cup"],[6,6,"cup"],[8,2,"plastic","clean"],[2,4,"cup"]],
-    reefs:[[5,3],[7,4],[3,6],[6,2]], zoneA:[7,1], zoneB:[2,1], zoneNames:{A:"A 回收區",B:"B 垃圾區"},
+    reefs:[[5,3],[7,4],[3,6],[6,2]], zoneA:[7,1], zoneB:[2,1], zoneNames:{A:"回收區",B:"垃圾區"},
     wasteWord:"海廢", tutorial:false, current:{dir:"right",label:"→ 往右（東）"}, stackLimit:2, cargoCapacity:4,
     weatherSeq:[
       {wind:{dir:"up",strength:1,label:"↑ 往上・弱風（1 格）"},fog:false},
@@ -312,7 +312,7 @@ completeText: "2 個可回收海廢、2 個一般垃圾都分類正確，而且�
     inputMode: "buttons", cmdLimit: 5, editor: { loop: true },   // 階段 4.4A：改用共用按鈕編輯器（每次 RUN 最多 5 個指令單位）；換牌改為「等待一回合」
     id:"3-3", name:"Level 3-3", theme:"current", shipDrift:true, ship:{x:4,y:8,dir:"up"},
     wastes:[[5,5,"bottle"],[2,4,"bottle"],[8,6,"bottle"],[3,3,"cup"],[6,6,"cup"],[1,7,"plastic","clean"],[7,3,"cup"]],
-    reefs:[[4,3],[6,4],[3,6],[8,5]], zoneA:[7,1], zoneB:[2,1], zoneNames:{A:"A 回收區",B:"B 垃圾區"},
+    reefs:[[4,3],[6,4],[3,6],[8,5]], zoneA:[7,1], zoneB:[2,1], zoneNames:{A:"回收區",B:"垃圾區"},
     wasteWord:"海廢", tutorial:false, current:{dir:"right",label:"→ 往右（東）"}, stackLimit:2, cargoCapacity:4,
     weatherSeq:[
       {wind:{dir:"up",strength:1,label:"↑ 往上・弱風（1 格）"},fog:false},
@@ -334,7 +334,7 @@ completeText: "2 個可回收海廢、2 個一般垃圾都分類正確，而且�
     inputMode: "buttons", cmdLimit: 5, editor: { loop: true, untangle: true },   // 階段 4.4A：改用共用按鈕編輯器（每次 RUN 最多 5 個指令單位）；換牌改為「等待一回合」
     id:"3-4", name:"Level 3-4", theme:"current", shipDrift:true, ship:{x:4,y:8,dir:"up"},
     wastes:[[3,4,"plastic","clean"],[6,6,"plastic","clean"],[8,3,"bottle"],[2,5,"bottle"],[5,5,"bottle"],[1,3,"cup"],[4,6,"cup"],[7,7,"cup"]],
-    reefs:[[4,3],[7,4],[3,6],[7,6],[5,2],[8,5]], zoneA:[7,1], zoneB:[2,1], zoneNames:{A:"A 回收區",B:"B 垃圾區"},
+    reefs:[[4,3],[7,4],[3,6],[7,6],[5,2],[8,5]], zoneA:[7,1], zoneB:[2,1], zoneNames:{A:"回收區",B:"垃圾區"},
     wasteWord:"海廢", tutorial:false, current:{dir:"right",label:"→ 往右（東）"}, stackLimit:2, cargoCapacity:4,
     allowEntangle:true, allowSplitEntangle:true, untangleTool:true, requireUntangle:true,
     weatherSeq:[
@@ -355,7 +355,7 @@ completeText: "2 個可回收海廢、2 個一般垃圾都分類正確，而且�
     inputMode: "buttons", cmdLimit: 5, editor: { loop: true, untangle: true },   // 階段 4.4A：改用共用按鈕編輯器（每次 RUN 最多 5 個指令單位）；換牌改為「等待一回合」
     id:"3-5", name:"Level 3-5", theme:"current", shipDrift:true, ship:{x:4,y:8,dir:"up"},
     wastes:[[2,4,"plastic","clean"],[6,6,"plastic","clean"],[8,3,"bottle"],[3,5,"bottle"],[5,4,"bottle"],[1,3,"cup"],[4,6,"cup"],[7,7,"cup"],[5,7,"cup"]],
-    reefs:[[4,3],[7,4],[3,6],[7,6],[5,2],[8,5]], zoneA:[7,1], zoneB:[2,1], zoneNames:{A:"A 回收區",B:"B 垃圾區"},
+    reefs:[[4,3],[7,4],[3,6],[7,6],[5,2],[8,5]], zoneA:[7,1], zoneB:[2,1], zoneNames:{A:"回收區",B:"垃圾區"},
     wasteWord:"海廢", tutorial:false, current:{dir:"right",label:"→ 往右（東）"}, stackLimit:2, cargoCapacity:4,
     allowEntangle:true, allowSplitEntangle:true, untangleTool:true, requireUntangle:true,
     weatherSeq:[
