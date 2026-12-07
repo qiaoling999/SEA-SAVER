@@ -677,6 +677,41 @@
       variants: () => [L3_UNTANGLED_AGAIN, L3_UNTANGLED_MOVED] },
   );
 
+  // ===== Stage 5.1：海洋情報（六則，docs/assets-stage5/ocean_info.md）=====
+  // 沿用教學提示的佇列：一次一張、RUN 與環境動畫中不出現（之後再恢復）、同一次網頁只自動出現一次（mem.seen）、可以關閉。
+  // 只在「實際事件」發生後的回合結束出現；同一次回合結束已有其他提示時讓位，下一次再試（不堆疊）。不計分、不影響通關。
+  const info = { plastic: false, cluster: false, wind: false, entangle: false };
+  function infoObserve(name, data) {
+    if (name === "levelEnter" || name === "levelRestart") Object.assign(info, { cluster: false, wind: false, entangle: false });
+    if (name === "envEvent") {
+      if (data.clusters > 0) info.cluster = true;
+      if (data.phase === "wind") info.wind = true;
+      if (data.entangles > 0) info.entangle = true;
+    }
+    if (name === "runEnd") {
+      try { if ((state.cargo || []).some(c => c.kind === "plastic") || ((state.deliveredByKind || {}).plastic > 0)) info.plastic = true; } catch (e) {}
+    }
+  }
+  const INFO_NOTE = "<small class=\"info-model\">遊戲中的格數與移動順序是簡化模型，真實海洋不一定照固定順序或格數移動。</small>";
+  const infoText = (img, body, think, note) => `<figure class="info-fig"><img src="assets/stage5/info/${img}.webp" alt="" loading="lazy" onerror="this.parentNode.remove()"></figure>`
+    + `<p>${body}</p><p class="info-think">🧭 <b>船長想一想：</b>${think}</p>${note || ""}`;
+  const infoReady = () => !anyPending() && !isRunning() && !(typeof errWanted === "function" && errWanted());
+  const INFO_CARDS = [
+    { id: "info-plastic", title: "塑膠袋都能回收嗎？", levels: ALL_LV_INFO(), when: () => info.plastic && infoReady(),
+      text: infoText("01_plastic_bags", "乾淨的單一材質塑膠袋可以回收，但沾有油污或食物殘渣的塑膠袋，通常需要當作一般垃圾處理。<br><small>實際分類請依所在地的規定。</small>", "在遊戲中，這個海廢要送到哪個區？") },
+    { id: "info-current", title: "海廢也會旅行！", levels: LV2, when: () => infoReady(),
+      text: infoText("02_current", "洋流就像海洋中的輸送帶，可能把漂浮的垃圾帶到很遠的地方。", "要追著海廢跑，還是先到它可能經過的位置？", INFO_NOTE) },
+    { id: "info-convergence", title: "海廢集合了！", levels: ALL_LV_INFO(), when: () => info.cluster && !fogNow() && infoReady(),   // 起霧時不出現，避免透露看不見的海廢
+      text: infoText("03_convergence", "當海水流動並匯聚時，漂浮的垃圾可能集中在同一片海域。<br><small>圖中的漩渦只是示意：不是所有洋流都會把垃圾吸進去。</small>", "如果海廢集中在一起，要怎麼規劃路線？", INFO_NOTE) },
+    { id: "info-wind", title: "風也會推動海廢！", levels: LV3, when: () => info.wind && infoReady(),
+      text: infoText("04_wind", "海上的漂浮物除了受到洋流影響，也可能因為風吹而改變移動方向與速度。", "你能利用風向預報先做好準備嗎？", INFO_NOTE) },
+    { id: "info-fog", title: "看不見，不代表消失！", levels: LV3, when: () => fogNow() && infoReady(), valid: fogNow,
+      text: infoText("05_fog", "海上起霧時，能看見的範圍會縮小，但物體仍然存在，也可能繼續移動。", "看不清楚時，你可以利用哪些線索？") },
+    { id: "info-entangle", title: "海廢被困住了！", levels: LV3, when: () => info.entangle && !fogNow() && infoReady(),
+      text: infoText("06_entangled", "塑膠袋、廢棄漁網等海廢可能卡在礁石上，讓清理工作變得更加困難。", "應該先解纏還是先拾取？") },
+  ];
+  function ALL_LV_INFO() { return LV1.concat(LV2, LV3); }
+
   // ===== 4.5B-7：錯誤後的思考引導（一層引導問句，不做三層） =====
   // 只讀 script.js 的 stepIssue 事件：移動用引擎既有的 REEF／OUT／WASTE，拾取／卸載／解纏用引擎回傳的 code（不比對中文）。
   // 一般錯誤提示（#hint）說明「發生什麼事」；這裡只問一個問題，讓學生自己想原因。不替學生改程式、不給路線、不強制作答。
@@ -745,6 +780,9 @@
     // 顯示前、被收起後恢復前都再確認：仍是這次 RUN 的同一類錯誤（下一次 RUN、等待、重新開始、切換關卡後就作廢）
     valid: () => errGuideFor(err.issue) === gd && !isRunning(),
   })));
+  // Stage 5.1：海洋情報排在所有教學提示之後：同一次回合結束已有其他提示（含錯誤引導）時讓位
+  // 錯誤引導想出現時（errWanted），海洋情報也讓位
+  if (TIPS_ON) TUTORIALS.push(...INFO_CARDS.map(c => Object.assign({ errYield: true, builtin: true, info: true, reviewSeenOnly: true, on: ["runEnd", "waitEnd"], anchor: ".mapcard", tag: "🌊 海洋情報", ok: "繼續探索" }, c)));
 
   // ----- 排隊與顯示時機 -----
   function flushSoon() { setTimeout(flush, 0); }
@@ -821,6 +859,7 @@
       guideObserve(name, data);
       l2Observe(name, data);
       l3Observe(name, data);
+      infoObserve(name, data);
       errObserve(name, data);
       // 4.5B-7：新的 RUN、等待一回合開始處理時，正在顯示的上一回合錯誤引導直接收起，不帶到新的結果（其他提示照原本的收起／恢復規則）
       if ((name === "runStart" || name === "waitEnd") && current && !current.review && ERR_GUIDES.some(gd => gd.id === current.def.id)) { log("drop", current.def.id, "stale"); current = null; hide(); }

@@ -691,6 +691,7 @@ let running = false;
 /** 階段 4.5B-1：把遊戲事件通知教學層（js/tutorial.js）。教學層只讀取狀態；這裡出錯也不會影響遊戲 */
 function tutEmit(name, data) {
   try { if (window.SeaTutorial) window.SeaTutorial.emit(name, data || {}); } catch (e) { /* 教學層錯誤不影響遊戲 */ }
+  try { if (window.SeaSound) window.SeaSound.onEvent(name, data || {}); } catch (e) { /* Stage 5.1：音效錯誤不影響遊戲 */ }
 }
 let swapMode = false;
 let swapSel = new Set();
