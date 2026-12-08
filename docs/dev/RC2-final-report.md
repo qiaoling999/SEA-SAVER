@@ -14,7 +14,7 @@
 | RC2-C | `cfac0dc` | 三個互動練習、重新開始重播本關教學、作業框說明、提示靠近目標、Level 3 預報格式、預判標籤、航海搭檔 |
 | RC2-D | `8461d86` | 字級、中央海洋情報、霧、解纏動畫、勾勾、視覺修飾、MADE BY CHO BEAN |
 | RC2-E | `ae52ec3` | 通關角色與肯定、Level 完成、15／15 最終結局、開場劇情（E-4） |
-| RC2-F | （本 commit） | 全面回歸、5 個真正問題修正、過時測試預期更新、報告 |
+| RC2-F | `255c2c3` | 全面回歸、5 個真正問題修正、過時測試預期更新、報告 |
 
 ## RC2 規則一覽（已確認的規則變動）
 
@@ -116,8 +116,11 @@
 
 - 2026-12-08 23:00：推送標籤 `rc1` 被拒（HTTP 403，推送權限只允許分支）。沒有重試。
 - RC2-A～E：每個階段 commit 後推送分支成功（遠端提示倉庫已搬到 `https://github.com/qiaoling999/SEA-SAVER.git`，舊網址仍可推送）。
-- RC2-F：PUSH_F
+- RC2-F：`255c2c3` 推送成功（遠端分支與本機一致）。
 
 ## 最終分支狀態
 
-BRANCH_STATUS
+- 分支 `level2-current-forecast`：RC2 測試完成點 `255c2c3`（之後只多一個更新本報告的 commit），遠端與本機一致，工作區乾淨。
+- `main`：`166da8b`，**沒有變動**；本分支比 main 多 43 個 commit。合併 main 需要使用者同意。
+- 固定連結（RC2 測試完成點）：https://github.com/qiaoling999/SEA-SAVER/tree/255c2c3ad6ba258f0ef879aa29d915c62cfd7775
+- 回到 RC1：`git checkout 0cf5ec7`
