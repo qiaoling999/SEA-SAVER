@@ -292,6 +292,7 @@ function renderEnvironmentBanner() {
   if (!el || !LEVEL.current) return;
   const fc = document.getElementById("forecast");
   if (LEVEL.currentSeq) {
+    { fc.classList.remove("fc-weather"); document.getElementById("fc-next").classList.remove("fc-wind"); const vis = document.getElementById("fc-vis"); if (vis) vis.hidden = true; }   // RC2-C：從 Level 3 切回來
     const n = playingTurn(), now = currentForTurn(n), next = currentForTurn(n + 1);
     el.textContent = "🌊 洋流預報";
     fc.hidden = false;
@@ -308,6 +309,27 @@ function renderEnvironmentBanner() {
     return;
   }
   if (fc) fc.hidden = true;
+  // RC2-C：Level 3 預報改用和 Level 2 相同的格式（標籤＋方向箭頭）。內容和原本一樣只有「下一次 RUN／等待時」這一回合的
+  //   洋流、風向、風力與視野，不多提供任何未來資訊。
+  el.classList.remove("env-wrap");
+  if (hasWeather() && fc && isBtnMode()) {
+    const n = playingTurn(), env = displayEnvironment(), DZ = { up: "北", right: "東", down: "南", left: "西" };
+    el.textContent = "🌦️ 預報";
+    fc.hidden = false; fc.classList.add("fc-weather");
+    document.getElementById("fc-now").innerHTML = `<small>第 ${n} 回合・本回合</small><b>🌊 洋流 ${DIR_ARROW[LEVEL.current.dir]} ${DZ[LEVEL.current.dir]}</b>`;
+    const nx = document.getElementById("fc-next");
+    nx.innerHTML = env.wind
+      ? `<small>💨 風向・風力</small><b>${DIR_ARROW[env.wind.dir]} ${DZ[env.wind.dir]}・${env.wind.strength >= 2 ? "強風 2 格" : "弱風 1 格"}</b>`
+      : `<small>💨 風</small><b>無風</b>`;
+    nx.classList.add("fc-wind");
+    let vis = document.getElementById("fc-vis");
+    if (LEVEL.weatherSeq) {
+      if (!vis) { vis = document.createElement("span"); vis.className = "fc vis"; vis.id = "fc-vis"; fc.appendChild(vis); }
+      vis.hidden = false; vis.innerHTML = `<small>視野</small><b>${env.fog ? "🌫️ 有霧" : "☀️ 清楚"}</b>`;
+    } else if (vis) vis.hidden = true;
+    return;
+  }
+  if (fc) { fc.classList.remove("fc-weather"); const nx = document.getElementById("fc-next"); if (nx) nx.classList.remove("fc-wind"); const vis = document.getElementById("fc-vis"); if (vis) vis.hidden = true; }
   el.classList.toggle("env-wrap", hasWeather());
   if (hasWeather()) el.innerHTML = ["下一回合", ...environmentLabel().split("　")].map(t => `<b class="env-seg">${t}</b>`).join("");
   else el.textContent = `🌊 洋流方向：${LEVEL.current.label}`;
@@ -599,7 +621,7 @@ if (ws.length === 1) {
     }
   });
 }
-      if (pendingPrediction && pendingPrediction.targetId != null && ws.some(w => w.id === pendingPrediction.targetId)) cls += " pred-target-cell";
+      if (pendingPrediction && pendingPrediction.targetId != null && ws.some(w => w.id === pendingPrediction.targetId)) { cls += " pred-target-cell"; inner += `<span class="pred-tag" aria-hidden="true">預判目標</span>`; }   // RC2-C：實線框＋文字標籤（和作業格的黃色虛線不同）
       if (ws.some(w => w.entangled)) cls += " entangled";   // Level 3：纏在礁石上的塑膠袋（原本漏加這個 class）
       if (has(LEVEL.reefs, x, y)) {
   inner += `
@@ -1175,6 +1197,8 @@ async function waitOneTurn() {
 }
 // ===== RC2-B：學習回饋（只根據這次 RUN 實際發生的事件；每種回饋在同一關只說一次，避免一直重複） =====
 let lastTurnWasWait = false;
+/** RC2-C：航海搭檔的一句話（放在結果欄，不彈窗、不打斷操作） */
+const captainSay = (text, pose) => `<span class="cap-say"><img src="assets/stage5/captain/${pose || "cheer"}.webp" alt="" width="256" height="256" onerror="this.remove()"><span>${text}</span></span>`;
 const feedbackShown = new Set();
 function learningFeedback(fb, loops, steps) {
   const say = (key, text) => { if (feedbackShown.has(key)) return null; feedbackShown.add(key); return text; };
@@ -1573,7 +1597,7 @@ async function runProgram() {
     // 完成任務時，所有畫面更新之後一定打開結算視窗（就算前面的畫面更新出錯也一樣）
     // Stage 4.5C-1：第一次答對額外挑戰時在結果欄補一行（不換掉本回合結果）
     const fbLine = learningFeedback(fb, loopResults, steps);
-    if (fbLine) appendHintNote(fbLine);
+    if (fbLine) appendHintNote(captainSay(fbLine, /^🔍/.test(fbLine) ? "think" : "cheer"));
     if (bonusJustDone) { appendHintNote(`⭐ 額外挑戰完成：${bonusDef().label}（第 ${state.turns} 回合）！`); if (!justCompleted) updateSessionBonus(); }
     if (justCompleted) openSettlement();
     else if (isFreePlayRun) appendHintNote("🧹 繼續清理紀錄：不會改變正式通關成績。");   // 不換掉本回合結果（洋流、風、預判說明都保留）
@@ -1834,8 +1858,12 @@ function flashPath(from, to) {
   const board = document.getElementById("board");
   const mark = (name, cls, label) => { const c = board.querySelector(`.cell[aria-label="${name}"]`); if (!c) return; c.classList.add(cls); const t = document.createElement("span"); t.className = "path-label"; t.textContent = label; c.appendChild(t); };
   const weather = !!(LEVEL.wind || LEVEL.weatherSeq);
-  mark(from, "path-from", from === to ? (weather ? "環境前後：原地" : "洋流前後：原地") : (weather ? "環境前" : "洋流前"));
-  if (from !== to) mark(to, "path-to", weather ? "環境後" : "洋流後");
+  // RC2-C：虛線＝起點（指令執行後），實線＝終點（受到洋流／洋流與風後），終點標籤附上移動方向；位置相同時合併成一個標籤
+  const after = weather ? "受到洋流與風後" : "受到洋流後";
+  const dx = to.charCodeAt(0) - from.charCodeAt(0), dy = +to.slice(1) - +from.slice(1);
+  const arrow = (dy < 0 ? "↑" : dy > 0 ? "↓" : "") + (dx < 0 ? "←" : dx > 0 ? "→" : "");
+  mark(from, "path-from", from === to ? `指令執行後＝${after}（沒有移動）` : "① 指令執行後");
+  if (from !== to) mark(to, "path-to", `② ${after} ${arrow}`);
   setTimeout(() => board.querySelectorAll(".path-from,.path-to").forEach(c => c.classList.remove("path-from", "path-to")), 3200);
   setTimeout(() => board.querySelectorAll(".path-label").forEach(t => t.remove()), 3200);
 }
@@ -1952,7 +1980,7 @@ function renderPrediction() {
       // Level 2：RUN＋洋流更新後才比較位置，不用「答對／答錯」
       // 階段 4.5B-6：有風的關卡，紀錄的是「洋流和風之前」與「洋流和風之後」兩個位置 → 稱為環境前／環境後（和地圖上的標籤一致）
       const W = hasWeather();
-      const path = (last.from ? `<br><small>${W ? "環境前" : "洋流前"}：${last.from}　${W ? "環境後" : "洋流後"}：${fmtActual(last.kind, last.actual)}<br>這是本次預判目標在${W ? "洋流和風" : "洋流"}影響前後的位置變化。</small>` : "")
+      const path = (last.from ? `<br><small>指令執行後：${last.from}　→　${W ? "受到洋流與風後" : "受到洋流後"}：${fmtActual(last.kind, last.actual)}<br>這是本次預判目標在${W ? "洋流和風" : "洋流"}影響前後的位置變化。</small>` : "")
         + (last.shipBlocked ? `<br><small>🪨 洋流受礁石阻擋：洋流想推動小船，但前方是礁石，小船留在原地。</small>` : "");
       const lines = `<br><small>預判目標：${last.targetLabel || ""}<br>你的預測：${last.status === "answered" ? predType(last.kind).fmt(last.predicted) : (last.status === "skipped" ? "略過" : "未回答")}　實際位置：${fmtActual(last.kind, last.actual)}</small>${path}`;
       const head = last.status !== "answered" ? `預判目標：${last.targetLabel || ""} 的實際位置`
@@ -2552,6 +2580,7 @@ restartLevel(`已切換到 ${LEVEL.name}。`);
     if (!(window.SeaTutorial && window.SeaTutorial.handlesLevelIntro(LEVEL.id))) setTimeout(() => startTour(LEVEL.intro), 300);
   }
   tutEmit("levelEnter", { id: LEVEL.id, via: "switch" });
+  if (window.SeaPractice) SeaPractice.onLevel(LEVEL.id);   // RC2-C：1-4、2-1、3-1 的互動練習（只顯示入口；這次網頁第一次進入時自動開啟）
   try { if (!gameScreen.hidden) { musicScene(); fitSoon(); } } catch (e) { /* 初始化時畫面元素尚未建立 */ }
 }
 const levelSelect = document.getElementById("level-select");

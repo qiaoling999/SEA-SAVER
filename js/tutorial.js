@@ -34,7 +34,7 @@
       { key: "welcome", kind: "info", anchor: ".b-mission", title: "歡迎來到 SEA SAVER！",
         text: "這一關的任務是：把寶特瓶送到<b>回收區</b>。先跟著幾個小步驟，認識怎麼操作。", ok: "開始" },
       { key: "ship", kind: "info", anchor: ".board .ship-img", title: "這是你的小船",
-        text: "<b>船頭朝哪裡</b>，「前進」就往哪裡走。小船只能用指令移動，不能直接拖。" },
+        text: "<b>船頭朝哪裡</b>，「前進」就往哪裡走。小船只能用指令移動，不能直接拖。<br>小船右側的<b>黃色虛線框</b>是作業範圍。當海廢或處理區位在這個範圍內，就可以使用對應的拾取或卸載指令。" },
       { key: "addCmd", kind: "action", anchor: ".b-btncards", title: "加入一個指令", done: f => f.moveAdded,
         text: "點<b>任何一張</b>移動指令（前進、後退、左轉、右轉），把它加入程式。", wait: "加入後會自動進到下一步。" },
       { key: "program", kind: "info", anchor: ".prog", title: "看懂程式排列區",
@@ -151,7 +151,7 @@
     if (isRunning()) return "running";
     const gs = $("game-screen"); if (!gs || gs.hidden) return "not-game";
     if ($("tour") && !$("tour").hidden) return "tour";
-    for (const id of ["settle-dlg", "restart-dlg", "teacher-dlg", "wait-dlg", "tut-review"]) if ($(id) && !$(id).hidden) return id;
+    for (const id of ["settle-dlg", "restart-dlg", "teacher-dlg", "wait-dlg", "tut-review", "practice-dlg", "info-dlg"]) if ($(id) && !$(id).hidden) return id;
     if ($("more-menu") && !$("more-menu").hidden) return "menu";
     return null;
   }
@@ -648,7 +648,7 @@
   // 開場：第一次進入 Level 3 任何一關都會看到共通規則（同一張卡）；已經看過就不重複
   if (TIPS_ON) TUTORIALS.push(
     // 3-1（以及還沒看過共通規則就直接進入 3-3）：只有共通規則
-    { id: "tip-l3-rules", builtin: true, levels: ["3-1", "3-3"], on: "levelEnter", anchor: ".mapcard", title: "Level 3 的新環境",
+    { id: "tip-l3-rules", builtin: true, levels: ["3-1", "3-3"], on: "levelEnter", anchor: ".current-banner", title: "Level 3 的新環境",
       when: () => !commonSeen() && !pendingId("tip-l3-rules"), onShow: markCommon, text: L3_COMMON },
     // 3-2、3-4、3-5：本關原開場；還沒看過共通規則時，同一張卡先放共通規則
     // 要不要放共通規則：排進佇列時就決定（顯示後被 RUN 收起、再恢復時內容不變）
@@ -838,6 +838,15 @@
     return true;
   }
 
+  // ----- RC2-C：重新開始時重播本關教學 -----
+  let restartReplay = null;
+  function replayLevelTutorial(lv) {
+    const g = guideFor(lv);
+    if (g) GS[g.id] = newState();
+    for (const def of TUTORIALS) if (def.levels && def.levels.length === 1 && def.levels[0] === lv && /open|rules/.test(def.id)) mem.seen.delete(def.id);
+    log("replay", lv);
+    emit("levelEnter", { id: lv, via: "restart" });
+  }
   // ----- 事件入口 -----
   const LOG_MAX = 300;
   const eventLog = [];
@@ -848,7 +857,14 @@
     try {
       log("event", name, data.id);
       // 生命週期：重新開始本關、切換關卡 → 清除不適用的佇列（看過的紀錄、九步教學進度保留）
-      if (name === "levelRestart") { queue = []; suspended = null; if (current && !current.review) { current = null; hide(); } }
+      if (name === "levelRestart") {
+        queue = []; suspended = null; if (current && !current.review) { current = null; hide(); }
+        // RC2-C：單純「重新開始本關」（不是切換關卡）→ 重新提供本關的主要操作教學（本關的引導流程與本關開場卡）。
+        //   其他關卡與跨關卡的提示、海洋情報不重播。切換關卡時 script.js 會接著送 levelEnter，這裡就不處理。
+        const lvR = levelId(); restartReplay = lvR;
+        setTimeout(() => { if (restartReplay !== lvR) return; restartReplay = null; replayLevelTutorial(lvR); }, 0);
+      }
+      if (name === "levelEnter") restartReplay = null;
       if (name === "levelEnter") {
         const lv = levelId();
         queue = queue.filter(q => q.level === lv);

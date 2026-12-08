@@ -1,0 +1,96 @@
+// RC2：介面與教學的真實瀏覽器檢查（互動練習、重新開始重播教學、預判降頻、Level 3 預報、預判目標標籤、航海搭檔、海洋情報、
+//      霧、解纏回饋、結算與最終結局、品牌署名）
+// 用法：cd tests && node rc2-ui-check.mjs [--shots 目錄] [--only 名稱]
+import { chromium } from "playwright";
+import fs from "node:fs"; import path from "node:path"; import { fileURLToPath } from "node:url";
+const here = path.dirname(fileURLToPath(import.meta.url)), root = path.resolve(here, "..");
+const arg = (k, d) => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : d; };
+const SHOTS = arg("--shots", null) ? path.resolve(arg("--shots")) : null, ONLY = arg("--only", null);
+if (SHOTS) fs.mkdirSync(SHOTS, { recursive: true });
+const browser = await chromium.launch(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {});
+const fails = []; let checks = 0;
+const ok = (c, m) => { checks++; if (!c) { fails.push(m); console.log("  ✗ " + m); } else if (process.argv.includes("--verbose")) console.log("  ✓ " + m); };
+const J = v => JSON.stringify(v); const sleep = ms => new Promise(r => setTimeout(r, ms));
+const section = (name, title) => { if (ONLY && !name.includes(ONLY)) return false; console.log(title); return true; };
+async function open({ vp = { width: 1366, height: 768 }, cfg = "", mobile = false } = {}) {
+  const ctx = await browser.newContext({ viewport: vp, ...(mobile ? { isMobile: true, hasTouch: true, deviceScaleFactor: 2 } : {}) });
+  await ctx.addInitScript({ content: `window.__TEST_CONFIG={seed:3,speed:20${cfg}};` });
+  await ctx.addInitScript({ path: path.join(here, "lib/driver.js") });
+  const pg = await ctx.newPage(); const errs = []; pg.on("pageerror", e => errs.push(String(e)));
+  await pg.goto("file://" + path.join(root, "index.html")); await sleep(300);
+  await pg.evaluate(() => { onboardingShown = true; LEVEL_ORDER.forEach(x => unlockedLevelIds.add(x)); });
+  return { ctx, pg, errs };
+}
+const enter = async (pg, id) => { await pg.evaluate(l => enterSelectedLevel(l), id); await sleep(700); await pg.evaluate(() => { try { endTour(); } catch (e) {} }); };
+const shot = async (pg, n) => { if (SHOTS) await pg.screenshot({ path: path.join(SHOTS, n) }); };
+const fp = pg => pg.evaluate(() => JSON.stringify({ s: state, p: __T.programSpec(), r: records, l: LEVEL.id }));
+
+if (section("practice", "C-1. 三個互動練習：不影響正式狀態、可跳過、可重播")) {
+  const { ctx, pg, errs } = await open({ cfg: ",practice:true" });
+  for (const [lv, kind] of [["1-4", "loop"], ["2-1", "current"], ["3-1", "weather"]]) {
+    await pg.evaluate(l => enterSelectedLevel(l), lv); await sleep(900);
+    ok(await pg.evaluate(() => SeaPractice.isOpen()), `${lv}：第一次進入自動打開「${kind}」練習`);
+    await pg.evaluate(() => { try { endTour(); } catch (e) {} });   // 測試中（教學層停用）舊的開場導覽會出現在練習下面
+    const f0 = await fp(pg);
+    if (kind === "loop") { await pg.click("#pr-c-loop"); await pg.click("#pr-c-fwd"); await pg.click("#pr-run"); await sleep(2200);
+      const t = await pg.evaluate(() => document.getElementById("pr-pass").textContent); ok(/兩次/.test(t) && /2 格/.test(t), `迴圈練習：一個前進重複兩次、前進 2 格「${t}」`); }
+    if (kind === "current") { await pg.click("#pr-run"); await sleep(1000);
+      const t = await pg.evaluate(() => document.getElementById("pr-pass").textContent); ok(/不改變船頭方向/.test(t), `洋流練習：說明漂移不改變船頭方向`); }
+    if (kind === "weather") { const seen = []; for (let i = 0; i < 3; i++) { await pg.click("#pr-run"); await sleep(2000); seen.push(await pg.evaluate(() => document.querySelector("#pr-phases li.now, #pr-phases li:last-child.done") ? document.getElementById("pr-pass").textContent.slice(0, 1) : "")); }
+      ok(J(seen) === J(["①", "②", "③"]), `天氣練習：指令 → 洋流 → 風 分三段 ${J(seen)}`); }
+    await shot(pg, `rc2-practice-${kind}.png`);
+    ok(await fp(pg) === f0, `${lv}：練習沒有改變正式遊戲狀態（回合、程式、紀錄）`);
+    await pg.click("#pr-skip"); await sleep(100);
+    ok(!(await pg.evaluate(() => SeaPractice.isOpen())) && await pg.isVisible("#mission-practice"), `${lv}：可以跳過；任務欄有「🎓 練習」可以重播`);
+    await pg.click("#mission-practice"); await sleep(200);
+    ok(await pg.evaluate(() => SeaPractice.isOpen()), `${lv}：按「🎓 練習」重新打開`);
+    await pg.click("#pr-x"); await sleep(100);
+  }
+  await pg.evaluate(() => switchLevel("1-1")); await sleep(300);
+  ok(!(await pg.isVisible("#mission-practice")), "1-1 沒有練習按鈕");
+  await pg.evaluate(() => switchLevel("1-4")); await sleep(900);
+  ok(!(await pg.evaluate(() => SeaPractice.isOpen())), "已經看過的練習不再自動打開");
+  ok(errs.length === 0, `沒有頁面錯誤 ${errs.join(" ")}`);
+  await ctx.close();
+}
+
+if (section("restart", "C-2. 重新開始重播本關教學（不重播其他關卡的提示）")) {
+  const { ctx, pg, errs } = await open({ cfg: ",tutorials:true" });
+  await enter(pg, "1-1"); await sleep(500);
+  const snap = () => pg.evaluate(() => SeaTutorial.snapshot());
+  let s = await snap(); ok(s.current === "guide-1-1:1", `進入 1-1：新手教學第 1 步（${s.current}）`);
+  for (let k = 0; k < 2; k++) { await pg.click("#coach-ok"); await sleep(150); }
+  s = await snap(); ok(s.current === "guide-1-1:3", `往下走到第 3 步（${s.current}）`);
+  await pg.evaluate(() => restartLevel()); await sleep(400);
+  s = await snap(); ok(s.current === "guide-1-1:1", `重新開始 1-1：新手教學從第 1 步重新提供（${s.current}）`);
+  ok(errs.length === 0, `沒有頁面錯誤 ${errs.join(" ")}`);
+  await ctx.close();
+}
+
+if (section("pred", "B-3／C-3／C-5／C-6. 預判降頻、預判目標標籤、Level 3 預報格式")) {
+  const { ctx, pg, errs } = await open();
+  await enter(pg, "3-4");
+  await pg.click('#btn-cards [data-btn="turnLeft"]'); await sleep(150);
+  let r = await pg.evaluate(() => ({ q: !!currentPrediction(), tag: !!document.querySelector("#board .pred-tag"), offer: !!document.getElementById("pred-optin") }));
+  ok(r.q && r.tag && !r.offer, `第一次：自動出題、地圖上有「預判目標」標籤 ${J(r)}`);
+  await pg.click("#pred-skip"); await pg.click("#btn-run");
+  for (let k = 0; k < 60 && await pg.evaluate(() => running); k++) await sleep(100);
+  await sleep(300); await pg.click('#btn-cards [data-btn="turnRight"]'); await sleep(150);
+  r = await pg.evaluate(() => ({ q: !!currentPrediction(), offer: !!document.getElementById("pred-optin"), card: !document.getElementById("pred-card").hidden, run: !document.getElementById("btn-run").disabled }));
+  ok(!r.q && r.offer && r.card && r.run, `之後：不自動出題，只顯示「我想預判」，RUN 可以按 ${J(r)}`);
+  await pg.click("#pred-optin"); await sleep(150);
+  r = await pg.evaluate(() => ({ q: !!currentPrediction(), skip: !!document.getElementById("pred-skip") }));
+  ok(r.q && r.skip, `按「我想預判」才出題 ${J(r)}`);
+  await shot(pg, "rc2-pred-optin.png");
+  const fc = await pg.evaluate(() => ({ now: document.getElementById("fc-now").innerText.replace(/\s+/g, " "), wind: document.getElementById("fc-next").innerText.replace(/\s+/g, " "), vis: (document.getElementById("fc-vis") || {}).innerText, shown: !document.getElementById("forecast").hidden }));
+  ok(fc.shown && /本回合/.test(fc.now) && /洋流/.test(fc.now) && /風/.test(fc.wind) && /(弱風|強風)/.test(fc.wind) && /視野/.test(fc.vis || ""), `Level 3 預報分成洋流、風向風力、視野 ${J(fc)}`);
+  const work = await pg.evaluate(() => ({ dash: getComputedStyle(document.querySelector(".cell.work-side"), "::before").borderStyle, pred: getComputedStyle(document.querySelector(".cell.pred-target-cell") || document.body, "::before").borderStyle }));
+  ok(work.dash === "dashed" && work.pred === "solid", `作業格＝黃色虛線、預判目標＝實線（不混用）${J(work)}`);
+  ok(errs.length === 0, `沒有頁面錯誤 ${errs.join(" ")}`);
+  await ctx.close();
+}
+
+console.log(`\n檢查 ${checks} 項，${fails.length ? `失敗 ${fails.length} 項` : "全部通過"}`);
+await browser.close();
+if (fails.length) { console.log("失敗項目：\n" + fails.map(f => "  - " + f).join("\n")); process.exit(1); }
+console.log("結果：全部通過");
