@@ -2344,3 +2344,62 @@ body[data-theme="weather"] #game-screen .top,body[data-theme="wind"] #game-scree
 .level-captain{width:210px}
 @media (max-width:1460px){.level-captain{display:block!important;position:fixed;left:6px;bottom:0;width:150px;z-index:0;opacity:1}}
 @media (max-width:1100px){.level-captain{display:none!important}}
+/* ===================== RC2-D：美術與操作 ===================== */
+/* D-3 海洋情報：畫面中央的放大卡片 */
+.coach.center{position:fixed!important;left:50%!important;top:50%!important;transform:translate(-50%,-50%);width:min(600px,94vw)!important;max-width:none!important;max-height:92vh;overflow:auto;z-index:90!important;box-shadow:0 0 0 100vmax rgba(4,28,56,.45),0 8px 0 var(--s5-navy,#0b3a6e)!important;padding:18px 22px!important}
+.coach.center .coach-captain{width:96px!important;height:96px!important}
+.coach.center .coach-title{font-size:22px}
+.coach.center #coach-text,.coach.center .coach-text{font-size:17px;line-height:1.65}
+.coach.center .info-fig img{height:200px;width:auto;max-width:100%;max-height:none;object-fit:contain}
+.coach.center .info-think{font-size:16px}
+.coach.center .info-model{font-size:13px}
+.coach.center .coach-ok{min-height:48px;font-size:17px;padding:8px 22px}
+@media (max-width:600px){.coach.center{padding:14px!important;width:94vw!important}.coach.center .info-fig img{max-height:150px}.coach.center #coach-text,.coach.center .coach-text{font-size:16px}.coach.center .coach-captain{width:64px!important;height:64px!important}}
+/* D-2 文字層級：任務與額外挑戰、預報、重要說明、棋盤座標放大（標題 > 重要內容 > 補充說明） */
+.mission-progress{font-size:14px}
+.mission-progress .mp-note{font-size:12.5px}
+#game-screen .mission-txt,#game-screen #mission-student,#game-screen .b-mission > p{font-size:15.5px;line-height:1.55}
+.forecast .fc small{font-size:12px}
+.forecast .fc b{font-size:16px}
+#current-text{font-size:15px}
+.ax{font-size:15px;font-weight:700;color:#2c4f6e}
+.coord{font-size:11px}
+.coach-text{font-size:15px;line-height:1.6}
+#hint-msg{font-size:14.5px}
+.pred-why{font-size:14px}
+/* D-7：棋盤紋理降低一點對比，格線清楚；小船依方向辨識 */
+#game-screen .board{filter:saturate(.92)}
+#game-screen .board .cell{box-shadow:inset 0 0 0 1px rgba(255,255,255,.32)}
+#game-screen .ship-img{width:96%!important;height:96%!important}
+/* D-4 霧：輕量霧層（半透明漸層，緩慢飄移），降低海面對比；看不見的海廢本來就沒有畫在地圖上（只有 🌫️），霧層不會透露它們。
+   霧層很淡，小船方向仍清楚；按鈕與文字不在霧層下。減少動畫時不飄移。 */
+#game-screen .board-stage{position:relative}
+body[data-fog="1"] #game-screen .board-stage::after{content:"";position:absolute;inset:0;pointer-events:none;z-index:5;border-radius:12px;
+  background:radial-gradient(ellipse 60% 40% at 20% 30%,rgba(255,255,255,.42),transparent 70%),radial-gradient(ellipse 55% 45% at 80% 70%,rgba(240,246,252,.40),transparent 70%),linear-gradient(180deg,rgba(225,235,245,.28),rgba(225,235,245,.18));
+  background-size:200% 200%,200% 200%,100% 100%;animation:fogDrift 18s ease-in-out infinite alternate}
+@keyframes fogDrift{from{background-position:0% 0%,100% 100%,0 0}to{background-position:100% 60%,0% 30%,0 0}}
+body[data-fog="1"] #game-screen .board{filter:saturate(.75) contrast(.9)}
+body[data-fog="1"] #game-screen .ship-img{filter:drop-shadow(0 0 4px #fff) drop-shadow(0 3px 3px rgba(0,30,60,.45))}
+@media (prefers-reduced-motion:reduce){body[data-fog="1"] #game-screen .board-stage::after{animation:none}}
+/* D-5 解纏成功：纏繞標記鬆開淡出 → 海廢彈一下 → 礁石上方短暫提示 */
+#game-screen .cell.entangled.untangling{transition:box-shadow .35s ease;box-shadow:inset 0 0 0 2px rgba(107,91,214,0),0 0 0 8px rgba(107,91,214,0)}
+#game-screen .cell.entangled.untangling > *:not(.coord){animation:untangleLoose .38s ease-out}
+@keyframes untangleLoose{0%{transform:rotate(0)}30%{transform:rotate(-8deg) scale(1.05)}60%{transform:rotate(6deg)}100%{transform:rotate(0) scale(1)}}
+#game-screen .cell.untangled-pop img:not(.ship-img),#game-screen .cell.untangled-pop svg{animation:untanglePop .6s ease-out}
+@keyframes untanglePop{0%{transform:scale(.7)}60%{transform:scale(1.15)}100%{transform:scale(1)}}
+.untangle-tip{position:absolute;transform:translate(-50%,-100%);z-index:8;white-space:nowrap;padding:3px 8px;border-radius:999px;background:#2ecc71;color:#fff;font-weight:800;font-size:12px;border:2px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.25);pointer-events:none;animation:tipRise 1.6s ease-out forwards}
+@keyframes tipRise{0%{opacity:0;transform:translate(-50%,-60%)}15%{opacity:1;transform:translate(-50%,-100%)}80%{opacity:1}100%{opacity:0;transform:translate(-50%,-140%)}}
+@media (prefers-reduced-motion:reduce){.untangle-tip{animation:none}#game-screen .cell.untangled-pop img,#game-screen .cell.entangled.untangling > *{animation:none}}
+/* D-8 品牌署名 */
+.brand-sign{margin:0;font-family:var(--f-num);font-size:11.5px;font-weight:600;letter-spacing:.18em;color:rgba(11,58,110,.62);pointer-events:none;user-select:none}
+.brand-sign.on-home{position:absolute;left:50%;bottom:6px;transform:translateX(-50%);color:rgba(255,255,255,.85);text-shadow:0 1px 3px rgba(0,30,60,.6);z-index:2}
+.brand-sign.on-levels{text-align:center;margin-top:4px;color:rgba(255,255,255,.85);text-shadow:0 1px 3px rgba(0,30,60,.7)}
+.brand-sign.on-game{text-align:center;margin:10px 0 4px;grid-column:1 / -1}
+/* D-7 關卡地圖島嶼放大 */
+.sea-area{grid-template-columns:300px 1fr!important}
+.area-island{grid-template-columns:148px 1fr!important}
+.island-img{width:148px!important;height:148px!important;margin:-18px 0!important}
+@media (max-width:900px){.sea-area{grid-template-columns:1fr!important}.area-island{grid-template-columns:96px 1fr!important}.island-img{width:96px!important;height:96px!important;margin:-6px 0!important}}
+#game-screen .current-banner:has(.forecast.fc-weather:not([hidden])) #current-text{display:none}
+/* RC2-D：手機上程式排成兩列（Level 2 上限 6）時，「已滿」提示改放在程式區下方，不蓋住第二列的指令 */
+@media (max-width:600px){body[data-input="buttons"] .track-wrap .cap-note:not([hidden]){position:static;margin:6px 0 0}}

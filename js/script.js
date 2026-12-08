@@ -1425,7 +1425,19 @@ async function runProgram() {
       if (r.ok && r.cluster && LEVEL.current && !lv2.tips.clusterPickup) { lv2.tips.clusterPickup = true; runNotes.push("📦 一次「拾取」會把整個聚集一起撿進貨艙，不會只撿一部分。"); }
       if (r.ok && type === "pickup") firstPickupTutorialDone = true;   // 第一次拾取成功 → 教學提示結束
       highlightCell = isInsideMap(cell.x, cell.y) ? cell : null;
+      // RC2-D：解纏成功：纏繞標記先鬆開淡出，再顯示解開的海廢與短暫的「解開了！」（位置就是小船右側那一格）
+      const cellEl = () => isInsideMap(cell.x, cell.y) ? document.querySelector(`#board .cell[aria-label="${cellName(cell.x, cell.y)}"]`) : null;
+      if (r.ok && type === "untangle" && cellEl()) { cellEl().classList.add("untangling"); await sleep(ms(380)); }
       renderBoard(); renderCargo();
+      if (r.ok && type === "untangle" && cellEl()) {
+        const c = cellEl(); c.classList.add("untangled-pop");
+        // 提示放在地圖外層（之後重畫地圖也不會被清掉），位置對齊這一格的上方
+        const stage = document.getElementById("board-stage"), sr = stage.getBoundingClientRect(), cr = c.getBoundingClientRect();
+        const t = document.createElement("span"); t.className = "untangle-tip"; t.textContent = "🪢 解開了！";
+        t.style.left = `${cr.left - sr.left + cr.width / 2}px`; t.style.top = `${cr.top - sr.top}px`;
+        stage.appendChild(t);
+        setTimeout(() => { t.remove(); const c2 = cellEl(); if (c2) c2.classList.remove("untangled-pop"); }, 1600);
+      }
       steps.push({ n, label: CMD_LABEL[type], status: r.ok ? "ok" : "warn", reason: r.msg,
         ...posNow(),
         right: { cell: isInsideMap(cell.x, cell.y) ? cellName(cell.x, cell.y) : "地圖外", content },
@@ -2880,3 +2892,11 @@ var fitTimer = null;
 function fitSoon() { clearTimeout(fitTimer); fitTimer = setTimeout(fitBoard, 30); }
 window.addEventListener("resize", fitSoon);
 if (window.ResizeObserver) { const ro = new ResizeObserver(fitSoon); const m = document.querySelector(".b-mission"); if (m) ro.observe(m); ro.observe(document.getElementById("game-screen")); }
+
+// ===== RC2-D：品牌署名（首頁、關卡地圖、遊戲頁面；低調、不遮擋功能） =====
+(function addBrandSign() {
+  const make = cls => { const p = document.createElement("p"); p.className = "brand-sign " + cls; p.textContent = "MADE BY CHO BEAN"; return p; };
+  const home = document.querySelector("#home-screen .home-stage"); if (home) home.appendChild(make("on-home"));
+  const lv = document.querySelector("#level-screen .level-shell"); if (lv) lv.appendChild(make("on-levels"));
+  const gs = document.getElementById("game-screen"); if (gs) gs.appendChild(make("on-game"));
+})();

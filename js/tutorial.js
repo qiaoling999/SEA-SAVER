@@ -268,6 +268,7 @@
   function place() { const moved = placeCard(); drawRing(); return moved; }
   function drawRing() {   // 高亮：只畫外框，pointer-events:none，不攔截任何操作
     if (!current) return;
+    if (current.def.info) { ring.hidden = true; ring._anchor = null; return; }   // RC2-D：中央情報卡不畫高亮框
     const a = anchorEl(current.def), ar = a && visible(a) ? a.getBoundingClientRect() : null;
     if (ar && ar.width && ar.height) {
       const pad = 4, want = { left: ar.left - pad, top: ar.top - pad };
@@ -289,6 +290,13 @@
   }
   function placeCard() {
     if (!current) return;
+    // RC2-D：海洋情報是畫面中央的放大卡片（固定位置，不插進版面 → 不改變地圖大小、不造成捲動）
+    card.classList.toggle("center", !!current.def.info);
+    if (current.def.info) {
+      card.classList.remove("inline", "floating"); card.style.left = card.style.top = ""; card.style.order = card.style.gridColumn = "";
+      if (card.parentNode !== document.body) document.body.appendChild(card);
+      return false;
+    }
     const a = anchorEl(current.def);
     const ar = a && visible(a) ? a.getBoundingClientRect() : null;
     if (current.def.inlineAfter) {   // 指定嵌入在某個區塊後面（所有寬度）
@@ -328,6 +336,7 @@
   }
   /** 嵌入式出現時的捲動：只做必要、幅度小的捲動 */
   function gentleScroll(a) {
+    if (card.classList.contains("center")) return;   // RC2-D：中央情報卡不捲動頁面
     if (!card.classList.contains("inline")) {
       if (a && visible(a)) { const r = a.getBoundingClientRect(); if (r.bottom < 0 || r.top > innerHeight) a.scrollIntoView({ block: "nearest" }); }
       return;
@@ -742,7 +751,7 @@
     { id: "tip-err-unload-empty", codes: ["UNLOAD_EMPTY"], levels: ALL_LV, title: "貨艙是空的",
       text: "貨艙裡現在有東西嗎？卸載之前，要先完成<b>哪一件事</b>？" },
     { id: "tip-err-untangle-none", codes: ["UNTANGLE_NONE"], levels: LV3, title: "沒有解開",
-      text: "看看小船的方向，以及被纏住的塑膠袋所在的位置。這次解纏的<b>條件</b>都符合了嗎？" },
+      text: "先確認被纏住的塑膠袋，是不是在小船<b>右側的黃色虛線作業格</b>裡。看看小船的方向和塑膠袋的位置，這次解纏的條件都符合了嗎？" },
     { id: "tip-err-untangle-free", codes: ["UNTANGLE_NOT_TANGLED"], levels: LV3, title: "需要解纏嗎？",
       text: "右邊這一格的海廢有被纏住嗎？只有<b>纏在礁石上</b>的塑膠袋，才需要「解纏」。" },
   ];

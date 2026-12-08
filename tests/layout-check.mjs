@@ -10,7 +10,7 @@ const HERE = path.dirname(new URL(import.meta.url).pathname), ROOT = path.resolv
 const srv = http.createServer((q, r) => { const p = path.join(ROOT, decodeURIComponent(new URL(q.url, "http://x").pathname)); if (!fs.existsSync(p) || fs.statSync(p).isDirectory()) { r.writeHead(404); return r.end(); } r.writeHead(200, { "content-type": { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".png": "image/png", ".webp": "image/webp", ".svg": "image/svg+xml" }[path.extname(p)] || "application/octet-stream" }); fs.createReadStream(p).pipe(r); });
 await new Promise(r => srv.listen(0, r));
 const b = await chromium.launch({ executablePath: process.env.CHROME_PATH || undefined });
-const SIZES = [[1440, 900], [1366, 768], [1024, 768], [820, 1180], [390, 844]];
+const SIZES = (process.env.LAYOUT_SIZES ? process.env.LAYOUT_SIZES.split(",").map(s => s.split("x").map(Number)) : [[1440, 900], [1366, 768], [1024, 768], [820, 1180], [390, 844]]);   // LAYOUT_SIZES=390x844 只跑指定尺寸
 const fails = [], rows = [];
 const bad = (w, h, msg) => fails.push(`${w}×${h}：${msg}`);
 async function open(w, h, lv, teacher) {
@@ -56,10 +56,11 @@ for (const [w, h] of SIZES) for (const teacher of [false, true]) {
   const R = {}; for (const [k, s] of [["board", "#board"], ["cards", ".b-btncards"], ["prog", "section.prog"], ["run", "#btn-run"], ["hint", "#hint"]]) R[k] = await rectOf(pg, s);
   if (w >= 1366) for (const k of ["board", "cards", "prog", "run"]) if (R[k].b > h + 0.5 || R[k].t < 0) bad(w, h, `${tag} ${k} 沒有完整出現在畫面內`);
   // 5. 第六張提示：出現、不遮住卡牌、工具列、RUN
-  for (const t of ["forward", "forward", "turnLeft", "forward", "pickup", "backward"]) await pg.evaluate(t => document.querySelector(`#btn-cards [data-btn="${t}"]`).click(), t);
+  // RC2-B：Level 2 上限 6 個單位 → 第 7 個觸發「已滿」提示
+  for (const t of ["forward", "forward", "turnLeft", "forward", "pickup", "turnRight", "backward"]) await pg.evaluate(t => document.querySelector(`#btn-cards [data-btn="${t}"]`).click(), t);
   await pg.waitForTimeout(450);
-  const note = await rectOf(pg, "#cap-note"), noteOn = await pg.evaluate(() => !document.getElementById("cap-note").hidden && document.getElementById("prog-count").textContent === "本回合指令 5/5 已滿" && __T.programSpec().length === 5);
-  if (!noteOn) bad(w, h, `${tag} 第六張提示沒有出現或上限失效`);
+  const note = await rectOf(pg, "#cap-note"), noteOn = await pg.evaluate(() => !document.getElementById("cap-note").hidden && document.getElementById("prog-count").textContent === "本回合指令 6/6 已滿" && __T.programSpec().length === 6);
+  if (!noteOn) bad(w, h, `${tag} 第七個單位提示沒有出現或上限失效`);
   const slots = await pg.evaluate(() => [...document.querySelectorAll("#program .bslot")].map(e => { const r = e.getBoundingClientRect(); return { l: r.left, t: r.top, r: r.right, b: r.bottom }; }));
   for (const [k, s] of [["指令卡", ".b-btncards"], ["工具列", "#prog-tools"], ["RUN", "#btn-run"], ["等待一回合", "#btn-wait"]]) if (overlap(note, await rectOf(pg, s))) bad(w, h, `${tag} 第六張提示遮住${k}`);
   if (slots.some(sl => overlap(note, sl))) bad(w, h, `${tag} 第六張提示遮住程式裡的卡片`);

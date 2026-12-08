@@ -90,6 +90,47 @@ if (section("pred", "B-3／C-3／C-5／C-6. 預判降頻、預判目標標籤、
   await ctx.close();
 }
 
+if (section("info", "D-3. 海洋情報：畫面中央放大卡片，不改變地圖大小、不捲動")) {
+  const { ctx, pg, errs } = await open({ cfg: ",tutorials:true" });
+  await enter(pg, "1-4");
+  const closeAll = async () => { for (let k = 0; k < 8; k++) { const v = await pg.evaluate(() => SeaTutorial.snapshot().visible); if (!v) break; await pg.click("#coach-x"); await sleep(80); } };
+  await closeAll();
+  const b0 = await pg.evaluate(() => ({ w: Math.round(document.getElementById("board").getBoundingClientRect().width), y: scrollY }));
+  await pg.evaluate(() => { state.cargo = [{ kind: "plastic", variant: "clean", zone: "A" }]; tutEmit("runEnd", { no: 1, turn: 1, fatal: false, completed: false, statuses: [], loops: [] }); });
+  await sleep(400);
+  const r = await pg.evaluate(() => { const c = document.getElementById("coach"), cr = c.getBoundingClientRect(); return { id: SeaTutorial.snapshot().current, center: c.classList.contains("center"), cx: Math.round(cr.left + cr.width / 2), cy: Math.round(cr.top + cr.height / 2), w: Math.round(document.getElementById("board").getBoundingClientRect().width), y: scrollY, img: Math.round((document.querySelector("#coach-text .info-fig img") || { getBoundingClientRect: () => ({ height: 0 }) }).getBoundingClientRect().height), ring: !document.getElementById("coach-ring") || document.getElementById("coach-ring").hidden }; });
+  ok(r.id === "info-plastic" && r.center && Math.abs(r.cx - 683) < 20 && Math.abs(r.cy - 384) < 40, `情報卡在畫面中央 ${J(r)}`);
+  ok(r.w === b0.w && r.y === b0.y && r.ring, `地圖大小與捲動位置不變、沒有高亮框 ${J({ before: b0, after: { w: r.w, y: r.y } })}`);
+  ok(r.img >= 180, `插圖放大（${r.img}px）`);
+  await shot(pg, "rc2-info-center.png");
+  await pg.click("#coach-ok"); await sleep(150);
+  ok(!(await pg.evaluate(() => SeaTutorial.snapshot().visible)), "按「繼續探索」關閉");
+  ok(errs.length === 0, `沒有頁面錯誤 ${errs.join(" ")}`);
+  await ctx.close();
+}
+
+if (section("fog", "D-4／D-5／D-8. 霧、解纏動畫、品牌署名")) {
+  const { ctx, pg, errs } = await open();
+  await enter(pg, "3-3");
+  const ft = await pg.evaluate(() => { for (let t = 0; t < 30; t++) { state.turns = t; if (displayEnvironment().fog) { renderBoard(); return t; } } return -1; });
+  const f = await pg.evaluate(() => { const st = getComputedStyle(document.querySelector("#game-screen .board-stage"), "::after"); const hidden = fogHiddenIds(); const imgs = [...document.querySelectorAll("#board [data-wid]")].map(e => +e.dataset.wid);
+    return { fog: document.body.dataset.fog, layer: st.content !== "none" && st.pointerEvents === "none", leak: [...hidden].filter(id => imgs.includes(id)), shipVisible: !!document.querySelector("#board .ship-img") }; });
+  ok(ft >= 0 && f.fog === "1" && f.layer && !f.leak.length && f.shipVisible, `起霧：有霧層、不攔截點擊、看不見的海廢沒有畫在地圖上、小船清楚 ${J(f)}`);
+  await shot(pg, "rc2-fog.png");
+  // 解纏成功動畫（【人工】把一個纏住的塑膠袋放在小船右側）
+  await enter(pg, "3-4");
+  await pg.evaluate(() => { state.ship = { x: 4, y: 6, dir: "up" }; const w = state.bottles.find(b => b[2] === "plastic"); w[0] = 5; w[1] = 6; w.entangled = true; renderBoard(); });
+  await pg.click('#btn-cards [data-btn="untangle"]'); if (await pg.isVisible("#pred-skip")) await pg.click("#pred-skip");
+  await pg.click("#btn-run");
+  const tip = await pg.waitForSelector(".untangle-tip", { timeout: 8000 }).then(() => true).catch(() => false);
+  ok(tip, "【人工】解纏成功：小船右側那一格出現「🪢 解開了！」");
+  for (let k = 0; k < 60 && await pg.evaluate(() => running); k++) await sleep(100);
+  const brand = await pg.evaluate(() => [...document.querySelectorAll(".brand-sign")].map(e => e.className.replace("brand-sign ", "") + ":" + e.textContent));
+  ok(brand.length === 3 && brand.every(b => b.endsWith("MADE BY CHO BEAN")), `首頁、關卡地圖、遊戲頁面都有「MADE BY CHO BEAN」${J(brand)}`);
+  ok(errs.length === 0, `沒有頁面錯誤 ${errs.join(" ")}`);
+  await ctx.close();
+}
+
 console.log(`\n檢查 ${checks} 項，${fails.length ? `失敗 ${fails.length} 項` : "全部通過"}`);
 await browser.close();
 if (fails.length) { console.log("失敗項目：\n" + fails.map(f => "  - " + f).join("\n")); process.exit(1); }
