@@ -936,21 +936,21 @@
     "forward"
    ],
    "answer": null,
-   "pauses": 0,
+   "pauses": 2,
    "steps": [
     [
      "前進",
-     "ok"
+     "warn"
     ],
     [
      "前進",
-     "fatal"
+     "warn"
     ]
    ],
    "prediction": null,
    "outcome": {
     "turn": 13,
-    "ship": "G1:up",
+    "ship": "G2:up",
     "shipSnagged": false,
     "bottles": [
      [
@@ -981,30 +981,24 @@
     "swapCount": 0,
     "completed": false,
     "completedStats": null,
-    "hintTitle": "重大錯誤"
+    "hintTitle": "RUN 完成"
    },
    "settle": false
   },
   {
    "action": {
     "run": [
-     "backward",
      "turnLeft",
      "unload"
     ]
    },
    "entered": [
-    "backward",
     "turnLeft",
     "unload"
    ],
    "answer": null,
    "pauses": 0,
    "steps": [
-    [
-     "後退",
-     "ok"
-    ],
     [
      "左轉",
      "ok"
@@ -1044,7 +1038,7 @@
     "loopsUsed": 0,
     "untangles": 0,
     "shipUntangles": 0,
-    "execCount": 47,
+    "execCount": 46,
     "swapCount": 0,
     "completed": false,
     "completedStats": null,

@@ -378,8 +378,7 @@
      "backward",
      "turnLeft",
      "turnLeft",
-     "unload",
-     "turnLeft"
+     "unload"
     ],
     "answer": "correct",
     "expect": {
@@ -390,8 +389,7 @@
     "backward",
     "turnLeft",
     "turnLeft",
-    "unload",
-    "turnLeft"
+    "unload"
    ],
    "answer": "A8",
    "pauses": 0,
@@ -411,10 +409,6 @@
     [
      "卸載",
      "ok"
-    ],
-    [
-     "左轉",
-     "ok"
     ]
    ],
    "prediction": {
@@ -428,7 +422,7 @@
    },
    "outcome": {
     "turn": 4,
-    "ship": "F1:left",
+    "ship": "F1:up",
     "shipSnagged": false,
     "bottles": [
      [
@@ -474,7 +468,7 @@
     "loopsUsed": 0,
     "untangles": 2,
     "shipUntangles": 0,
-    "execCount": 20,
+    "execCount": 19,
     "swapCount": 0,
     "completed": false,
     "completedStats": null,
@@ -489,11 +483,11 @@
   {
    "action": {
     "run": [
+     "turnLeft",
      "forward",
      "forward",
      "turnLeft",
-     "pickup",
-     "turnLeft"
+     "pickup"
     ],
     "answer": "correct",
     "expect": {
@@ -501,15 +495,19 @@
     }
    },
    "entered": [
+    "turnLeft",
     "forward",
     "forward",
     "turnLeft",
-    "pickup",
-    "turnLeft"
+    "pickup"
    ],
    "answer": "H8",
    "pauses": 0,
    "steps": [
+    [
+     "左轉",
+     "ok"
+    ],
     [
      "前進",
      "ok"
@@ -525,10 +523,6 @@
     [
      "拾取",
      "ok"
-    ],
-    [
-     "左轉",
-     "ok"
     ]
    ],
    "prediction": {
@@ -542,7 +536,7 @@
    },
    "outcome": {
     "turn": 5,
-    "ship": "C1:right",
+    "ship": "C1:down",
     "shipSnagged": false,
     "bottles": [
      [
@@ -583,7 +577,7 @@
     "loopsUsed": 0,
     "untangles": 2,
     "shipUntangles": 0,
-    "execCount": 25,
+    "execCount": 24,
     "swapCount": 0,
     "completed": false,
     "completedStats": null,
@@ -598,10 +592,10 @@
   {
    "action": {
     "run": [
-     "backward",
+     "forward",
      "pickup",
-     "forward",
-     "forward",
+     "backward",
+     "turnLeft",
      "forward"
     ],
     "answer": "correct",
@@ -610,17 +604,17 @@
     }
    },
    "entered": [
-    "backward",
+    "forward",
     "pickup",
-    "forward",
-    "forward",
+    "backward",
+    "turnLeft",
     "forward"
    ],
    "answer": "A7",
    "pauses": 0,
    "steps": [
     [
-     "後退",
+     "前進",
      "ok"
     ],
     [
@@ -628,11 +622,11 @@
      "ok"
     ],
     [
-     "前進",
+     "後退",
      "ok"
     ],
     [
-     "前進",
+     "左轉",
      "ok"
     ],
     [
@@ -651,7 +645,7 @@
    },
    "outcome": {
     "turn": 6,
-    "ship": "F1:right",
+    "ship": "E1:right",
     "shipSnagged": false,
     "bottles": [
      [
@@ -686,7 +680,7 @@
     "loopsUsed": 0,
     "untangles": 2,
     "shipUntangles": 0,
-    "execCount": 30,
+    "execCount": 29,
     "swapCount": 0,
     "completed": false,
     "completedStats": null,
@@ -701,6 +695,7 @@
   {
    "action": {
     "run": [
+     "forward",
      "turnLeft",
      "unload"
     ],
@@ -710,12 +705,17 @@
     }
    },
    "entered": [
+    "forward",
     "turnLeft",
     "unload"
    ],
    "answer": "B6",
    "pauses": 0,
    "steps": [
+    [
+     "前進",
+     "ok"
+    ],
     [
      "左轉",
      "ok"

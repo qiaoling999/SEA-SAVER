@@ -38,6 +38,8 @@ async function waitIdle(pg) {
 }
 /** 預判作答：correct／wrong／skip／none（none：不作答，只在沒有第一次預判鎖時可以 RUN） */
 async function answer(pg, mode) {
+  // RC2-B：預判降頻後，第一次之後要學生自己按「我想預判」；要作答（correct／wrong）的情境就像學生一樣先按它
+  if ((mode === "correct" || mode === "wrong") && await pg.isVisible("#pred-optin")) await pg.click("#pred-optin");
   return pg.evaluate(m => {
     const p = currentPrediction(); if (!p || p.answer != null) return null;
     if (m === "none") return "none";
@@ -318,7 +320,7 @@ console.log("4. 錯誤卸載不計；種類、迴圈、解纏不足不通關（�
 }
 for (const [lv, set, want, hintRe] of [
   ["3-4", "delivered=6, plastic=0, untangles=1", "種類不足", null],
-  ["1-4", "delivered=4, loopsValid=0", "迴圈", /還需要成功使用 1 次迴圈/],
+  // RC2-B：1-4 的有效迴圈改為額外挑戰（下面另外檢查：送達 4 個、沒有有效迴圈 → 可以通關）
   ["3-4", "delivered=6, plastic=1, untangles=0", "解纏", /還需要成功解纏 1 次/],
 ]) {
   const { ctx, pg } = await open(lv);
@@ -366,7 +368,13 @@ console.log("5. 15 關的任務進度＝通關條件（【人工】隨機狀態 
   const bad = Object.entries(r).filter(([, v]) => v.bad || v.bonusBad);
   ok(!bad.length, `任務進度和 isLevelGoalMet()／額外挑戰定義一致 ${J(bad)}`);
   notes.progressLabels = Object.fromEntries(Object.entries(r).map(([k, v]) => [k, v.labels]));
-  ok(Object.entries(r).every(([id, v]) => id.startsWith("3-") ? v.labels.some(l => l.startsWith("⭐")) : !v.labels.some(l => l.startsWith("⭐"))), "只有 Level 3 有額外挑戰");
+  ok(Object.entries(r).every(([id, v]) => (id.startsWith("3-") || id === "1-4" || id === "1-5") ? v.labels.some(l => l.startsWith("⭐")) : !v.labels.some(l => l.startsWith("⭐"))), "RC2-B：Level 3 與 1-4、1-5（有效迴圈）有額外挑戰，其他關卡沒有");
+{
+  const { ctx, pg } = await open("1-4");
+  const g = await pg.evaluate(() => { state.delivered = 4; state.loopsValid = 0; renderMissionStatus(); return { met: isLevelGoalMet(), miss: missingMainTasks().map(i => i.key) }; });
+  ok(g.met && !g.miss.length, `【人工】RC2-B：1-4 送達 4 個、沒有有效迴圈 → 可以通關 ${J(g)}`);
+  await ctx.close();
+}
   ok(Object.values(r).every(v => !v.labels.some(l => /A 區|B 區|預判/.test(l) && !l.startsWith("⭐"))), "主要任務不含 A／B 區名稱，也不含預判");
   await ctx.close();
 }

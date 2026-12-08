@@ -72,15 +72,15 @@ console.log("2. 迴圈固定執行兩次；單一指令迴圈 = 2 步");
 
 console.log("3. 重大錯誤：第 2 輪開出地圖 → 不合法完成、不算有效");
 {
-  setup({ base: "1-4", ship: [2, 1], dir: "up" });
+  setup({ base: "1-4", ship: [3, 1], dir: "up" });
   const r = turn([["forward"]]);
   ok(r.fatal === "OUT_OF_BOUNDS" || r.fatal, `開出地圖是重大錯誤：${r.fatal}`);
   ok(r.valid === 0 && r.used === 0 && (r.loops[0] || {}).result === "fatal", `不算有效、不算完成：${J(r.loops)}`);
 }
 {
-  setup({ base: "1-4", ship: [2, 2], dir: "up" });
+  setup({ base: "1-4", ship: [3, 2], dir: "up" });
   const r = turn([["forward"]]);
-  ok(r.fatal && r.valid === 0 && r.trace.length === 2, `第 1 輪成功（B2→B1）、第 2 輪開出地圖：有效 0、${J(r.trace.map(t => t.ship))}`);
+  ok(r.fatal && r.valid === 0 && r.trace.length === 2, `第 1 輪成功（C2→C1；RC2：B1 是垃圾區，改用 C 欄）、第 2 輪開出地圖：有效 0、${J(r.trace.map(t => t.ship))}`);
 }
 
 console.log("4. Level 2（礁石是障礙）：迴圈中被擋 → blocked，不算有效");

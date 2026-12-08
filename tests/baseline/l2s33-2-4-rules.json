@@ -11,12 +11,14 @@
      "turnLeft",
      "turnRight",
      "turnLeft",
-     "turnRight"
+     "turnRight",
+     "turnLeft"
     ],
     "expect": {
-     "ship": "D7:left",
+     "ship": "D7:up",
      "refused": 1,
      "statuses": [
+      "ok",
       "ok",
       "ok",
       "ok",
@@ -37,7 +39,8 @@
     "turnRight",
     "turnLeft",
     "turnRight",
-    "turnLeft"
+    "turnLeft",
+    "turnRight"
    ],
    "refused": 1,
    "answer": null,
@@ -62,12 +65,16 @@
     [
      "左轉",
      "ok"
+    ],
+    [
+     "右轉",
+     "ok"
     ]
    ],
    "prediction": null,
    "outcome": {
     "turn": 1,
-    "ship": "D7:left",
+    "ship": "D7:up",
     "shipSnagged": false,
     "bottles": [
      [
@@ -109,7 +116,7 @@
     "loopsUsed": 0,
     "untangles": 0,
     "shipUntangles": 0,
-    "execCount": 5,
+    "execCount": 6,
     "swapCount": 0,
     "completed": false,
     "completedStats": null,
@@ -196,7 +203,7 @@
     "loopsUsed": 0,
     "untangles": 0,
     "shipUntangles": 0,
-    "execCount": 6,
+    "execCount": 7,
     "swapCount": 0,
     "completed": false,
     "completedStats": null,
@@ -320,7 +327,7 @@
     "loopsUsed": 0,
     "untangles": 0,
     "shipUntangles": 0,
-    "execCount": 11,
+    "execCount": 12,
     "swapCount": 0,
     "completed": false,
     "completedStats": null,
@@ -392,7 +399,7 @@
     "loopsUsed": 0,
     "untangles": 0,
     "shipUntangles": 0,
-    "execCount": 13,
+    "execCount": 14,
     "swapCount": 0,
     "completed": false,
     "completedStats": null,
@@ -484,7 +491,7 @@
     "loopsUsed": 0,
     "untangles": 0,
     "shipUntangles": 0,
-    "execCount": 15,
+    "execCount": 16,
     "swapCount": 0,
     "completed": false,
     "completedStats": null,
@@ -541,7 +548,7 @@
     "loopsUsed": 0,
     "untangles": 0,
     "shipUntangles": 0,
-    "execCount": 15,
+    "execCount": 16,
     "swapCount": 0,
     "completed": false,
     "completedStats": null,
@@ -594,7 +601,7 @@
     "loopsUsed": 0,
     "untangles": 0,
     "shipUntangles": 0,
-    "execCount": 15,
+    "execCount": 16,
     "swapCount": 0,
     "completed": false,
     "completedStats": null,
@@ -651,7 +658,7 @@
     "loopsUsed": 0,
     "untangles": 0,
     "shipUntangles": 0,
-    "execCount": 15,
+    "execCount": 16,
     "swapCount": 0,
     "completed": false,
     "completedStats": null,
@@ -721,7 +728,7 @@
     "loopsUsed": 0,
     "untangles": 0,
     "shipUntangles": 0,
-    "execCount": 15,
+    "execCount": 16,
     "swapCount": 0,
     "completed": false,
     "completedStats": null,

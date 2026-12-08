@@ -8,15 +8,15 @@
 import { createEngine } from "./lib/headless-engine.mjs";
 import { L3_ROUTES } from "./lib/l3-routes.mjs";
 const arg = (k, d) => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : d; };
-const BEAM = +arg("--beam", 80), TURNS = +arg("--turns", 8);
+const BEAM = +arg("--beam", 80), TURNS = +arg("--turns", 8), LEN = +arg("--len", 5), MOVES_ONLY = process.argv.includes("--moves-only");   // RC2-B：上限 8 時用 --len 8 --moves-only（只列舉移動與拾取，數量才跑得完）
 const E = createEngine();
-const fn = E.run(String.raw`(function (levelId, BEAM, TURNS) {
+const fn = E.run(String.raw`(function (levelId, BEAM, TURNS, LEN, MOVES_ONLY) {
   LEVEL = LEVELS[levelId];
   state = createInitialState(); state.bottles = LEVEL.wastes.map((b, i) => { const a = b.slice(); a.id = i; return a; }); state.turns = 0;
-  const T = ["forward", "backward", "turnLeft", "turnRight", "pickup", "unload", "untangle"];
+  const T = MOVES_ONLY ? ["forward", "backward", "turnLeft", "turnRight", "pickup"] : ["forward", "backward", "turnLeft", "turnRight", "pickup", "unload", "untangle"];
   const badSeq = s => { for (let i = 1; i < s.length; i++) { const p = s[i - 1], c = s[i];
     if ((p === "turnLeft" && c === "turnRight") || (p === "turnRight" && c === "turnLeft") || (p === "forward" && c === "backward") || (p === "backward" && c === "forward")) return true; } return s.includes("untangle"); };   // 不解纏（要找的是「沒有解纏就把塑膠袋清光」）
-  const SEQS = [[]]; for (let len = 1; len <= 5; len++) for (const s of SEQS.filter(x => x.length === len - 1)) for (const t of T) { const n = s.concat(t); if (!badSeq(n)) SEQS.push(n); }
+  const SEQS = [[]]; for (let len = 1; len <= LEN; len++) for (const s of SEQS.filter(x => x.length === len - 1)) for (const t of T) { const n = s.concat(t); if (!badSeq(n)) SEQS.push(n); }
   const cards = new Map(); let nid = 1;
   const item = t => (t === "pickup" || t === "unload" || t === "untangle") ? { kind: "cmd", type: t } : (cards.set(nid, t), { kind: "card", id: nid++ });
   const clone = st => { const o = {}; SIM_FIELDS.forEach(k => { const v = st[k]; o[k] = k === "bottles" ? v.map(w => { const a = w.slice(); a.id = w.id; a.entangled = !!w.entangled; return a; }) : k === "cargo" ? v.map(c => ({ ...c })) : (v && typeof v === "object") ? { ...v } : v; }); o.turns = st.turns; return o; };
@@ -45,7 +45,7 @@ const fn = E.run(String.raw`(function (levelId, BEAM, TURNS) {
   return { level: levelId, dead: false, turns: TURNS, expanded, bestRemoved };
 })`);
 for (const id of ["3-4", "3-5"]) {
-  const t0 = Date.now(); const r = fn(id, BEAM, TURNS);
+  const t0 = Date.now(); const r = fn(id, BEAM, TURNS, LEN, MOVES_ONLY);
   console.log(`${id}：${r.dead ? `找到無法補救的狀態：第 ${r.turns} 回合，還沒解纏，塑膠袋已全部被撿走` : `在寬度 ${BEAM}、${TURNS} 回合內沒有找到（最多撿走 ${r.bestRemoved} 個塑膠袋${r.note ? "；" + r.note : ""}）`}；展開 ${r.expanded} 個狀態、${((Date.now() - t0) / 1000).toFixed(1)} 秒`);
   if (r.dead) r.path.forEach((p, i) => console.log(`  ${i + 1}. ${p.length ? p.join(" ") : "（等待）"}`));
 }

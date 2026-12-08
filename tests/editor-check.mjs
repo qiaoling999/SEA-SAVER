@@ -17,7 +17,11 @@ async function open(level = "2-1", vp = { width: 1366, height: 768 }, mobile = f
   await pg.goto("file://" + path.join(root, "index.html"));
   await pg.evaluate(l => { LEVEL_ORDER.forEach(x => unlockedLevelIds.add(x)); enterSelectedLevel(l); }, level);
   await pg.waitForTimeout(500); while (await pg.isVisible("#tour-skip")) await pg.click("#tour-skip");
-  return { ctx, pg, errs };
+  // RC2-B：Level 2 的正式上限改成 6。這份測試檢查的是「編輯器本身的單位規則」（和上限是幾無關），
+  //   為了沿用原本以 5 個單位寫好的案例，這裡固定用 5；各關正式上限另外在下面第 0 節與 run.mjs 檢查。
+  const natural = await pg.evaluate(() => LEVEL.cmdLimit);
+  await pg.evaluate(() => { LEVEL.cmdLimit = 5; renderCards(); });
+  return { ctx, pg, errs, natural };
 }
 const enable = pg => pg.evaluate(() => { LEVEL.editor = { loop: true, untangle: true }; renderCards(); });
 const click = (pg, t) => pg.click(`#btn-cards [data-btn="${t}"]`);
@@ -33,7 +37,8 @@ const J = v => JSON.stringify(v);
 // ── 1. 沒有設定時：Level 2 不受影響 ──
 console.log("1. 沒有 LEVEL.editor：Level 2 不變");
 {
-  const { ctx, pg, errs } = await open("2-1");
+  const { ctx, pg, errs, natural } = await open("2-1");
+  ok(natural === 6, `RC2-B：2-1 正式上限是 6 個單位（${natural}）`);
   const s = await pg.evaluate(() => ({ loop: !document.querySelector('[data-btn="loop"]'), unt: !document.querySelector('[data-btn="untangle"]'),
     imgs: [...document.querySelectorAll("#btn-cards img")].map(i => i.getAttribute("src").replace(/.*SEA_SAVER_|_poster.*/g, "")),
     visible: [...document.querySelectorAll("#btn-cards .bcard")].filter(b => b.offsetParent).map(b => b.dataset.btn), ext: document.getElementById("btn-cards").classList.contains("ext"),

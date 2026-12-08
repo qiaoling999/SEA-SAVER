@@ -68,6 +68,8 @@
   /** 階段 4.4B：Level 3 完整路線用——依遊戲自己的回合模擬（simulateTurn，和預判判定同一套）回答正確位置 */
   T.answerCorrect = () => {
     if (typeof currentPrediction !== "function") return null;
+    // RC2-B：預判降頻後，第一次之後的題目要學生按「我想預判」；測試要作答時就像學生一樣先按它
+    if (typeof predOfferable !== "undefined" && predOfferable && !running) { const b = document.getElementById("pred-optin"); if (b) b.click(); }
     const p = currentPrediction();
     if (!p || p.answer != null || LEVEL.prediction !== "wasteAfter") return null;
     const fin = simulateTurn().final;
@@ -80,6 +82,8 @@
   /** 有預判題就用固定規則作答，回傳作答內容 */
   T.answerPrediction = () => {
     if (typeof currentPrediction !== "function") return null;
+    // RC2-B：預判降頻後，第一次之後的題目要學生按「我想預判」；測試要作答時就像學生一樣先按它
+    if (typeof predOfferable !== "undefined" && predOfferable && !running) { const b = document.getElementById("pred-optin"); if (b) b.click(); }
     const p = currentPrediction();
     if (!p || p.answer != null) return null;
     const cell = (x, y) => cellName(x, y);

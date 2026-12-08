@@ -46,9 +46,10 @@ for (const lv of ["3-1", "3-2", "3-3", "3-4", "3-5"]) {
 console.log("2. 五個單位上限與迴圈（A2）");
 {
   const { ctx, pg } = await open("3-2");
-  for (const t of ["forward", "turnLeft", "forward", "pickup", "unload"]) await click(pg, t);
-  let u = await ui(pg); ok(u.units === 5 && u.count === "本回合 5/5 已滿", `5 個單位：${u.count}`);
-  await click(pg, "backward"); u = await ui(pg); ok(u.spec.length === 5, "第 6 個不加入");
+  // RC2-B：Level 3 上限 8 個單位
+  for (const t of ["forward", "turnLeft", "forward", "pickup", "unload", "forward", "turnRight", "pickup"]) await click(pg, t);
+  let u = await ui(pg); ok(u.units === 8 && u.count === "本回合 8/8 已滿", `RC2-B：8 個單位：${u.count}`);
+  await click(pg, "backward"); u = await ui(pg); ok(u.spec.length === 8, "第 9 個不加入");
   await pg.evaluate(() => { program = []; openLoop = null; invalidatePendingPrediction(); renderCards(); });
   await click(pg, "loop"); await click(pg, "turnLeft"); await click(pg, "turnRight"); await pg.click('[data-loopact="close"]'); await click(pg, "pickup");
   u = await ui(pg); ok(J(u.spec) === J([{ loop: ["turnLeft", "turnRight"] }, "pickup"]) && u.units === 4, `迴圈 3＋拾取 1＝4 單位：${u.count}`);
@@ -146,7 +147,7 @@ console.log("7. 條件不成立暫停的說明（洋流和風）");
 console.log("8. Level 1、2 不受影響");
 {
   let o = await open("2-1"); let u = await ui(o.pg);
-  ok(u.wait && J(u.btns) === J(["forward", "backward", "turnLeft", "turnRight", "pickup", "unload"]) && u.count === "本回合指令 0/5", `Level 2：${J({ btns: u.btns, count: u.count })}`);
+  ok(u.wait && J(u.btns) === J(["forward", "backward", "turnLeft", "turnRight", "pickup", "unload"]) && u.count === "本回合指令 0/6", `Level 2（RC2-B：上限 6）：${J({ btns: u.btns, count: u.count })}`);
   await o.pg.evaluate(() => openWaitDialog()); const d = await o.pg.evaluate(() => document.getElementById("wait-desc").textContent);
   ok(d === "目前的程式會保留，不會執行。這一回合只有洋流會推動小船和海廢，算 1 回合。", `Level 2 等待說明不變：${d}`);
   await o.ctx.close();
@@ -196,7 +197,7 @@ for (const lv of ["3-1", "3-3"]) {
   const l3 = ["3-1", "3-2", "3-3", "3-4", "3-5"];
   ok(l3.every(id => !d[id].loop), `Level 3 沒有「必須用合格迴圈」的完成條件 ${J(l3.map(id => d[id].loop))}`);
   ok(l3.every(id => d[id].unt === (id >= "3-4")) && Object.entries(d).filter(([id]) => !l3.includes(id)).every(([, v]) => !v.unt), `解纏按鈕只在 3-4、3-5 ${J(Object.entries(d).filter(([, v]) => v.unt).map(([id]) => id))}`);
-  ok(d["1-4"].loop && d["1-5"].loop && !d["1-1"].loop, "Level 1-4、1-5 仍要求合格迴圈（1-1～1-3 沒有）");
+  ok(!d["1-4"].loop && !d["1-5"].loop && !d["1-1"].loop, "RC2-B：沒有任何關卡把有效迴圈當通關條件（1-4、1-5 改為額外挑戰）");
   await ctx.close();
 }
 

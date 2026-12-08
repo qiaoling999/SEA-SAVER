@@ -180,7 +180,7 @@ const debug = { ship: null, stopped: false };
 /** 教師模式只影響「顯示」，不參與任何遊戲規則判斷 */
 const isTeacherMode = () => document.body.dataset.mode === "teacher";
 /** 正式紀錄：之後 Prediction 與最近 3 次 RUN 歷史寫在這裡；開發工具不會碰 */
-const records = { predictions: [], runHistory: [], runCount: 0 };
+const records = { predictions: [], runHistory: [], runCount: 0, loopHits: [] };   // RC2-B：loopHits＝出現有效迴圈的 RUN（額外挑戰）
 const HISTORY_LIMIT = 3;
 const DIR_ARROW = { up: "↑", right: "→", down: "↓", left: "←" };
 /** 描述某一格目前的內容（給拾取／卸載紀錄用） */
@@ -211,12 +211,13 @@ function deliveriesDone() {
 }
 /** 主要任務是否完成（通關條件）。Stage 4.5C-1：預判不再是通關條件，改為額外挑戰（bonusPrediction），這裡不讀 */
 function isLevelGoalMet() {
-  if (LEVEL.requireLoop && !state.loopsValid) return false;   // 階段 4.3B：要「合格迴圈」，不是只要程式裡有迴圈
   if (LEVEL.requireUntangle && !state.untangles) return false;
   return deliveriesDone();
 }
 /** Stage 4.5C-1：額外挑戰的定義（只有 Level 3）。"env"：任何一次答對的環境預判；"fog"：霧天答對一次。不影響通關 */
 function bonusDef() {
+  // RC2-B：1-4、1-5 的有效迴圈改為額外挑戰（不影響通關）；紀錄在 records.loopHits（每次 RUN 第一次出現有效迴圈）
+  if (LEVEL.bonusLoop) return { key: "loop", kind: "loop", label: "成功使用有效迴圈", note: "（不影響通關）", test: () => true };
   if (LEVEL.bonusPrediction === "fog") return { key: "fog-pred", label: "答對霧天預判", test: p => p.match === true && p.fog };
   if (LEVEL.bonusPrediction === "env") return { key: "env-pred", label: "答對環境預判", test: p => p.match === true };
   return null;
@@ -224,7 +225,7 @@ function bonusDef() {
 /** 額外挑戰紀錄：直接讀 records.predictions（不另建計數器）。第一筆符合的紀錄＝達成的回合 */
 function bonusRecord() {
   const def = bonusDef(); if (!def) return null;
-  const hits = records.predictions.filter(def.test);
+  const hits = def.kind === "loop" ? records.loopHits : records.predictions.filter(def.test);
   const first = hits[0] || null;
   return { def, count: hits.length, done: !!first, turn: first ? first.turn : null, run: first ? first.no : null,
     afterComplete: !!(first && state.completedStats && first.turn > state.completedStats.turns) };
@@ -255,7 +256,6 @@ function missionProgress() {
     main.push({ key: "total", label: "正確處理海廢", have: state.delivered, need: LEVEL.goalTotal || LEVEL.wastes.length });
     if (LEVEL.goalKinds) Object.entries(LEVEL.goalKinds).forEach(([k, n]) => main.push({ key: `kind-${k}`, label: `其中${WASTE_TYPES[k].label}`, have: state.deliveredByKind[k] || 0, need: n }));
   }
-  if (LEVEL.requireLoop) main.push({ key: "loop", label: "有效迴圈", have: state.loopsValid || 0, need: 1 });
   if (LEVEL.requireUntangle) main.push({ key: "untangle", label: "成功解纏", have: state.untangles || 0, need: 1 });
   main.forEach(i => { i.done = i.have >= i.need; });
   const b = bonusRecord();
@@ -308,7 +308,6 @@ function renderEnvironmentBanner() {
     return;
   }
   if (fc) fc.hidden = true;
-  // 階段 4.5B-6：Level 3 預報分段顯示（下一回合／洋流／風向與風力／霧），每一段不斷行，段與段之間可以換行，不再被截成「…」
   el.classList.toggle("env-wrap", hasWeather());
   if (hasWeather()) el.innerHTML = ["下一回合", ...environmentLabel().split("　")].map(t => `<b class="env-seg">${t}</b>`).join("");
   else el.textContent = `🌊 洋流方向：${LEVEL.current.label}`;
@@ -997,7 +996,7 @@ function addButtonCard(type) {
     // 1-4：第一次使用迴圈的一次性提示（沿用原文字）。階段 4.5B-3：教學層啟用時由迴圈教學負責，避免新舊提示同時出現
     if (LEVEL.loopTutorial && !loopTutorialShown && !(window.SeaTutorial && window.SeaTutorial.handlesLoopTutorial())) {
       loopTutorialShown = true;
-      showHint("", "第一次使用迴圈", `迴圈可以把一段「重複的移動」執行兩次。<br>試著找找地圖上有沒有重複的路徑。<br><small>操作方式：點【迴圈 ×2】→ 放入移動卡 → 點【結束迴圈】</small>${LEVEL.requireLoop ? `<br><small>${LOOP_RULE_TEXT}</small>` : ""}`);
+      showHint("", "第一次使用迴圈", `迴圈可以把一段「重複的移動」執行兩次。<br>試著找找地圖上有沒有重複的路徑。<br><small>操作方式：點【迴圈 ×2】→ 放入移動卡 → 點【結束迴圈】</small>${LEVEL.bonusLoop ? `<br><small>${LOOP_RULE_TEXT}</small>` : ""}`);
     } else showHint("", "迴圈 ×2", "迴圈開好了。接著點 <b>2 個以上</b>的移動指令（前進、後退、左轉、右轉）放進迴圈，放好後按「結束迴圈」。");
     renderCards();
     return;
@@ -1172,6 +1171,20 @@ async function waitOneTurn() {
   renderBoard();   // 洋流預報換到下一回合
   renderCards(); renderMissionStatus();
   tutEmit("waitEnd", { turn: state.turns });
+  lastTurnWasWait = true;
+}
+// ===== RC2-B：學習回饋（只根據這次 RUN 實際發生的事件；每種回饋在同一關只說一次，避免一直重複） =====
+let lastTurnWasWait = false;
+const feedbackShown = new Set();
+function learningFeedback(fb, loops, steps) {
+  const say = (key, text) => { if (feedbackShown.has(key)) return null; feedbackShown.add(key); return text; };
+  const hadIssue = steps.some(st => st.status === "warn" || st.status === "fatal");
+  if (fb.pickAfterUntangle) return say("untangle-pick", "🪢 解纏後接著拾取，就能避免再次被纏住。");
+  if (fb.cluster) return say("cluster", "🫧 這次一次拾取了聚集的海廢！");
+  if (fb.afterWait && fb.pick) return say("wait-pick", "⏳ 等待後，海廢來到了適合拾取的位置。");
+  if (loops.some(l => l.valid)) return say("loop", "🔁 迴圈幫你重複執行了這段指令！");
+  if (hadIssue) return say("issue", "🔍 看看是哪一步遇到了問題，再調整指令試試看。");
+  return null;
 }
 /** 依關卡的輸入方式安排版面：Level 2 把程式排列區與提示移到右側操作欄；其他關卡放回原位 */
 const SPLIT_LAYOUT_ALL = true;   // 階段 3.4b：false 時 Level 1、3 回到原本版面（classic）
@@ -1285,8 +1298,10 @@ async function runProgram() {
   let loopEndCell = null;      // 1-4 預測用：這次 RUN 第一個迴圈結束（或停止）時船的位置
   let loopEndIncomplete = false;
   const runNotes = [];         // Level 2 一次性提示
-  const loopNotes = [];        // 階段 4.3B：本次 RUN 不算任務迴圈的原因
+  const loopNotes = [];        // 階段 4.3B：本次 RUN 不算有效迴圈的原因
   const loopResults = [];      // 階段 4.5B-3：本次 RUN 每個迴圈的引擎判定（只轉交給教學層讀取，不影響遊戲）
+  const fb = { pick: 0, cluster: false, untangled: false, pickAfterUntangle: false, afterWait: lastTurnWasWait };   // RC2-B：學習回饋只依實際事件
+  lastTurnWasWait = false;
   let predFrom = pred && pred.targetId != null && pred.targetId !== "ship" ? (w => w ? cellName(w[0], w[1]) : null)(state.bottles.find(w => w.id === pred.targetId)) : null;
   renderControls();
   if (isBtnMode()) { const b = document.getElementById("btn-stop"); b.hidden = false; b.disabled = false; b.textContent = "⏹ 停止執行"; }
@@ -1394,6 +1409,8 @@ async function runProgram() {
       if (r.ok) {
         if (type !== "pickup") renderMissionProgress();   // Stage 4.5C-1：卸載、解纏一完成，任務進度就更新（不用等 RUN 結束）
         tutEmit(`${type}Ok`, { step: n, cluster: !!r.cluster });   // pickupOk / unloadOk / untangleOk（動作已完成、狀態已更新）
+        if (type === "pickup") { fb.pick++; if (r.cluster) fb.cluster = true; if (fb.untangled) fb.pickAfterUntangle = true; }
+        if (type === "untangle") fb.untangled = true;
         if (calmHints) runNotes.push(`✔ ${CMD_LABEL[type]}：${r.msg}`);   // Level 2：成功結果留到本回合結束一起顯示
         else showHint("ok", `${CMD_LABEL[type]}成功`, `第 ${n} 步：${r.msg}`);
         await sleep(ms(STEP_MS.after + 150));
@@ -1425,10 +1442,10 @@ async function runProgram() {
       } else if (e.result === "partial") {
         marks[i] = "warn"; reasons[i] = "迴圈未完整成功"; R();
         steps.push({ n, label: ACTION_LABEL.loop, status: "warn", reason: `迴圈沒有完整成功：重複時有 ${e.warns} 步條件不成立。後面的指令會繼續讀取。`, ...posNow() });
-      } else if (LEVEL.requireLoop && !e.valid) {   // 階段 4.3B：執行完成，但不算任務迴圈（不暫停、不算錯誤，只標示原因）
+      } else if (LEVEL.bonusLoop && !e.valid) {   // 階段 4.3B：執行完成，但不算有效迴圈（不暫停、不算錯誤，只標示原因）
         const why = LOOP_NOT_VALID[e.notValid];
-        marks[i] = "nq"; reasons[i] = "不算任務迴圈"; loopNotes.push(why); R();
-        steps.push({ n, label: ACTION_LABEL.loop, status: "ok", reason: `迴圈裡的 ${item.body.length} 個移動指令重複執行了 ${LOOP_TIMES} 次，但不算任務迴圈：${why}`, ...posNow() });
+        marks[i] = "nq"; reasons[i] = "不算有效迴圈"; loopNotes.push(why); R();
+        steps.push({ n, label: ACTION_LABEL.loop, status: "ok", reason: `迴圈裡的 ${item.body.length} 個移動指令重複執行了 ${LOOP_TIMES} 次，但不算有效迴圈：${why}`, ...posNow() });
       } else {
         marks[i] = "done"; R();
         steps.push({ n, label: ACTION_LABEL.loop, status: "ok", reason: `迴圈裡的 ${item.body.length} 個移動指令重複執行了 ${LOOP_TIMES} 次。`, ...posNow() });
@@ -1486,9 +1503,13 @@ async function runProgram() {
     if (pred.tutor != null) lv2.tutorPos = pred.tutor + 1;   // 教學型預判往下一個
     pendingPrediction = null;
   }
+  predOptIn = false;   // RC2-B：主動開啟的預判只對這一次 RUN 有效
   // 任務判定：整次 RUN 跑完（或因重大錯誤停止）後才判定；中途達成不會提前停止
   const isFreePlayRun = state.freePlay;
-  const bonusJustDone = !!(prediction && bonusDef() && bonusDef().test(prediction) && records.predictions.filter(bonusDef().test).length === 1);   // 這次 RUN 第一次達成額外挑戰
+  const bDef = bonusDef();
+  if (bDef && bDef.kind === "loop" && loopResults.some(l => l.valid)) records.loopHits.push({ turn: state.turns, no });   // RC2-B
+  const bonusJustDone = !!(bDef && (bDef.kind === "loop" ? records.loopHits.length === 1 && records.loopHits[0].no === no
+    : prediction && bDef.test(prediction) && records.predictions.filter(bDef.test).length === 1));   // 這次 RUN 第一次達成額外挑戰
   let justCompleted = false;
   if (!state.completed && isLevelGoalMet()) {
     state.completed = true; state.completedAtRun = no; state.completedWithFatal = !!fatal;
@@ -1528,7 +1549,7 @@ async function runProgram() {
   if (LEVEL.current) await sleep(Math.max(0, TURN_END_HOLD - (Date.now() - turnEndAt)));   // 本回合結束至少停留 TURN_END_HOLD
   running = false;
   // 階段 4.3B：有「必須使用迴圈」的關卡，迴圈執行了卻不算時，在結果裡說明原因（標題不變）
-  const loopNote = loopNotes.length && LEVEL.requireLoop && !state.loopsValid ? `<br><small>🔁 迴圈執行了 2 次，但還不算任務迴圈：${loopNotes[0]}</small>` : "";
+  const loopNote = loopNotes.length && LEVEL.bonusLoop && !state.loopsValid ? `<br><small>🔁 迴圈執行了 2 次，但還不算有效迴圈：${loopNotes[0]}</small>` : "";
   if (!fatal && !LEVEL.current) showHint("ok", "RUN 完成", `小船停在 ${cellName(state.ship.x, state.ship.y)}，${DIR_LABEL[state.ship.dir]}。${isBtnMode() ? "程式已清空，可以按「復原」找回剛剛的程式。" : "已補回手牌。"}${loopNote}`);
   // Stage 4.5C-1：海廢數量已經足夠、但主要任務還差迴圈或解纏時，清楚列出還差什麼（額外挑戰不列在這裡）
   if (!fatal && !state.completed && deliveriesDone()) {
@@ -1551,6 +1572,8 @@ async function runProgram() {
   } finally {
     // 完成任務時，所有畫面更新之後一定打開結算視窗（就算前面的畫面更新出錯也一樣）
     // Stage 4.5C-1：第一次答對額外挑戰時在結果欄補一行（不換掉本回合結果）
+    const fbLine = learningFeedback(fb, loopResults, steps);
+    if (fbLine) appendHintNote(fbLine);
     if (bonusJustDone) { appendHintNote(`⭐ 額外挑戰完成：${bonusDef().label}（第 ${state.turns} 回合）！`); if (!justCompleted) updateSessionBonus(); }
     if (justCompleted) openSettlement();
     else if (isFreePlayRun) appendHintNote("🧹 繼續清理紀錄：不會改變正式通關成績。");   // 不換掉本回合結果（洋流、風、預判說明都保留）
@@ -1597,7 +1620,7 @@ function openSettlement() {
   bonusEl.hidden = !b;
   if (b) bonusEl.innerHTML = b.done
     ? `⭐ 額外挑戰：${b.def.label}——<b>已完成</b>（第 ${b.turn} 回合）`
-    : `⭐ 額外挑戰：${b.def.label}——尚未完成。<br><small>預判是額外挑戰，不影響通關；選「繼續清理」還可以繼續挑戰。</small>`;
+    : `⭐ 額外挑戰：${b.def.label}——尚未完成。<br><small>${b.def.kind === "loop" ? "迴圈是額外挑戰" : "預判是額外挑戰"}，不影響通關；選「繼續清理」還可以繼續挑戰。</small>`;
   // 按鈕：繼續清理＋進入下一關（主要）、返回關卡選擇（次要）。最後一關：繼續清理＋結束任務（返回關卡選擇）
   const next = nextLevelId();
   const nextBtn = document.getElementById("settle-next"), lvBtn = document.getElementById("settle-levels");
@@ -1675,7 +1698,7 @@ function renderMissionProgress() {
   const { main, bonus } = missionProgress();
   const item = i => `<li class="mp-item${i.done ? " done" : ""}" data-key="${i.key}"><span class="mp-mark" aria-hidden="true">${i.done ? "✓" : "○"}</span>${i.label} <b class="mp-n">${i.have}／${i.need}</b><span class="sr-only">${i.done ? "（已完成）" : "（未完成）"}</span></li>`;
   host.innerHTML = `<div class="mp-row mp-main"><span class="mp-h">主要任務</span><ul>${main.map(item).join("")}</ul></div>`
-    + (bonus.length ? `<div class="mp-row mp-bonus"><span class="mp-h">⭐ 額外挑戰</span><ul>${bonus.map(item).join("")}</ul><span class="mp-note">（答錯或略過不影響通關）</span></div>` : "");
+    + (bonus.length ? `<div class="mp-row mp-bonus"><span class="mp-h">⭐ 額外挑戰</span><ul>${bonus.map(item).join("")}</ul><span class="mp-note">${(bonusDef() || {}).note || "（答錯或略過不影響通關）"}</span></div>` : "");
   // 下一關入口：本關完成過（重新開始也不撤銷）而且下一關已解鎖
   const next = nextLevelId(), btn = document.getElementById("mission-next");
   const show = !!next && (state.completed || completedLevelIds.has(LEVEL.id));
@@ -1689,7 +1712,7 @@ document.getElementById("settle-free").addEventListener("click", () => {
   state.freePlay = true;
   renderMissionStatus();
   // 不換掉本回合結果，只補一行說明
-  appendHintNote(`🧹 繼續清理：小船、貨艙、海廢和回合都保留，可以繼續操作${bonusDef() ? "和挑戰預判" : ""}。正式通關成績不會改變${nextLevelId() ? "；隨時可以按任務欄的「進入下一關」" : ""}。`);
+  appendHintNote(`🧹 繼續清理：小船、貨艙、海廢和回合都保留，可以繼續操作${bonusDef() ? (bonusDef().kind === "loop" ? "和挑戰迴圈" : "和挑戰預判") : ""}。正式通關成績不會改變${nextLevelId() ? "；隨時可以按任務欄的「進入下一關」" : ""}。`);
 });
 
 // ===== 預測（低頻小卡：不彈窗、不阻擋 RUN、可略過、不計分） =====
@@ -1846,7 +1869,19 @@ let pendingPrediction = null;
 let runPrediction;   // 階段 4.4B：RUN 執行中固定的本回合預判（undefined＝沒有在執行；null＝這次 RUN 沒有題目）
 let lastPredGlow = null;   // { runNo, answer: null | "up"/"right"/"down"/"left" | "skip" }
 /** 下一次 RUN 若是出題回合，回傳那一題（同一回合只會有一題） */
+// RC2-B：預判降頻。同一關第一次有題目時自動出現一次（第一次接觸）；之後由學生按「我想預判」主動開啟，只在這一次 RUN 有效。
+// 預判答錯、略過、沒有使用都不影響通關；預判引擎與比較方式不變。
+let predOptIn = false;        // 學生主動開啟了這一次 RUN 的預判
+let predOfferable = false;    // 目前程式可以出題，但預判沒有自動出現（顯示「我想預判」按鈕）
+const predGateOpen = () => predOptIn || records.predictions.length === 0;
 function currentPrediction() {
+  if (running && runPrediction !== undefined) return runPrediction;   // 執行中固定按下 RUN 時的那一題（可能是沒有題目）
+  const p = currentPredictionRaw();
+  predOfferable = !!p && !predGateOpen();
+  if (predOfferable) { pendingPrediction = null; return null; }
+  return p;
+}
+function currentPredictionRaw() {
   if (LEVEL.noPrediction) { pendingPrediction = null; return null; }   // Level 2（階段 3 起）：不顯示獨立預判
   const next = records.runCount + 1;
   if (LEVEL.predTrigger === "currentEvent") {
@@ -1937,9 +1972,11 @@ function renderPrediction() {
         ? `<p class="pred-note"><span>你的預測 <span class="arr">${predType(last.kind).fmt(last.predicted)}</span></span><span>實際結果 <span class="arr">${predType(last.kind).fmt(last.actual)}</span></span><b>${last.match ? "一致" : "不一致"}</b></p>`
         : `<p class="pred-note">${last.status === "skipped" ? "本次略過預測。" : "這次沒有回答預測。"}</p>`;
     }
-  } else {
+  } else if (!predOfferable) {
     body.innerHTML = `<p class="pred-note" style="color:var(--ink-soft)">目前沒有預測題。</p>`;
-  }
+  } else body.innerHTML = "";
+  // RC2-B：可以出題但沒有自動出現 → 提供「我想預判」（學生自己決定要不要）
+  if (predOfferable && !running) body.insertAdjacentHTML("beforeend", `<p class="pred-offer"><span>🧠 想在 RUN 前先預判結果嗎？<small>可以自由選擇，不影響通關。</small></span><button type="button" class="pred-optin" id="pred-optin" data-pred="optin">我想預判</button></p>`);
   // 教師模式：完整預測紀錄
   const STATUS = { answered: "已回答", skipped: "略過", unanswered: "未回答" };
   document.getElementById("pred-log").innerHTML = records.predictions.length
@@ -1960,7 +1997,7 @@ function renderPrediction() {
   if (LEVEL.predLockFirst) document.getElementById("btn-run").disabled = !canRun();
   updateRunLock();
   // 學生模式只在有題目或剛出結果時顯示；教師模式一直顯示（含紀錄）
-  card.hidden = !(p || justDone || isTeacherMode());
+  card.hidden = !(p || justDone || isTeacherMode() || (predOfferable && !running));
   document.getElementById("board").classList.toggle("picking", !!(p && predType().pickOnMap && p.answer === null && !running));
   perfMark("renderPrediction", perfT0);
 }
@@ -1988,6 +2025,7 @@ document.getElementById("pred-card").addEventListener("click", e => {
   if (d) { setPoseDraft("dir", d.dataset.pdir); return; }
   const b = e.target.closest("[data-pred]");
   if (!b) return;
+  if (b.dataset.pred === "optin") { predOptIn = true; renderPrediction(); renderBoard(); tutEmit("predOptIn", {}); return; }
   answerPrediction(b.dataset.pred === "change" ? null : b.dataset.pred);
 });
 
@@ -2333,15 +2371,15 @@ function renderLevelTexts() {
   const list = t => LEVEL.wastes.filter(w => wasteInfoOf(w).key === t).map(([x, y]) => cellName(x, y)).join("、");
   const cnt = t => LEVEL.wastes.filter(w => wasteInfoOf(w).key === t).length;
   const goal = LEVEL.goal
-    ? `可回收海廢 ${LEVEL.goal.A} 個送到回收區＋一般垃圾 ${LEVEL.goal.B} 個送到垃圾區${LEVEL.requireLoop ? "＋至少成功使用 1 次迴圈" : ""}${LEVEL.requireUntangle ? "＋至少成功解纏 1 次" : ""}（地圖可留下 ${LEVEL.wastes.length - LEVEL.goal.A - LEVEL.goal.B} 個；RUN 完整執行後才結算）`
+    ? `可回收海廢 ${LEVEL.goal.A} 個送到回收區＋一般垃圾 ${LEVEL.goal.B} 個送到垃圾區${LEVEL.requireUntangle ? "＋至少成功解纏 1 次" : ""}（地圖可留下 ${LEVEL.wastes.length - LEVEL.goal.A - LEVEL.goal.B} 個；RUN 完整執行後才結算）`
     : LEVEL.goalTotal
-    ? `正確卸載 ${LEVEL.goalTotal} 個海廢${LEVEL.goalKinds ? `（至少 ${Object.entries(LEVEL.goalKinds).map(([k, n]) => `${n} 個${WASTE_TYPES[k].label}`).join("、")}）` : ""}${LEVEL.requireLoop ? "＋至少成功使用 1 次迴圈" : ""}${LEVEL.requireUntangle ? "＋至少成功解纏 1 次" : ""}（地圖可留下 ${LEVEL.wastes.length - LEVEL.goalTotal} 個；RUN 完整執行後才結算）`
+    ? `正確卸載 ${LEVEL.goalTotal} 個海廢${LEVEL.goalKinds ? `（至少 ${Object.entries(LEVEL.goalKinds).map(([k, n]) => `${n} 個${WASTE_TYPES[k].label}`).join("、")}）` : ""}${LEVEL.requireUntangle ? "＋至少成功解纏 1 次" : ""}（地圖可留下 ${LEVEL.wastes.length - LEVEL.goalTotal} 個；RUN 完整執行後才結算）`
     : types.map(t => `${cnt(t)} 個${infoOf(t).label}送到 ${ZONE_LABEL[infoOf(t).zone]}`).join("；");
   document.getElementById("mission-student").innerHTML = LEVEL.missionStudent;
   document.getElementById("mission-teacher").textContent =
     types.map(t => `將 ${list(t)} 的${infoOf(t).label}卸載到 ${LEVEL.zoneNames[infoOf(t).zone]}（${cellName(...LEVEL[infoOf(t).zone === "A" ? "zoneA" : "zoneB"])}）`).join("；") + "。"
-    + (LEVEL.goal ? `只要 A 類 ${LEVEL.goal.A} 個＋B 類 ${LEVEL.goal.B} 個卸載完成${LEVEL.requireLoop ? "，並至少成功使用 1 次迴圈" : ""}${LEVEL.requireUntangle ? "，並至少成功解纏 1 次" : ""}即可過關。` : "")
-    + (LEVEL.goalTotal ? `只要正確卸載 ${LEVEL.goalTotal} 個${LEVEL.goalKinds ? `（至少 ${Object.entries(LEVEL.goalKinds).map(([k, n]) => `${n} 個${WASTE_TYPES[k].label}`).join("、")}）` : ""}${LEVEL.requireLoop ? "，並至少成功使用 1 次迴圈" : ""}${LEVEL.requireUntangle ? "，並至少成功解纏 1 次" : ""}即可過關。` : "");   // Stage 4.5C-1：額外挑戰寫在任務進度與「教師詳細資訊 → 額外挑戰」（不加長這段，1366×768 地圖才放得下）
+    + (LEVEL.goal ? `只要 A 類 ${LEVEL.goal.A} 個＋B 類 ${LEVEL.goal.B} 個卸載完成${LEVEL.requireUntangle ? "，並至少成功解纏 1 次" : ""}即可過關。` : "")
+    + (LEVEL.goalTotal ? `只要正確卸載 ${LEVEL.goalTotal} 個${LEVEL.goalKinds ? `（至少 ${Object.entries(LEVEL.goalKinds).map(([k, n]) => `${n} 個${WASTE_TYPES[k].label}`).join("、")}）` : ""}${LEVEL.requireUntangle ? "，並至少成功解纏 1 次" : ""}即可過關。` : "");   // Stage 4.5C-1：額外挑戰寫在任務進度與「教師詳細資訊 → 額外挑戰」（不加長這段，1366×768 地圖才放得下）
   const s = LEVEL.ship;
   document.getElementById("mission-info").innerHTML = [
     ...(LEVEL.coordsTodo ? [["座標狀態", "暫定配置（TODO：待設計者確認）"]] : []),
@@ -2355,7 +2393,7 @@ function renderLevelTexts() {
     isBtnMode()
       ? ["指令輸入", `指令卡按鈕：前進、後退、左轉、右轉、拾取、卸載${editorHas("loop") ? "、迴圈 ×2（迴圈 1＋裡面每個指令 1，結束迴圈不計）" : ""}${editorHas("untangle") ? "、解纏" : ""}，可重複點選；${cmdLimit() === Infinity ? `至少 1 個指令即可 RUN；指令數量不設上限（超過 ${LONG_PROGRAM} 個提醒一次、RUN 自動加快，可按「停止執行」）` : `每回合 1～${cmdLimit()} 個指令單位即可 RUN（失敗的指令也佔額度；刪除後可重新加入；調整順序不佔額度）`}${LEVEL.current ? `；「等待一回合」保留程式不執行，${hasWeather() ? "只有洋流和風推動小船和海廢" : "只有洋流推動"}，算 1 回合` : ""}`]
       : ["牌庫", Object.entries(LEVEL.deck || DECK_RECIPE).map(([k, n]) => `${ACTION_LABEL[k]}×${n}`).join("、") + `，共 ${Object.values(LEVEL.deck || DECK_RECIPE).reduce((a, b) => a + b, 0)} 張；${LEVEL.openingGuarantee === false ? "不做第一手保底" : "第一手保底"}`],
-    ...(LEVEL.deck && LEVEL.deck.loop ? [["迴圈規則", `至少包 1 個、只能包前進／後退／左轉／右轉，不可放拾取、卸載或另一個迴圈；包住的序列重複 ${LOOP_TIMES} 次${LEVEL.requireLoop ? "；任務的「成功使用迴圈」只算合格迴圈：至少 1 個移動指令、兩輪都沒有被擋或重大錯誤、兩輪都有前進或後退成功、結束時小船位置改變" : ""}`]] : []),
+    ...(LEVEL.deck && LEVEL.deck.loop ? [["迴圈規則", `至少包 1 個、只能包前進／後退／左轉／右轉，不可放拾取、卸載或另一個迴圈；包住的序列重複 ${LOOP_TIMES} 次${LEVEL.bonusLoop ? "；額外挑戰「有效迴圈」只算合格迴圈：至少 1 個移動指令、兩輪都沒有被擋或重大錯誤、兩輪都有前進或後退成功、結束時小船位置改變" : ""}`]] : []),
     ...(LEVEL.currentSeq ? [["洋流預報", `依序循環：${LEVEL.currentSeq.map((c, i) => `第 ${i + 1} 回合 ${c.label}`).join("→")}；畫面同時顯示本回合與下一回合`]] : []),
     ...(LEVEL.shipDrift ? [["小船漂移", hasWeather()
       ? "回合結束時，小船和海廢先被洋流、再被風同時推動（洋流 1 格；弱風 1 格；強風 2 格，每一格是獨立的一段，都依這一段開始前的位置計算）。小船不跨邊界，遇到邊緣、礁石、處理區或沒有移走的海廢就停在原格（強風第二格受阻時停在第一格）；漂移不改變船頭方向；環境阻擋不算重大錯誤。洋流與風造成的礁石阻擋分開記錄"
@@ -2367,7 +2405,7 @@ function renderLevelTexts() {
     ...(LEVEL.reefBlock ? [] : [["重大錯誤", "撞礁、超出地圖 → 立即停止"]]),
     LEVEL.noPrediction ? ["預判", "本關不顯示獨立預判；學生透過洋流預報、排程式、RUN 與修正自行預想結果（引擎仍保留預測模擬，供自動測試核對）"] : ["預測題", predType().q],
     ["完成條件", `${goal}${LEVEL.goal || LEVEL.goalTotal ? "；數量是最低門檻，超過也算；分類錯誤的卸載不計" : ""}`],
-    ...(bonusDef() ? [["額外挑戰", `${bonusDef().label} 1 次（${LEVEL.bonusPrediction === "fog" ? "霧天的預判答對" : "任何一次環境預判答對"}即達成）；不影響通關與解鎖。完成後選「繼續清理」仍可挑戰，達成回合另外記錄，不改正式通關成績`]] : []),
+    ...(bonusDef() ? [["額外挑戰", `${bonusDef().label} 1 次（${bonusDef().kind === "loop" ? "至少 1 個移動指令、兩輪都沒被擋且都有位移、位置改變" : LEVEL.bonusPrediction === "fog" ? "霧天的預判答對" : "任何一次環境預判答對"}即達成）；不影響通關與解鎖。完成後選「繼續清理」仍可挑戰，達成回合另外記錄，不改正式通關成績`]] : []),
   ].map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join("");
   document.getElementById("cmd-pickup-sub").textContent = `拾取船右邊相鄰格的${LEVEL.wasteWord}`;
   document.getElementById("cmd-untangle").hidden = !LEVEL.untangleTool;
@@ -2448,7 +2486,8 @@ function restartLevel(msg) {
   program = []; swapMode = false; swapSel = new Set();
   dealOpeningHand();                                 // 牌庫重建洗牌、棄牌堆清空、第一手保底
   resetBtnEditor();                                  // Level 2：清空指令卡程式、復原紀錄（不使用手牌）
-  records.predictions = []; records.runHistory = []; records.runCount = 0; pendingPrediction = null; runPrediction = undefined;
+  records.predictions = []; records.runHistory = []; records.runCount = 0; records.loopHits = []; pendingPrediction = null; runPrediction = undefined;
+  feedbackShown.clear(); lastTurnWasWait = false; predOptIn = false; predOfferable = false;   // RC2-B
   renderMissionStatus();
   renderGuide();
   renderPrediction(); renderHistory();
@@ -2567,7 +2606,12 @@ const TOUR_STEPS_BTN_WEATHER = [
   { sel: "#btn-wait",  title: "等待一回合", text: "想讓環境先變化一下？可以「等待一回合」。<br>程式會保留、不執行，只有洋流和風推動小船和海廢，也算 1 回合。" },
 ];
 /** 有迴圈的關卡：在「程式排列區」那一步補上迴圈怎麼算 */
-const withLoopNote = steps => steps.map(st => st === TOUR_STEPS_BTN[3] && editorHas("loop") ? { ...st, text: st.text.replace("</b><br>", `</b><br>${LOOP_UNIT_NOTE}<br>`) } : st);
+const withLoopNote = steps => steps.map(st => {   // RC2-B：上限依關卡設定（Level 1：5、Level 2：6、Level 3：8）
+  if (st !== TOUR_STEPS_BTN[3]) return st;
+  let text = st.text.replace("每回合最多 5 個指令單位", `每回合最多 ${cmdLimit()} 個指令單位`);
+  if (editorHas("loop")) text = text.replace("</b><br>", `</b><br>${LOOP_UNIT_NOTE}<br>`);
+  return { ...st, text };
+});
 let tourSteps = TOUR_STEPS;
 let onboardingShown = false;   // 只記在這次開啟的網頁裡（不存 localStorage，共用電腦也不會影響下一位學生）
 let tourIndex = -1;

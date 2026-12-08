@@ -60,7 +60,7 @@
   //   「迴圈操作教學完成」只看操作事件（打開、放進移動指令、結束迴圈）；「有效迴圈」只讀引擎在 RUN 中的判定（runEnd.loops），不自己判斷。
   // 迴圈的結果（4.5B-3 最終驗收）：完整的錯誤原因已經寫在上方的 RUN 結果裡，這裡不重複，只給引導問句
   const LOOP_OK = "這次的迴圈<b>算數</b>！重複的路線交給迴圈，程式就變短了。";
-  const LOOP_NOT_YET = "這次的迴圈還沒有符合任務要求。看看上方的 RUN 結果，想一想：哪些指令<b>重複執行</b>了？小船每次都成功移動嗎？";
+  const LOOP_NOT_YET = "這次的迴圈還不算有效迴圈（不影響通關）。看看上方的 RUN 結果，想一想：哪些指令<b>重複執行</b>了？小船每次都成功移動嗎？";
   const LOOP_STOPPED = "RUN 在迴圈做完兩輪<b>之前</b>就停止了，所以迴圈沒有完整執行。看看上方的 RUN 結果，想一想：小船在哪一步停下來？那一步為什麼走不過去？";
   const GUIDE14 = {
     id: "guide-1-4", level: "1-4", title: "迴圈 ×2 的用法", reviewSub: "怎麼打開、放指令、結束迴圈",
@@ -68,7 +68,7 @@
     note: "按 ✕ 或「跳過教學」會結束迴圈教學，之後仍可從「更多 → 教學回顧」重新查看。",
     steps: [
       { key: "meet", kind: "info", anchor: "#btn-cards [data-btn=\"loop\"]", title: "新的指令：迴圈 ×2",
-        text: "<b>迴圈 ×2</b> 會把放在裡面的移動指令<b>重複做兩次</b>。這一關要成功使用 1 次迴圈。" },
+        text: "<b>迴圈 ×2</b> 會把放在裡面的移動指令<b>重複做兩次</b>。用不用迴圈由你決定；用迴圈成功完成一段重複航行，是這一關的<b>額外挑戰</b>。" },
       { key: "open", kind: "action", anchor: "#btn-cards [data-btn=\"loop\"]", title: "打開迴圈", done: f => f.loopOpened,
         text: "按「<b>迴圈 ×2</b>」，程式排列區會出現一個迴圈框。", wait: "打開後會自動進到下一步。" },
       { key: "fill", kind: "action", anchor: "#program .bloop", title: "在迴圈裡放指令", done: f => f.loopFilled || f.loopClosed,

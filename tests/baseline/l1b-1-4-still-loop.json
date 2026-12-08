@@ -594,7 +594,7 @@
     ],
     "expect": {
      "delivered": 4,
-     "completed": false,
+     "completed": true,
      "loopsUsed": 1
     }
    },
@@ -680,11 +680,15 @@
     "shipUntangles": 0,
     "execCount": 35,
     "swapCount": 0,
-    "completed": false,
-    "completedStats": null,
-    "hintTitle": "還差一步"
+    "completed": true,
+    "completedStats": {
+     "turns": 7,
+     "swaps": 0,
+     "execs": 35
+    },
+    "hintTitle": "RUN 完成"
    },
-   "settle": false
+   "settle": true
   }
  ],
  "opening": {

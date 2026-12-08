@@ -161,7 +161,7 @@ console.log("8. Level 1 操作導覽");
 console.log("9. Level 2、3 不受影響");
 {
   const { ctx, pg } = await open("2-1"); const u = await ui(pg);
-  ok(u.input === "buttons" && u.wait && J(u.btns) === J(["forward", "backward", "turnLeft", "turnRight", "pickup", "unload"]) && u.count === "本回合指令 0/5", `Level 2：6 張按鈕＋等待一回合 ${J({ btns: u.btns, wait: u.wait, count: u.count })}`);
+  ok(u.input === "buttons" && u.wait && J(u.btns) === J(["forward", "backward", "turnLeft", "turnRight", "pickup", "unload"]) && u.count === "本回合指令 0/6", `Level 2（RC2-B：上限 6）：6 張按鈕＋等待一回合 ${J({ btns: u.btns, wait: u.wait, count: u.count })}`);
   await ctx.close();
   for (const lv of ["3-1", "3-4"]) {
     const o = await open(lv); const v = await ui(o.pg);
@@ -196,15 +196,15 @@ console.log("9b. 合格迴圈（C-3）：至少 1 個移動指令、兩輪順利
     const m = await pg.evaluate(() => ({ bloop: (document.querySelector(".bloop") || {}).className || "" }));
     const passes = c.mark === "failed" ? "（重大錯誤中斷）" : `（執行 ${r.steps} 步＝${c.body.length}×2）`;
     ok(r.valid === c.valid && r.used === c.used && (c.mark === "failed" || r.steps === c.body.length * 2), `${c.name}：合格迴圈 ${r.valid}、舊計數 ${r.used} ${passes}`);
-    if (c.note) ok(r.hint.includes("還不算任務迴圈") && r.hint.includes(c.note), `${c.name}：結果說明原因「${c.note}」`);
-    if (c.mark === "done") ok(!r.hint.includes("還不算任務迴圈"), `${c.name}：沒有「不算」的說明`);
+    if (c.note) ok(r.hint.includes("還不算有效迴圈") && r.hint.includes(c.note), `${c.name}：結果說明原因「${c.note}」`);
+    if (c.mark === "done") ok(!r.hint.includes("還不算有效迴圈"), `${c.name}：沒有「不算」的說明`);
   }
   // 完成條件：送達足夠但沒有合格迴圈 → 不過關，提示說明條件
   await pg.evaluate(() => { restartLevel(); state.delivered = 4; state.deliveredByZone = { A: 2, B: 2 }; });
   let g = await pg.evaluate(() => ({ met: isLevelGoalMet(), deliveries: deliveriesDone() }));
-  ok(g.deliveries && !g.met, "送達 4 個、沒有合格迴圈 → 不算完成");
+  ok(g.deliveries && g.met, "RC2-B：送達 4 個、沒有合格迴圈 → 完成（迴圈改為額外挑戰）");
   await pg.evaluate(() => { state.loopsUsed = 3; }); g = await pg.evaluate(() => isLevelGoalMet());
-  ok(!g, "只有舊計數（loopsUsed）也不算完成");
+  ok(g, "RC2-B：迴圈計數不影響完成");
   await pg.evaluate(() => { state.loopsValid = 1; }); g = await pg.evaluate(() => isLevelGoalMet());
   ok(g, "有 1 個合格迴圈 → 完成");
   // 送達已足夠、但這次的迴圈不合格 → 不過關；「還差一步」提示同時保留不合格原因（不會被覆蓋）
@@ -212,7 +212,8 @@ console.log("9b. 合格迴圈（C-3）：至少 1 個移動指令、兩輪順利
   await click(pg, "loop"); await click(pg, "turnLeft"); await click(pg, "turnRight"); await pg.click('[data-loopact="close"]');
   await run(pg);
   let h = await pg.evaluate(() => ({ title: document.getElementById("hint-title").textContent, msg: document.getElementById("hint-msg").textContent, completed: state.completed, valid: state.loopsValid, settle: document.getElementById("settle-dlg").open }));
-  ok(!h.completed && !h.settle && h.valid === 0 && h.title === "還差一步" && h.msg.includes("小船兩輪都要真的移動到新位置"), `送達足夠＋原地迴圈：不過關、提示「還差一步」並保留原因 ${JSON.stringify({ title: h.title, completed: h.completed })}`);
+  // RC2-B：迴圈不是通關條件 → 送達足夠就過關，原地迴圈仍不算有效迴圈
+  ok(h.completed && h.valid === 0, `RC2-B：送達足夠＋原地迴圈：過關、迴圈不算有效迴圈 ${JSON.stringify({ title: h.title, completed: h.completed })}`);
   // 不合格迴圈之後又發生重大錯誤：重大錯誤說明後面仍有迴圈原因
   await pg.evaluate(() => { restartLevel(); });
   await click(pg, "loop"); await click(pg, "turnLeft"); await pg.click('[data-loopact="close"]'); await click(pg, "forward");   // F8↑ (左轉)×2 → 朝下；前進 → 開出地圖：重大錯誤
@@ -225,15 +226,15 @@ console.log("9b. 合格迴圈（C-3）：至少 1 個移動指令、兩輪順利
   await pg.click("#btn-run");
   await pg.waitForFunction(() => document.querySelector(".bloop.nq"), null, { timeout: 15000 }).catch(() => {});
   const nq = await pg.evaluate(() => ({ bloop: !!document.querySelector(".bloop.nq"), title: (document.querySelector('#program .bslot.nq') || {}).title || "" }));
-  ok(nq.bloop && nq.title === "不算任務迴圈", `RUN 中迴圈區塊標成「不算任務迴圈」（琥珀色虛線）${JSON.stringify(nq)}`);
+  ok(nq.bloop && nq.title === "不算有效迴圈", `RUN 中迴圈區塊標成「不算有效迴圈」（琥珀色虛線）${JSON.stringify(nq)}`);
   if (SHOTS) { await pg.$eval("section.prog", e => e.scrollIntoView({ block: "center" })); await pg.waitForTimeout(100); await pg.screenshot({ path: path.join(SHOTS, "4.3b-1-4-loop-not-counted-1366.png") }); }
   await pg.waitForFunction(() => !running, null, { timeout: 20000 }).catch(() => {});
   await ctx.close();
 }
 {
   const { ctx, pg } = await open("1-5");
-  const r = await pg.evaluate(() => ({ goal: LEVEL.requireLoop, start: cellName(state.ship.x, state.ship.y) }));
-  ok(r.goal && r.start === "B8", "1-5 仍要求成功使用迴圈、起點維持 B8");
+  const r = await pg.evaluate(() => ({ goal: !LEVEL.requireLoop && LEVEL.bonusLoop, start: cellName(state.ship.x, state.ship.y) }));
+  ok(r.goal && r.start === "B8", "RC2-B：1-5 有效迴圈改為額外挑戰、起點維持 B8");
   await click(pg, "loop"); await click(pg, "backward"); await pg.click('[data-loopact="close"]');   // B8↑ 後退 → 出界：重大錯誤
   await run(pg);
   const v = await pg.evaluate(() => ({ valid: state.loopsValid, used: state.loopsUsed, fatal: records.runHistory[0].fatal }));

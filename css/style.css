@@ -2271,3 +2271,15 @@ body[data-theme="weather"] #game-screen .top,body[data-theme="wind"] #game-scree
 @media (max-width:600px){.sound-ask{width:calc(100vw - 24px);box-sizing:border-box;bottom:10px;gap:8px}.sound-ask span{flex-basis:100%;text-align:center}}
 /* Stage 5.0：小船右側作業格（只是提示外觀） */
 #game-screen .cell.work-side:not(.pred-target-cell)::before{content:"";position:absolute;inset:3px;border:2.5px dashed rgba(255,200,61,.95);border-radius:8px;pointer-events:none;z-index:1}
+/* RC2-B：預判降頻——學生主動開啟 */
+.pred-offer{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin:4px 0 0;font-size:13.5px;color:var(--s5-navy,#0b3a6e);font-weight:700}
+.pred-offer small{display:block;font-weight:500;color:var(--ink-soft);font-size:12px}
+.pred-optin{min-height:40px;padding:6px 14px;border-radius:12px;border:2px solid #6b4bd1;background:#f1ecff;color:#4a2fa8;font-weight:800;cursor:pointer}
+.pred-optin:hover{background:#e6dcff}
+.pred-optin:focus-visible{outline:3px solid #ffc83d;outline-offset:2px}
+/* RC2-B：Level 3 每回合 8 個單位，程式裡有迴圈時指令格較多；平板與小筆電寬度縮小指令格，讓 RUN 留在畫面內 */
+@media (min-width:601px) and (max-width:1180px){
+  body[data-input="buttons"] .track.has-loop{gap:12px 6px;padding-left:6px;padding-right:4px}
+  body[data-input="buttons"] .track.has-loop .bslot{flex-basis:46px}
+  body[data-input="buttons"] .track.has-loop .bloop{gap:12px 5px;padding:12px 5px 5px 9px}
+}

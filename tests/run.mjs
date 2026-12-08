@@ -6,6 +6,7 @@
 // 環境變數：CHROME_PATH（指定瀏覽器）、TEST_SPEED（計時器加速倍數，預設 20）
 import http from "node:http";
 import { L3_ROUTES as L3_ROUTES_C2 } from "./lib/l3-routes.mjs";
+import { RC2_ROUTES } from "./lib/rc2-routes.mjs";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -35,7 +36,7 @@ const L1_ROUTES = {
   "1-2": [["forward", "forward", "pickup", "forward", "turnLeft"], ["forward", "turnLeft", "backward", "backward", "pickup"], ["turnLeft", "forward", "forward", "forward", "turnLeft"], ["forward", "turnLeft", "unload", "turnLeft", "forward"], ["forward", "pickup", "forward", "turnLeft", "backward"], ["backward", "backward", "backward", "pickup", "turnRight"], ["backward", "backward", "backward", "backward", "unload"]],
   "1-3": [["forward", "forward", "turnLeft", "forward", "turnRight"], ["forward", "pickup", "turnRight", "backward", "pickup"], ["backward", "turnLeft", "forward", "forward", "forward"], ["turnLeft", "unload", "backward", "turnRight", "backward"], ["pickup", "turnLeft", "backward", "backward", "backward"], ["turnRight", "pickup", "forward", "forward", "unload"]],
   "1-4": [[{ loop: ["forward", "turnLeft", "backward", "backward"] }], ["turnRight", "pickup", "turnLeft", "backward", "backward"], ["pickup", "backward", "turnRight", "unload", "forward"], ["forward", "turnLeft", "pickup", "turnRight", "forward"], ["forward", { loop: ["forward", "turnLeft"] }, "pickup"], ["turnLeft", "forward", "turnLeft", "unload"]],
-  "1-5": [["turnLeft", "backward", "backward", "backward", "pickup"], [{ loop: ["backward", "backward", "backward", "turnLeft"] }], ["turnRight", "pickup", { loop: ["backward", "backward"] }], ["unload", "turnRight", { loop: ["forward", "forward"] }], ["forward", { loop: ["forward", "turnLeft"] }, "pickup"], ["backward", "pickup", "turnLeft", "forward", "unload"]],
+  "1-5": [["forward", "turnLeft", "forward", "turnLeft", "backward"], ["backward", "backward", "turnRight", "pickup", "turnRight"], ["forward", "pickup", "forward", "forward", "unload"], ["backward", "backward", "turnLeft", "backward", "backward"], ["backward", "backward", "turnRight", "backward", "pickup"], ["turnRight", "forward", "forward", "pickup"], ["turnLeft", "forward", "forward", "turnLeft", "unload"]],   // RC2-B：舊路線經過處理區（RC2-A 起不能開進去）；改用 route-search.mjs 的新路線（不用迴圈）
 };
 // 1-4 不用迴圈的最少 RUN 路線（7 次；送達 4 個，但沒有合格迴圈）
 const L1_NOLOOP_14 = [["forward", "turnLeft", "backward", "turnLeft", "backward"], ["backward", "turnRight", "pickup", "turnLeft", "backward"], ["backward", "pickup", "backward", "turnRight", "unload"], ["forward", "forward", "turnLeft", "pickup", "turnLeft"], ["backward", "backward", "backward", "turnLeft", "backward"], ["turnRight", "pickup", "turnLeft", "forward", "turnLeft"], ["unload"]];
@@ -225,7 +226,8 @@ const L2V3 = [
       expect: { ship: "E7:up", wastes: ["E8"] } },
   ] },
   // 階段 3.1：研究報告中「每回合最多 5 張」的五條過關路徑（已在正式遊戲重播驗證）→ 新上限不能讓它們失效
-  ...Object.entries(CAP5_PATHS).filter(([k]) => /^2-\d$/.test(k)).map(([id, turns]) => ({ name: `l2cap5-path-${id}`, level: id, seed: 50, kind: "script", trackPauses: true,
+  // RC2-A：2-5 的研究路線會開進處理區（舊引擎沒有擋），新規則下不再成立 → 不執行（2-5 改由 rc2-route-2-5 驗證可通關）
+  ...Object.entries(CAP5_PATHS).filter(([k]) => /^2-\d$/.test(k) && k !== "2-5").map(([id, turns]) => ({ name: `l2cap5-path-${id}`, level: id, seed: 50, kind: "script", trackPauses: true,
     actions: turns.map(t => ({ ...(t.run ? { run: t.run } : { wait: true }), expect: { ...t.expect, refused: 0, ...(t.run ? { pauses: 0 } : {}) } })) })),
   // 階段 3：指令卡按鈕操作（全部透過真的點擊畫面）：RUN、等待一回合、指令編輯、預判移除、大量指令、停止執行、L1 版面不受影響
   { name: "l2s3-ui-2-2", level: "2-2", seed: 41, kind: "ui" },
@@ -253,9 +255,9 @@ const L2V3 = [
   ] },
   // 階段 3.3：新版 2-4 的規則檢查（只送 3 個不過關、五張上限、右側拾取、F3 礁石、跨邊界）
   { name: "l2s33-2-4-rules", level: "2-4", seed: 61, kind: "script", trackPauses: true, actions: [
-    // 第 1 回合 ↑：五張上限仍有效（第 6 張被擋下，只執行 5 張）
-    { run: ["turnLeft", "turnRight", "turnLeft", "turnRight", "turnLeft", "turnRight"],
-      expect: { ship: "D7:left", refused: 1, statuses: ["ok", "ok", "ok", "ok", "ok"], pauses: 0, wastes: ["A3", "A4", "E5", "H7"] } },
+    // 第 1 回合 ↑：RC2-B 起 Level 2 上限 6 個單位仍有效（第 7 個被擋下，只執行 6 個）
+    { run: ["turnLeft", "turnRight", "turnLeft", "turnRight", "turnLeft", "turnRight", "turnLeft"],
+      expect: { ship: "D7:up", refused: 1, statuses: ["ok", "ok", "ok", "ok", "ok", "ok"], pauses: 0, wastes: ["A3", "A4", "E5", "H7"] } },
     // 第 2 回合 ↑：拾取只看右側（右側是 D6 的海廢才算）；左側 C7 的海廢撿不到
     { setup: { ship: { x: 4, y: 7, dir: "up" }, wastes: [[3, 7, "bottle"]] }, run: ["pickup"],
       expect: { ship: "D6:up", cargo: [], statuses: ["warn"], pauses: 1, wastes: ["C6"] } },
@@ -300,8 +302,13 @@ const SCENARIOS = LEGACY_ARG ? (LEGACY_ARG === "v2" ? LEGACY_V2 : LEGACY_ARG ===
   ...Object.entries(L1_ROUTES).map(([id, runs]) => ({ name: `l1b-${id}-route`, level: id, seed: 70, kind: "script", trackPauses: true,
     actions: runs.map((r, k) => ({ run: r, ...(k === runs.length - 1 ? { expect: { completed: true } } : { expect: { completed: false } }) })) })),
   // 1-4：海廢全部送達，但沒有合格迴圈 → 不能過關（不用迴圈、或迴圈結束時位置沒變）
-  { name: "l1b-1-4-noloop", level: "1-4", seed: 71, kind: "script", trackPauses: true, actions: L1_NOLOOP_14.map((r, k, a) => ({ run: r, ...(k === a.length - 1 ? { expect: { delivered: 4, completed: false } } : {}) })) },
-  { name: "l1b-1-4-still-loop", level: "1-4", seed: 72, kind: "script", trackPauses: true, actions: L1_NOLOOP_14.map((r, k, a) => ({ run: k === a.length - 1 ? [{ loop: ["turnLeft", "turnRight"] }, ...r] : r, ...(k === a.length - 1 ? { expect: { delivered: 4, completed: false, loopsUsed: 1 } } : {}) })) },
+  // RC2-B：迴圈改為額外挑戰 → 不用迴圈、海廢送達 4 個就過關（舊規則：不能過關）
+  { name: "l1b-1-4-noloop", level: "1-4", seed: 71, kind: "script", trackPauses: true, actions: L1_NOLOOP_14.map((r, k, a) => ({ run: r, ...(k === a.length - 1 ? { expect: { delivered: 4, completed: true } } : {}) })) },
+  // RC2-B：迴圈只轉向不算有效迴圈，但迴圈已不是通關條件 → 一樣過關
+  { name: "l1b-1-4-still-loop", level: "1-4", seed: 72, kind: "script", trackPauses: true, actions: L1_NOLOOP_14.map((r, k, a) => ({ run: k === a.length - 1 ? [{ loop: ["turnLeft", "turnRight"] }, ...r] : r, ...(k === a.length - 1 ? { expect: { delivered: 4, completed: true, loopsUsed: 1 } } : {}) })) },
+  // RC2-B：新規則（處理區不能進入、迴圈非必要、上限 5／6／8）下 Level 1、2 每一關都有可行路線（Level 3 見 l3b-*-route）
+  ...Object.entries(RC2_ROUTES).filter(([id]) => !id.startsWith("3-")).map(([id, runs]) => ({ name: `rc2-route-${id}`, level: id, seed: 120, kind: "script", trackPauses: true,
+    actions: runs.map((r, k) => ({ run: r, expect: { completed: k === runs.length - 1 } })) })),
   ...L2V3,
   // ── 規則情境：固定操作，逐條檢查規則 ──
   { name: "1-1-rules", level: "1-1", seed: 11, kind: "script", actions: [
@@ -560,31 +567,31 @@ async function uiScenario(page) {
   const r0 = await st();
   await step("1 張就能 RUN（洋流只作用 1 次）", async () => { await page.click("#btn-run"); await waitTurn(page); },
     { runs: 2, turn: before.turn + 3, phases: r0.phases + 1, program: [] });
-  await step("額度顯示：0 張", null, { count: "本回合指令 0/5", countFull: false });
-  await step("加到 5 張 → 5/5 已滿、仍可 RUN", async () => { for (const t of ["forward", "turnLeft", "forward", "turnRight", "pickup"]) await card(t); },
-    { program: ["forward", "turnLeft", "forward", "turnRight", "pickup"], count: "本回合指令 5/5 已滿", countFull: true, runEnabled: true });
+  await step("額度顯示：0 張", null, { count: "本回合指令 0/6", countFull: false });
+  await step("RC2：Level 2 上限 6 → 加到 6 張 → 6/6 已滿、仍可 RUN", async () => { for (const t of ["forward", "turnLeft", "forward", "turnRight", "pickup", "backward"]) await card(t); },
+    { program: ["forward", "turnLeft", "forward", "turnRight", "pickup", "backward"], count: "本回合指令 6/6 已滿", countFull: true, runEnabled: true });
   await step("選取第 3 個", () => slot(2), { sel: 2 });
-  await step("點第 6 張 → 不加入、順序與選取不變、指令卡仍可點、出現提示", () => card("backward"),
-    { program: ["forward", "turnLeft", "forward", "turnRight", "pickup"], sel: 2, cardsDisabled: false, capNote: true, nextSlot: false, hintTitle: "本回合指令 5/5 已滿", hintMsg: "這回合最多 5 個指令單位。可以先 RUN，或刪掉一個指令再加入。", count: "本回合指令 5/5 已滿" });
+  await step("點第 7 張 → 不加入、順序與選取不變、指令卡仍可點、出現提示", () => card("unload"),
+    { program: ["forward", "turnLeft", "forward", "turnRight", "pickup", "backward"], sel: 2, cardsDisabled: false, capNote: true, nextSlot: false, hintTitle: "本回合指令 6/6 已滿", hintMsg: "這回合最多 6 個指令單位。可以先 RUN，或刪掉一個指令再加入。", count: "本回合指令 6/6 已滿" });
   await step("連點多張也不會加入", async () => { for (const t of ["unload", "forward", "turnLeft"]) await card(t); },
-    { program: ["forward", "turnLeft", "forward", "turnRight", "pickup"], sel: 2 });
-  await step("重新排序不消耗額度", () => tool("down"), { program: ["forward", "turnLeft", "turnRight", "forward", "pickup"], sel: 3, count: "本回合指令 5/5 已滿" });
-  await step("刪除一張 → 4/5（已滿提示收起、出現下一格）", () => tool("del"), { program: ["forward", "turnLeft", "turnRight", "pickup"], count: "本回合指令 4/5", countFull: false, capNote: false, nextSlot: true });
-  await step("刪除後可以重新加入", () => card("unload"), { program: ["forward", "turnLeft", "turnRight", "pickup", "unload"], count: "本回合指令 5/5 已滿" });
-  await step("連續復原：每一步都不超過 5 張", async () => {
+    { program: ["forward", "turnLeft", "forward", "turnRight", "pickup", "backward"], sel: 2 });
+  await step("重新排序不消耗額度", () => tool("down"), { program: ["forward", "turnLeft", "turnRight", "forward", "pickup", "backward"], sel: 3, count: "本回合指令 6/6 已滿" });
+  await step("刪除一張 → 5/6（已滿提示收起、出現下一格）", () => tool("del"), { program: ["forward", "turnLeft", "turnRight", "pickup", "backward"], count: "本回合指令 5/6", countFull: false, capNote: false, nextSlot: true });
+  await step("刪除後可以重新加入", () => card("unload"), { program: ["forward", "turnLeft", "turnRight", "pickup", "backward", "unload"], count: "本回合指令 6/6 已滿" });
+  await step("連續復原：每一步都不超過 6 張", async () => {
     await page.evaluate(() => { window.__undoMax = 0; });
     for (let k = 0; k < 40; k++) { if (await page.isDisabled("#pt-undo")) break; await tool("undo"); await page.evaluate(() => { window.__undoMax = Math.max(window.__undoMax, cardCount(program)); }); }
-  }, { undoMax: 5 });
-  await step("排回 5 張", async () => { if (!(await page.isDisabled("#pt-clear"))) await tool("clear"); for (const t of ["turnLeft", "turnRight", "turnLeft", "turnRight", "turnLeft"]) await card(t); }, { count: "本回合指令 5/5 已滿" });
+  }, { undoMax: 6 });
+  await step("排回 6 張", async () => { if (!(await page.isDisabled("#pt-clear"))) await tool("clear"); for (const t of ["turnLeft", "turnRight", "turnLeft", "turnRight", "turnLeft", "turnRight"]) await card(t); }, { count: "本回合指令 6/6 已滿" });
   const w0 = await st();
-  await step("5 張時等待一回合 → 5 張保留、可編輯、回合 +1、洋流 1 次、預報更新", async () => { await page.click("#btn-wait"); await page.click("#wait-ok"); await waitTurn(page); },
-    { program: ["turnLeft", "turnRight", "turnLeft", "turnRight", "turnLeft"], count: "本回合指令 5/5 已滿", turn: w0.turn + 1, waits: 2, phases: w0.phases + 1, "tools.clear": true, runEnabled: true });
+  await step("6 張時等待一回合 → 6 張保留、可編輯、回合 +1、洋流 1 次、預報更新", async () => { await page.click("#btn-wait"); await page.click("#wait-ok"); await waitTurn(page); },
+    { program: ["turnLeft", "turnRight", "turnLeft", "turnRight", "turnLeft", "turnRight"], count: "本回合指令 6/6 已滿", turn: w0.turn + 1, waits: 2, phases: w0.phases + 1, "tools.clear": true, runEnabled: true });
   const w1 = await st();
   if (w1.forecast === w0.forecast) recs.push({ action: { ui: "等待後預報要換到下一回合" }, state: { before: w0.forecast, after: w1.forecast }, expectFail: ["預報沒有更新"] });
-  await step("5 張 RUN（從等待後的新位置執行）→ 洋流 1 次、程式清空", async () => { await page.click("#btn-run"); await waitTurn(page); },
-    { runs: 3, turn: w0.turn + 2, phases: w0.phases + 2, program: [], count: "本回合指令 0/5" });
-  await step("RUN 後復原找回上一回合程式：5 張，不超過上限", () => tool("undo"), { program: ["turnLeft", "turnRight", "turnLeft", "turnRight", "turnLeft"], count: "本回合指令 5/5 已滿" });
-  await step("找回後再點一張 → 仍被擋下", () => card("forward"), { program: ["turnLeft", "turnRight", "turnLeft", "turnRight", "turnLeft"], hintTitle: "本回合指令 5/5 已滿" });
+  await step("6 張 RUN（從等待後的新位置執行）→ 洋流 1 次、程式清空", async () => { await page.click("#btn-run"); await waitTurn(page); },
+    { runs: 3, turn: w0.turn + 2, phases: w0.phases + 2, program: [], count: "本回合指令 0/6" });
+  await step("RUN 後復原找回上一回合程式：6 張，不超過上限", () => tool("undo"), { program: ["turnLeft", "turnRight", "turnLeft", "turnRight", "turnLeft", "turnRight"], count: "本回合指令 6/6 已滿" });
+  await step("找回後再點一張 → 仍被擋下", () => card("forward"), { program: ["turnLeft", "turnRight", "turnLeft", "turnRight", "turnLeft", "turnRight"], hintTitle: "本回合指令 6/6 已滿" });
   await step("RUN 後按停止執行 → 後面不執行、回合 +1、洋流只作用 1 次", async () => {
     // 階段 4.5B-8：測試平常用 20 倍速（每一步約 32ms），電腦忙時「停止執行」常在 RUN 已經跑完後才按到（偶發失敗）。
     // 這一步改用正常速度執行，讓「執行中按停止」真的發生在執行中；驗收條件（有未執行的指令、提示文字、回合 +1、洋流 1 次）不變。
@@ -597,13 +604,13 @@ async function uiScenario(page) {
   }, { runs: 4, turn: w0.turn + 3, phases: w0.phases + 3, program: [] });
   const last = await page.evaluate(() => ({ st: (records.runHistory[0] && records.runHistory[0].steps || []).map(s => s.status), msg: document.getElementById("hint-msg").textContent }));
   recs.push({ action: { ui: "停止後的執行紀錄與提示" }, state: { executed: last.st.filter(x => x === "ok").length, skipped: last.st.filter(x => x === "skipped").length },
-    expectFail: last.st.length === 5 && last.st.filter(x => x === "skipped").length >= 1 && last.msg.includes("已停止剩下的指令。本回合仍然結束，洋流照常作用一次。") ? undefined : [`停止後應有未執行的指令與提示文字，實際 ${JSON.stringify(last)}`] });
+    expectFail: last.st.length === 6 && last.st.filter(x => x === "skipped").length >= 1 && last.msg.includes("已停止剩下的指令。本回合仍然結束，洋流照常作用一次。") ? undefined : [`停止後應有未執行的指令與提示文字，實際 ${JSON.stringify(last)}`] });
   // 階段 3.4b：Level 1 也使用 split 版面（程式區在右欄）
   // 階段 4.3B：Level 1 改成按鈕輸入（指令卡按鈕、沒有手牌與換牌）；Level 1 沒有洋流，不顯示「等待一回合」
   await step("切到 Level 1-1：按鈕輸入（split，程式區在右欄，沒有等待一回合）", () => page.evaluate(() => switchLevel("1-1")),
     { handVisible: false, cardsVisible: true, swapVisible: false, waitVisible: false, progInSide: true, count: "本回合指令 0/5" });
   await step(`切回 ${lv}：指令卡版面`, async () => { await page.evaluate(l => switchLevel(l), lv); await closeOverlays(page); },
-    { handVisible: false, cardsVisible: true, progInSide: true, program: [], predHidden: true, turn: 0, count: "本回合指令 0/5", "tools.undo": false });
+    { handVisible: false, cardsVisible: true, progInSide: true, program: [], predHidden: true, turn: 0, count: "本回合指令 0/6", "tools.undo": false });
   return recs;
 }
 
@@ -648,8 +655,8 @@ async function uiHints24Scenario(page) {
   for (const t of ["forward", "turnLeft", "pickup"]) await page.click(`#btn-cards [data-btn="${t}"]`);
   await step("排 3 張後按「等待一回合」：程式保留、回合 +1", async () => { await page.click("#btn-wait"); await page.click("#wait-ok"); await waitTurn(page); },
     { program: ["forward", "turnLeft", "pickup"], turn: 1, waits: 1 });
-  for (const t of ["forward", "forward", "forward"]) await page.click(`#btn-cards [data-btn="${t}"]`);
-  await step("五張上限仍有效：第 6 張不加入", null, { program: ["forward", "turnLeft", "pickup", "forward", "forward"] },
+  for (const t of ["forward", "forward", "forward", "forward"]) await page.click(`#btn-cards [data-btn="${t}"]`);
+  await step("RC2-B：六個單位上限仍有效：第 7 個不加入", null, { program: ["forward", "turnLeft", "pickup", "forward", "forward", "forward"] },
     () => null);
   await step("重新開始：提示回到第 1 層", async () => { await page.evaluate(() => restartLevel()); await closeOverlays(page); },
     { steps: ["開*", "鎖", "鎖", "鎖"], text: `第 1 層：${H[0]}`, turn: 0, program: [] });

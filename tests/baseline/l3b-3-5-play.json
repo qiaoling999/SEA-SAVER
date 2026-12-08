@@ -223,7 +223,8 @@
        "backward"
       ]
      },
-     "turnRight"
+     "turnRight",
+     "forward"
     ]
    },
    "entered": [
@@ -233,7 +234,8 @@
       "backward"
      ]
     },
-    "turnRight"
+    "turnRight",
+    "forward"
    ],
    "answer": "H2",
    "pauses": 0,
@@ -257,6 +259,10 @@
     [
      "右轉",
      "ok"
+    ],
+    [
+     "前進",
+     "ok"
     ]
    ],
    "prediction": {
@@ -270,7 +276,7 @@
    },
    "outcome": {
     "turn": 3,
-    "ship": "F5:up",
+    "ship": "G5:up",
     "shipSnagged": false,
     "bottles": [
      [
@@ -342,7 +348,7 @@
     "loopsUsed": 1,
     "untangles": 0,
     "shipUntangles": 0,
-    "execCount": 6,
+    "execCount": 7,
     "swapCount": 0,
     "completed": false,
     "completedStats": null,
@@ -433,7 +439,7 @@
     "loopsUsed": 1,
     "untangles": 0,
     "shipUntangles": 0,
-    "execCount": 6,
+    "execCount": 7,
     "swapCount": 0,
     "completed": false,
     "completedStats": null,
@@ -521,7 +527,7 @@
     "loopsUsed": 1,
     "untangles": 0,
     "shipUntangles": 0,
-    "execCount": 6,
+    "execCount": 7,
     "swapCount": 0,
     "completed": false,
     "completedStats": null,
@@ -609,7 +615,7 @@
     "loopsUsed": 1,
     "untangles": 0,
     "shipUntangles": 0,
-    "execCount": 6,
+    "execCount": 7,
     "swapCount": 0,
     "completed": false,
     "completedStats": null,
@@ -697,7 +703,7 @@
     "loopsUsed": 1,
     "untangles": 0,
     "shipUntangles": 0,
-    "execCount": 6,
+    "execCount": 7,
     "swapCount": 0,
     "completed": false,
     "completedStats": null,
@@ -785,7 +791,7 @@
     "loopsUsed": 1,
     "untangles": 0,
     "shipUntangles": 0,
-    "execCount": 6,
+    "execCount": 7,
     "swapCount": 0,
     "completed": false,
     "completedStats": null,
@@ -900,7 +906,7 @@
     "loopsUsed": 1,
     "untangles": 1,
     "shipUntangles": 0,
-    "execCount": 9,
+    "execCount": 10,
     "swapCount": 0,
     "completed": false,
     "completedStats": null,
@@ -1006,7 +1012,7 @@
     "loopsUsed": 1,
     "untangles": 1,
     "shipUntangles": 0,
-    "execCount": 10,
+    "execCount": 11,
     "swapCount": 0,
     "completed": false,
     "completedStats": null,
@@ -1091,7 +1097,7 @@
     "loopsUsed": 1,
     "untangles": 1,
     "shipUntangles": 0,
-    "execCount": 10,
+    "execCount": 11,
     "swapCount": 0,
     "completed": false,
     "completedStats": null,
@@ -1106,14 +1112,16 @@
      "turnLeft",
      "backward",
      "turnLeft",
-     "forward"
+     "forward",
+     "turnLeft"
     ]
    },
    "entered": [
     "turnLeft",
     "backward",
     "turnLeft",
-    "forward"
+    "forward",
+    "turnLeft"
    ],
    "answer": "C1",
    "pauses": 0,
@@ -1133,6 +1141,10 @@
     [
      "前進",
      "ok"
+    ],
+    [
+     "左轉",
+     "ok"
     ]
    ],
    "prediction": {
@@ -1146,7 +1158,7 @@
    },
    "outcome": {
     "turn": 12,
-    "ship": "H4:right",
+    "ship": "H4:up",
     "shipSnagged": false,
     "bottles": [
      [
@@ -1212,7 +1224,7 @@
     "loopsUsed": 1,
     "untangles": 1,
     "shipUntangles": 0,
-    "execCount": 14,
+    "execCount": 16,
     "swapCount": 0,
     "completed": false,
     "completedStats": null,
@@ -1231,7 +1243,7 @@
    "waited": true,
    "outcome": {
     "turn": 13,
-    "ship": "H3:right",
+    "ship": "H3:up",
     "shipSnagged": false,
     "bottles": [
      [
@@ -1297,7 +1309,7 @@
     "loopsUsed": 1,
     "untangles": 1,
     "shipUntangles": 0,
-    "execCount": 14,
+    "execCount": 16,
     "swapCount": 0,
     "completed": false,
     "completedStats": null,
@@ -1309,35 +1321,19 @@
   {
    "action": {
     "run": [
-     {
-      "loop": [
-       "backward"
-      ]
-     },
+     "turnLeft",
      "pickup"
     ]
    },
    "entered": [
-    {
-     "loop": [
-      "backward"
-     ]
-    },
+    "turnLeft",
     "pickup"
    ],
    "answer": "D1",
    "pauses": 0,
    "steps": [
     [
-     "後退（迴圈第 1 次）",
-     "ok"
-    ],
-    [
-     "後退（迴圈第 2 次）",
-     "ok"
-    ],
-    [
-     "迴圈 ×2",
+     "左轉",
      "ok"
     ],
     [
@@ -1356,7 +1352,7 @@
    },
    "outcome": {
     "turn": 14,
-    "ship": "E3:right",
+    "ship": "F3:left",
     "shipSnagged": false,
     "bottles": [
      [
@@ -1369,13 +1365,6 @@
      [
       2,
       "C1",
-      "bottle",
-      null,
-      false
-     ],
-     [
-      3,
-      "G2",
       "bottle",
       null,
       false
@@ -1395,8 +1384,8 @@
       false
      ],
      [
-      6,
-      "G2",
+      7,
+      "D4",
       "cup",
       null,
       false
@@ -1405,6 +1394,7 @@
     "cargo": [
      "紙飲料杯",
      "乾淨塑膠袋",
+     "寶特瓶",
      "紙飲料杯"
     ],
     "delivered": 0,
@@ -1413,10 +1403,10 @@
      "B": 0
     },
     "byKind": {},
-    "loopsUsed": 2,
+    "loopsUsed": 1,
     "untangles": 1,
     "shipUntangles": 0,
-    "execCount": 17,
+    "execCount": 18,
     "swapCount": 0,
     "completed": false,
     "completedStats": null,
@@ -1431,8 +1421,7 @@
   {
    "action": {
     "run": [
-     "forward",
-     "turnLeft",
+     "turnRight",
      {
       "loop": [
        "forward"
@@ -1442,8 +1431,7 @@
     ]
    },
    "entered": [
-    "forward",
-    "turnLeft",
+    "turnRight",
     {
      "loop": [
       "forward"
@@ -1455,11 +1443,7 @@
    "pauses": 0,
    "steps": [
     [
-     "前進",
-     "ok"
-    ],
-    [
-     "左轉",
+     "右轉",
      "ok"
     ],
     [
@@ -1508,13 +1492,6 @@
       false
      ],
      [
-      3,
-      "H1",
-      "bottle",
-      null,
-      false
-     ],
-     [
       4,
       "C1",
       "bottle",
@@ -1529,24 +1506,25 @@
       false
      ],
      [
-      6,
-      "H1",
+      7,
+      "E3",
       "cup",
       null,
       false
      ]
     ],
     "cargo": [],
-    "delivered": 3,
+    "delivered": 4,
     "byZone": {
-     "A": 3,
+     "A": 4,
      "B": 0
     },
     "byKind": {
      "cup": 2,
-     "plastic": 1
+     "plastic": 1,
+     "bottle": 1
     },
-    "loopsUsed": 3,
+    "loopsUsed": 2,
     "untangles": 1,
     "shipUntangles": 0,
     "execCount": 22,
@@ -1615,13 +1593,6 @@
       false
      ],
      [
-      3,
-      "A2",
-      "bottle",
-      null,
-      false
-     ],
-     [
       4,
       "D2",
       "bottle",
@@ -1636,24 +1607,25 @@
       false
      ],
      [
-      6,
-      "A2",
+      7,
+      "F4",
       "cup",
       null,
       false
      ]
     ],
     "cargo": [],
-    "delivered": 3,
+    "delivered": 4,
     "byZone": {
-     "A": 3,
+     "A": 4,
      "B": 0
     },
     "byKind": {
      "cup": 2,
-     "plastic": 1
+     "plastic": 1,
+     "bottle": 1
     },
-    "loopsUsed": 3,
+    "loopsUsed": 2,
     "untangles": 1,
     "shipUntangles": 0,
     "execCount": 23,

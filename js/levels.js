@@ -70,11 +70,11 @@ completeText: "2 個可回收海廢、2 個一般垃圾都分類正確送到了�
     deck: { forward: 8, backward: 4, turnLeft: 5, turnRight: 5, loop: 3 },               // 共 25 張
     openingGuarantee: false,                                                              // 1-4 不做第一手保底
     goalTotal: 4,              // 正確卸載 4 個即可（地圖可留下 2 個）
-    requireLoop: true,         // 而且至少成功使用 1 次迴圈
+    bonusLoop: true,           // RC2-B：有效迴圈改為額外挑戰（不影響通關）
     guide: { open: true },     // 海廢分類情報：進入本關預設展開
     loopTutorial: true,        // 第一次點「迴圈 ×2」時顯示一次性操作提示
-    missionStudent: "正確處理 <b>4 個海廢</b>，並至少<b>成功使用 1 次迴圈</b>。<br><small>本關出現乾淨與髒污的塑膠袋，請利用「海廢分類情報」判斷應送往哪一區。</small>",
-    completeText: "正確卸載 4 個海廢，而且成功使用了迴圈！",
+    missionStudent: "正確處理 <b>4 個海廢</b>。<br><small>額外挑戰：試試用「迴圈 ×2」讓重複的移動更簡短。</small><br><small>本關出現乾淨與髒污的塑膠袋，請利用「海廢分類情報」判斷應送往哪一區。</small>",
+    completeText: "正確卸載 4 個海廢！",
   },
   "1-5": {
     id: "1-5", name: "Level 1-5",
@@ -94,10 +94,10 @@ completeText: "2 個可回收海廢、2 個一般垃圾都分類正確送到了�
     deck: { forward: 8, backward: 4, turnLeft: 5, turnRight: 5, loop: 3 },               // 共 25 張（同 1-4）
     openingGuarantee: false,
     goal: { A: 2, B: 2 },      // A 類 2 個＋B 類 2 個（不用清空 7 個）
-    requireLoop: true,         // 而且至少成功使用 1 次迴圈
+    bonusLoop: true,           // RC2-B：有效迴圈改為額外挑戰（不影響通關）
     guide: { open: false },    // 海廢分類情報：預設收合
-    missionStudent: "綜合挑戰！正確處理 <b>2 個可回收海廢</b>、<b>2 個一般垃圾</b>，並至少<b>成功使用 1 次迴圈</b>。<br><small>本關出現不同狀態的塑膠袋與保麗龍，請利用「海廢分類情報」完成判斷。</small>",
-completeText: "2 個可回收海廢、2 個一般垃圾都分類正確，而且成功使用了迴圈！",
+    missionStudent: "綜合挑戰！正確處理 <b>2 個可回收海廢</b>、<b>2 個一般垃圾</b>。<br><small>額外挑戰：用迴圈完成一段重複的航行。</small><br><small>本關出現不同狀態的塑膠袋與保麗龍，請利用「海廢分類情報」完成判斷。</small>",
+completeText: "2 個可回收海廢、2 個一般垃圾都分類正確！",
   },
   // ===== Level 2：洋流預報挑戰 =====
   // 共通：每回合洋流方向依 currentSeq 固定循環（不隨機），畫面同時顯示「本回合＋下一回合」；
@@ -118,7 +118,7 @@ completeText: "2 個可回收海廢、2 個一般垃圾都分類正確，而且�
     shipDrift: true, reefBlock: true, warnPauseOnce: true,   // Level 2：礁石是障礙物、出界不成立、條件不成立只暫停一次
     stackLimit: 2,
     inputMode: "buttons", noPrediction: true,   // 階段 3：指令卡按鈕輸入；不顯示獨立預判（保留引擎的預測模擬）
-    cmdLimit: 5,   // 階段 3.1：每回合最多 5 張指令
+    cmdLimit: 6,   // RC2-B：Level 2 每回合最多 6 個指令單位
     rules: [
       "上方會同時顯示「本回合」和「下一回合」的洋流。",
       "每回合結束，海廢和小船被洋流同時推動 1 格。",
@@ -152,7 +152,7 @@ completeText: "2 個可回收海廢、2 個一般垃圾都分類正確，而且�
     currentSeq: [CURRENT_DIRS.up, CURRENT_DIRS.right, CURRENT_DIRS.up, CURRENT_DIRS.left],
     shipDrift: true, reefBlock: true, warnPauseOnce: true, stackLimit: 2, cargoCapacity: 3,
     inputMode: "buttons", noPrediction: true,   // 階段 3：指令卡按鈕輸入；不顯示獨立預判（保留引擎的預測模擬）
-    cmdLimit: 5,   // 階段 3.1：每回合最多 5 張指令
+    cmdLimit: 6,   // RC2-B：Level 2 每回合最多 6 個指令單位
     rules: [
       "礁石會擋住小船，撞到時小船停在原格。",
       "被擋住的指令條件不成立，後面的指令照常執行。",
@@ -181,7 +181,7 @@ completeText: "2 個可回收海廢、2 個一般垃圾都分類正確，而且�
     currentSeq: [CURRENT_DIRS.right, CURRENT_DIRS.up, CURRENT_DIRS.up, CURRENT_DIRS.left, CURRENT_DIRS.down],   // 5 回合一循環
     shipDrift: true, reefBlock: true, warnPauseOnce: true, stackLimit: 2, cargoCapacity: 4,
     inputMode: "buttons", noPrediction: true,   // 階段 3：指令卡按鈕輸入；不顯示獨立預判（保留引擎的預測模擬）
-    cmdLimit: 5,   // 階段 3.1：每回合最多 5 張指令
+    cmdLimit: 6,   // RC2-B：Level 2 每回合最多 6 個指令單位
     rules: [
       "洋流預報、聚集與礁石會一起出現。",
       "兩個海廢漂進同一格會聚集，拾取時一起撿。",
@@ -212,7 +212,7 @@ completeText: "2 個可回收海廢、2 個一般垃圾都分類正確，而且�
     currentSeq: [CURRENT_DIRS.up, CURRENT_DIRS.up, CURRENT_DIRS.up, CURRENT_DIRS.left, CURRENT_DIRS.up],   // 5 回合一循環
     shipDrift: true, reefBlock: true, warnPauseOnce: true, stackLimit: 2, cargoCapacity: 4,
     inputMode: "buttons", noPrediction: true,   // 階段 3：指令卡按鈕輸入；不顯示獨立預判（保留引擎的預測模擬）
-    cmdLimit: 5,   // 階段 3.1：每回合最多 5 張指令
+    cmdLimit: 6,   // RC2-B：Level 2 每回合最多 6 個指令單位
     rules: [
       "這關沒有新規則：洋流預報、跨邊界、聚集和礁石都和前面一樣。",
       "這關要把 4 個海廢全部送到回收區。",
@@ -247,7 +247,7 @@ completeText: "2 個可回收海廢、2 個一般垃圾都分類正確，而且�
     currentSeq: [CURRENT_DIRS.right, CURRENT_DIRS.up, CURRENT_DIRS.left, CURRENT_DIRS.up, CURRENT_DIRS.right, CURRENT_DIRS.down],   // 6 回合一循環
     shipDrift: true, reefBlock: true, warnPauseOnce: true, stackLimit: 2, cargoCapacity: 4,
     inputMode: "buttons", noPrediction: true,   // 階段 3：指令卡按鈕輸入；不顯示獨立預判（保留引擎的預測模擬）
-    cmdLimit: 5,   // 階段 3.1：每回合最多 5 張指令
+    cmdLimit: 6,   // RC2-B：Level 2 每回合最多 6 個指令單位
     rules: [
       "這是 Level 2 綜合任務。",
       "洋流預報、跨邊界、聚集與礁石都會出現。",
@@ -272,7 +272,7 @@ completeText: "2 個可回收海廢、2 個一般垃圾都分類正確，而且�
   // Stage 4.5C-1：bonusPrediction 取代舊的 requirePredictionMatch／requireFogPredictionMatch。
   //   預判只是「額外挑戰」（"env"：任何一次答對；"fog"：霧天答對一次），不是通關條件；isLevelGoalMet() 不讀它。
   "3-1": {
-    inputMode: "buttons", cmdLimit: 5, editor: { loop: true },   // 階段 4.4A：改用共用按鈕編輯器（每次 RUN 最多 5 個指令單位）；換牌改為「等待一回合」
+    inputMode: "buttons", cmdLimit: 8, editor: { loop: true },   // 階段 4.4A：改用共用按鈕編輯器（RC2-B：Level 3 每回合最多 8 個指令單位）；換牌改為「等待一回合」
     id:"3-1", name:"Level 3-1", theme:"current", shipDrift:true, ship:{x:4,y:8,dir:"up"},
     wastes:[[5,5,"bottle"],[2,5,"bottle"],[7,6,"bottle"],[3,4,"cup"],[6,3,"cup"],[1,7,"plastic","clean"]],
     reefs:[[3,3],[6,5],[8,4],[5,2]], zoneA:[7,1], zoneB:[2,1], zoneNames:{A:"回收區",B:"垃圾區"},
@@ -289,7 +289,7 @@ completeText: "2 個可回收海廢、2 個一般垃圾都分類正確，而且�
     completeText:"你已經能同時判斷洋流與風向了！",
   },
   "3-2": {
-    inputMode: "buttons", cmdLimit: 5, editor: { loop: true },   // 階段 4.4A：改用共用按鈕編輯器（每次 RUN 最多 5 個指令單位）；換牌改為「等待一回合」
+    inputMode: "buttons", cmdLimit: 8, editor: { loop: true },   // 階段 4.4A：改用共用按鈕編輯器（RC2-B：Level 3 每回合最多 8 個指令單位）；換牌改為「等待一回合」
     id:"3-2", name:"Level 3-2", theme:"current", shipDrift:true, ship:{x:4,y:8,dir:"up"},
     wastes:[[4,5,"bottle"],[1,6,"bottle"],[7,5,"bottle"],[3,3,"cup"],[6,6,"cup"],[8,2,"plastic","clean"],[2,4,"cup"]],
     reefs:[[5,3],[7,4],[3,6],[6,2]], zoneA:[7,1], zoneB:[2,1], zoneNames:{A:"回收區",B:"垃圾區"},
@@ -309,7 +309,7 @@ completeText: "2 個可回收海廢、2 個一般垃圾都分類正確，而且�
     completeText:"你已經能把風力大小也算進規劃裡！",
   },
   "3-3": {
-    inputMode: "buttons", cmdLimit: 5, editor: { loop: true },   // 階段 4.4A：改用共用按鈕編輯器（每次 RUN 最多 5 個指令單位）；換牌改為「等待一回合」
+    inputMode: "buttons", cmdLimit: 8, editor: { loop: true },   // 階段 4.4A：改用共用按鈕編輯器（RC2-B：Level 3 每回合最多 8 個指令單位）；換牌改為「等待一回合」
     id:"3-3", name:"Level 3-3", theme:"current", shipDrift:true, ship:{x:4,y:8,dir:"up"},
     wastes:[[5,5,"bottle"],[2,4,"bottle"],[8,6,"bottle"],[3,3,"cup"],[6,6,"cup"],[1,7,"plastic","clean"],[7,3,"cup"]],
     reefs:[[4,3],[6,4],[3,6],[8,5]], zoneA:[7,1], zoneB:[2,1], zoneNames:{A:"回收區",B:"垃圾區"},
@@ -331,7 +331,7 @@ completeText: "2 個可回收海廢、2 個一般垃圾都分類正確，而且�
     completeText:"即使視野變差，你也能根據規則推理位置！",
   },
   "3-4": {
-    inputMode: "buttons", cmdLimit: 5, editor: { loop: true, untangle: true },   // 階段 4.4A：改用共用按鈕編輯器（每次 RUN 最多 5 個指令單位）；換牌改為「等待一回合」
+    inputMode: "buttons", cmdLimit: 8, editor: { loop: true, untangle: true },   // 階段 4.4A：改用共用按鈕編輯器（RC2-B：Level 3 每回合最多 8 個指令單位）；換牌改為「等待一回合」
     id:"3-4", name:"Level 3-4", theme:"current", shipDrift:true, ship:{x:4,y:8,dir:"up"},
     wastes:[[3,4,"plastic","clean"],[6,6,"plastic","clean"],[8,3,"bottle"],[2,5,"bottle"],[5,5,"bottle"],[1,3,"cup"],[4,6,"cup"],[7,7,"cup"]],
     reefs:[[4,3],[7,4],[3,6],[7,6],[5,2],[8,5]], zoneA:[7,1], zoneB:[2,1], zoneNames:{A:"回收區",B:"垃圾區"},
@@ -352,7 +352,7 @@ completeText: "2 個可回收海廢、2 個一般垃圾都分類正確，而且�
     completeText:"你已經能綜合判斷洋流、風、霧與纏繞！",
   },
   "3-5": {
-    inputMode: "buttons", cmdLimit: 5, editor: { loop: true, untangle: true },   // 階段 4.4A：改用共用按鈕編輯器（每次 RUN 最多 5 個指令單位）；換牌改為「等待一回合」
+    inputMode: "buttons", cmdLimit: 8, editor: { loop: true, untangle: true },   // 階段 4.4A：改用共用按鈕編輯器（RC2-B：Level 3 每回合最多 8 個指令單位）；換牌改為「等待一回合」
     id:"3-5", name:"Level 3-5", theme:"current", shipDrift:true, ship:{x:4,y:8,dir:"up"},
     wastes:[[2,4,"plastic","clean"],[6,6,"plastic","clean"],[8,3,"bottle"],[3,5,"bottle"],[5,4,"bottle"],[1,3,"cup"],[4,6,"cup"],[7,7,"cup"],[5,7,"cup"]],
     reefs:[[4,3],[7,4],[3,6],[7,6],[5,2],[8,5]], zoneA:[7,1], zoneB:[2,1], zoneNames:{A:"回收區",B:"垃圾區"},
