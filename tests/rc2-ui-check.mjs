@@ -10,7 +10,8 @@ if (SHOTS) fs.mkdirSync(SHOTS, { recursive: true });
 const browser = await chromium.launch(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {});
 const fails = []; let checks = 0;
 const ok = (c, m) => { checks++; if (!c) { fails.push(m); console.log("  ✗ " + m); } else if (process.argv.includes("--verbose")) console.log("  ✓ " + m); };
-const J = v => JSON.stringify(v); const sleep = ms => new Promise(r => setTimeout(r, ms));
+const J = v => JSON.stringify(v);
+const LEVEL_ORDER_IDS = ["1-1", "1-2", "1-3", "1-4", "1-5", "2-1", "2-2", "2-3", "2-4", "2-5", "3-1", "3-2", "3-3", "3-4", "3-5"]; const sleep = ms => new Promise(r => setTimeout(r, ms));
 const section = (name, title) => { if (ONLY && !name.includes(ONLY)) return false; console.log(title); return true; };
 async function open({ vp = { width: 1366, height: 768 }, cfg = "", mobile = false } = {}) {
   const ctx = await browser.newContext({ viewport: vp, ...(mobile ? { isMobile: true, hasTouch: true, deviceScaleFactor: 2 } : {}) });
@@ -127,6 +128,46 @@ if (section("fog", "D-4／D-5／D-8. 霧、解纏動畫、品牌署名")) {
   for (let k = 0; k < 60 && await pg.evaluate(() => running); k++) await sleep(100);
   const brand = await pg.evaluate(() => [...document.querySelectorAll(".brand-sign")].map(e => e.className.replace("brand-sign ", "") + ":" + e.textContent));
   ok(brand.length === 3 && brand.every(b => b.endsWith("MADE BY CHO BEAN")), `首頁、關卡地圖、遊戲頁面都有「MADE BY CHO BEAN」${J(brand)}`);
+  ok(errs.length === 0, `沒有頁面錯誤 ${errs.join(" ")}`);
+  await ctx.close();
+}
+
+if (section("ending", "E. 通關角色、Level 完成、最終結局（15 關都完成才出現）、開場劇情")) {
+  const { ctx, pg, errs } = await open();
+  await pg.evaluate(() => { document.body.dataset.mode = "teacher"; refreshLevelOptions(); });
+  const settle = id => pg.evaluate(id => { switchLevel(id); setMainScreen("game"); state.completed = true; state.completedAtRun = 3; state.completedStats = { turns: 5, swaps: 2, execs: 12 }; openSettlement();
+    const r = { cheer: document.getElementById("settle-cheer").textContent, cap: !!document.getElementById("settle-captain"), run: document.getElementById("settle-run").textContent, levelDone: document.getElementById("settle-dlg").classList.contains("is-level-done") };
+    document.getElementById("settle-dlg").hidden = true; return r; }, id);
+  let r = await settle("2-1");
+  ok(r.cap && r.cheer.length > 4, `小關卡通關：女船長＋一句肯定「${r.cheer}」`);
+  ok(/共 5 回合＝RUN 3 次＋等待 2 次/.test(r.run), `統計定義寫清楚：「${r.run}」`);
+  // 只完成 3-5（其他關沒完成）→ 不是最終結局
+  r = await settle("3-5"); await sleep(1500);
+  ok(!(await pg.isVisible("#ending-dlg")), "只完成 3-5：不顯示最終結局");
+  for (const id of LEVEL_ORDER_IDS.filter(x => x !== "3-5")) r = await settle(id);
+  ok(r.levelDone && /恭喜完成/.test(r.cheer), `Level 五關第一次全部完成：較大的歡呼角色與下一站的話「${r.cheer}」`);
+  await sleep(1600);
+  const e = await pg.evaluate(() => { const d = document.getElementById("ending-dlg"); return d && !d.hidden ? { txt: d.innerText.replace(/\s+/g, " "), badges: d.querySelectorAll(".ending-badges img").length } : null; });
+  ok(e && /15／15 任務完成/.test(e.txt) && /恭喜你，海洋救援船長/.test(e.txt) && /下一步，由你決定/.test(e.txt) && /MADE BY CHO BEAN/.test(e.txt) && e.badges === 3, `15 關全部完成：最終結局（三枚徽章、15／15、祝賀、署名）${J(e && { badges: e.badges })}`);
+  await shot(pg, "rc2-ending.png");
+  await pg.click("#ending-map"); await sleep(200);
+  ok(await pg.isVisible("#level-screen"), "最終結局「返回海洋任務地圖」");
+  ok(errs.length === 0, `沒有頁面錯誤 ${errs.join(" ")}`);
+  await ctx.close();
+}
+if (section("story", "E-4. 開場劇情：第一次按 START、可跳過、可重新觀看")) {
+  const { ctx, pg, errs } = await open({ cfg: ",story:true" });
+  await pg.click("#home-start"); await sleep(400);
+  ok(await pg.evaluate(() => SeaStory.isOpen()) && await pg.isVisible("#level-screen"), "第一次 START：到關卡地圖並播放開場劇情");
+  const titles = [];
+  for (let k = 0; k < 4; k++) { titles.push(await pg.evaluate(() => document.getElementById("story-title").textContent)); if (k === 2) await shot(pg, "rc2-story.png"); await pg.click("#story-next"); await sleep(150); }
+  ok(titles.length === 4 && titles.every((t, i) => t.startsWith(["第一幕", "第二幕", "第三幕", "第四幕"][i])) && !(await pg.evaluate(() => SeaStory.isOpen())), `四幕依序、最後「出發！」關閉 ${J(titles)}`);
+  await pg.click("#level-home"); await sleep(150); await pg.click("#home-start"); await sleep(300);
+  ok(!(await pg.evaluate(() => SeaStory.isOpen())), "第二次 START 不再自動播放");
+  await pg.click("#level-story"); await sleep(150);
+  ok(await pg.evaluate(() => SeaStory.isOpen()), "關卡地圖「📖 故事」可以重新觀看");
+  await pg.click("#story-skip"); await sleep(100);
+  ok(!(await pg.evaluate(() => SeaStory.isOpen())), "可以跳過");
   ok(errs.length === 0, `沒有頁面錯誤 ${errs.join(" ")}`);
   await ctx.close();
 }

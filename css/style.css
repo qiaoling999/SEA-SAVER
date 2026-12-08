@@ -2403,3 +2403,51 @@ body[data-fog="1"] #game-screen .ship-img{filter:drop-shadow(0 0 4px #fff) drop-
 #game-screen .current-banner:has(.forecast.fc-weather:not([hidden])) #current-text{display:none}
 /* RC2-D：手機上程式排成兩列（Level 2 上限 6）時，「已滿」提示改放在程式區下方，不蓋住第二列的指令 */
 @media (max-width:600px){body[data-input="buttons"] .track-wrap .cap-note:not([hidden]){position:static;margin:6px 0 0}}
+
+/* ===================== RC2-E：故事與成就 ===================== */
+.settle-head{display:flex;align-items:center;gap:12px;margin-bottom:6px}
+.settle-captain{width:84px;height:84px;object-fit:contain;flex:none;border-radius:50%;background:radial-gradient(circle at 50% 40%,#fff7d6 0 58%,#ffe9a3 59% 100%);border:3px solid var(--s5-navy,#0b3a6e);animation:capHop .6s ease-out}
+.settle-head h2{margin:0}
+.settle-cheer{margin:2px 0 0;font-weight:800;color:#8a5a00;font-size:15px}
+#settle-dlg.is-level-done .settle-captain{width:130px;height:130px;animation:capHop .7s ease-out 2}
+#settle-dlg.is-level-done .settle-badge{font-size:16px}
+#settle-dlg.is-level-done .settle-badge img{width:96px;height:96px}
+@keyframes capHop{0%{transform:scale(.6) translateY(10px);opacity:0}60%{transform:scale(1.08)}100%{transform:none;opacity:1}}
+.ending-back{z-index:95;background:radial-gradient(circle at 50% 35%,rgba(0,174,239,.55),rgba(4,28,56,.85))}
+.dlg.ending{position:relative;max-width:min(640px,94vw);text-align:center;padding:22px 24px 14px;overflow:hidden;border:4px solid var(--s5-gold,#ffc83d);animation:capHop .7s ease-out}
+.ending-rays{position:absolute;inset:-40%;background:repeating-conic-gradient(from 0deg,rgba(255,200,61,.16) 0 10deg,transparent 10deg 20deg);animation:raysSpin 30s linear infinite;pointer-events:none;z-index:0}
+@keyframes raysSpin{to{transform:rotate(360deg)}}
+.dlg.ending > *:not(.ending-rays){position:relative;z-index:1}
+.ending-captain{width:150px;height:150px;object-fit:contain;margin:0 auto -4px;display:block}
+.ending-count{margin:0;font-family:var(--f-num);font-size:18px;font-weight:700;color:#0a6fb5;letter-spacing:.06em}
+.dlg.ending h2{margin:4px 0 10px;font-size:26px;color:var(--s5-navy,#0b3a6e)}
+.ending-badges{display:flex;justify-content:center;gap:14px;margin:6px 0 10px}
+.ending-badges figure{margin:0;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:12px;font-weight:800;color:#6a4b00}
+.ending-badges img{width:88px;height:88px;object-fit:contain;filter:drop-shadow(0 4px 4px rgba(0,0,0,.25))}
+.ending-msg{font-size:17px;line-height:1.6;margin:4px 0}
+.ending-next{font-size:20px;font-weight:900;color:#e07800;margin:6px 0 10px}
+.ending-brand{margin-top:10px!important;text-align:center}
+.ending-confetti{z-index:0}
+@media (max-width:600px){.ending-captain{width:110px;height:110px}.ending-badges img{width:64px;height:64px}.dlg.ending h2{font-size:21px}.settle-captain{width:64px;height:64px}#settle-dlg.is-level-done .settle-captain{width:96px;height:96px}}
+@media (prefers-reduced-motion:reduce){.ending-rays,.settle-captain,.dlg.ending{animation:none}}
+/* RC2-E-4：開場劇情 */
+.story-back{z-index:96;background:linear-gradient(180deg,rgba(4,40,82,.55),rgba(4,28,56,.8)),url("../assets/stage5/ocean_background.webp") center/cover}
+.dlg.story{max-width:min(720px,94vw);padding:18px 20px 12px;text-align:center}
+.story-stage{min-height:340px;display:grid;place-items:center}
+.story-scene{animation:storyIn .6s ease-out;display:flex;flex-direction:column;align-items:center;gap:12px;width:100%}
+@keyframes storyIn{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+.story-img{max-width:100%;max-height:200px;object-fit:contain;border-radius:14px;animation:storyFloat 4s ease-in-out infinite alternate}
+.story-img.big{max-height:230px}
+@keyframes storyFloat{from{transform:translateY(0)}to{transform:translateY(-8px)}}
+.story-islands{display:flex;gap:10px;justify-content:center}
+.story-islands img{width:min(180px,28vw);height:auto;animation:storyFloat 3.5s ease-in-out infinite alternate}
+.story-islands img:nth-child(2){animation-delay:.6s}.story-islands img:nth-child(3){animation-delay:1.2s}
+.story-caption{display:flex;align-items:center;gap:12px;text-align:left;background:#f2fbff;border:2px solid #6cc3ec;border-radius:16px;padding:10px 14px;width:100%;box-sizing:border-box}
+.story-cap{width:72px;height:72px;object-fit:contain;flex:none;border-radius:50%;background:#e6f8ff;border:2px solid var(--s5-navy,#0b3a6e)}
+.story-caption h2{margin:0 0 4px;font-size:20px;color:var(--s5-navy,#0b3a6e)}
+.story-caption p{margin:0;font-size:16.5px;line-height:1.6}
+.story-dots{display:flex;justify-content:center;gap:6px;margin:10px 0 4px}
+.story-dots i{width:10px;height:10px;border-radius:50%;background:#b9d6ea}.story-dots i.on{background:#0a84ff}
+.level-story-btn{margin-left:10px;min-height:34px;padding:3px 12px;border-radius:999px;border:2px solid #fff;background:rgba(255,255,255,.2);color:#fff;font-weight:800;cursor:pointer}
+.level-story-btn:hover{background:rgba(255,255,255,.35)}
+@media (prefers-reduced-motion:reduce){.story-scene,.story-img,.story-islands img{animation:none}}

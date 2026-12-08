@@ -1634,8 +1634,17 @@ function openSettlement() {
     ? "任務完成，但本次 RUN 發生重大執行錯誤。"
     : LEVEL.completeText;
   document.getElementById("settle-title").textContent = `${LEVEL.name} 任務完成`;
-  document.getElementById("settle-run").textContent = `在第 ${state.completedAtRun} 次 RUN 完成`;
   const st = state.completedStats || { turns: state.turns, swaps: isBtnMode() ? state.waitCount : state.swapCount, execs: state.execCount };
+  // RC2-E：統計定義寫清楚——「完成回合」＝RUN 次數＋等待次數（兩者都算 1 回合）
+  document.getElementById("settle-run").textContent = isBtnMode() && LEVEL.current
+    ? `在第 ${state.completedAtRun} 次 RUN 完成（共 ${st.turns} 回合＝RUN ${st.turns - st.swaps} 次＋等待 ${st.swaps} 次）`
+    : `在第 ${state.completedAtRun} 次 RUN 完成（共 ${st.turns} 回合）`;
+  // RC2-E：女船長的一句肯定（依實際情況選一句，不評分）
+  const cheers = state.completedWithFatal ? ["完成了！下次先在心裡走一遍，就能避開那一步。"]
+    : st.swaps > 0 ? ["你懂得等待時機，讓海廢自己靠過來，很聰明！", "觀察預報再出手，做得好！"]
+    : ["做得好！你的指令讓海洋更乾淨了！", "太棒了，又完成一個任務站！", "漂亮的航行！繼續加油！"];
+  document.getElementById("settle-cheer").textContent = cheers[(state.completedAtRun || 0) % cheers.length];
+  const capImg = document.getElementById("settle-captain"); if (capImg) capImg.src = "assets/stage5/captain/cheer.webp";
   document.getElementById("stat-turns").textContent = st.turns;
   document.getElementById("stat-swaps").textContent = st.swaps;
   document.getElementById("stat-execs").textContent = st.execs;
@@ -1673,7 +1682,17 @@ function openSettlement() {
     badgeShown.add(tier);
     badgeEl.innerHTML = `<img src="assets/stage5/badges/${area.badge}.webp" alt="" width="96" height="96" onerror="this.remove()"><div><b>🏅 獲得「${area.badgeName}」！</b><br><small>${area.title} ${area.name} 五個任務站全部完成。</small></div>`;
   }
-  const finale = !nextLevelId() && LEVEL.id === LEVEL_ORDER[LEVEL_ORDER.length - 1];
+  // RC2-E：Level 完成：較大的歡呼女船長＋徽章＋往下一個海域的一句話
+  settleDlg.classList.toggle("is-level-done", badgeNow);
+  if (badgeNow) {
+    const nextArea = SEA_AREAS[tier];
+    document.getElementById("settle-cheer").textContent = nextArea
+      ? `恭喜完成 ${area.title} ${area.name}！下一站：${nextArea.name}，新的挑戰在等你！`
+      : `恭喜完成 ${area.title} ${area.name}！`;
+  }
+  // RC2-E：最終結局只在 15 關全部完成時出現（不是單純完成 3-5）
+  const allDone = LEVEL_ORDER.every(id => completedLevelIds.has(id));
+  const finale = allDone && !endingShown;
   const conf = document.getElementById("settle-confetti");
   conf.hidden = !(finale || badgeNow);
   if (!conf.hidden) conf.innerHTML = Array.from({ length: finale ? 36 : 18 }, (_, i) => `<i style="--x:${(i * 37) % 100}%;--d:${(i % 7) * .18}s;--c:${["#ffc83d", "#00aeef", "#ff8a00", "#2ecc71", "#73e0ff"][i % 5]}"></i>`).join("");
@@ -1681,6 +1700,33 @@ function openSettlement() {
   if (finale) document.getElementById("settle-title").textContent = "🌊 SEA SAVER 最終任務完成！";
   settleDlg.hidden = false;
   document.getElementById("settle-free").focus();   // 預設停在「繼續清理」：誤按 Enter 也不會離開本關
+  if (finale) { endingShown = true; setTimeout(showEnding, 1200); }
+}
+// ===== RC2-E：最終冒險結局（15 關全部完成時一次） =====
+let endingShown = false;
+function showEnding() {
+  let d = document.getElementById("ending-dlg");
+  if (!d) {
+    d = document.createElement("div"); d.className = "dlg-back ending-back"; d.id = "ending-dlg"; d.hidden = true;
+    d.innerHTML = `<div class="confetti ending-confetti" aria-hidden="true">${Array.from({ length: 44 }, (_, i) => `<i style="--x:${(i * 23) % 100}%;--d:${(i % 9) * .2}s;--c:${["#ffc83d", "#00aeef", "#ff8a00", "#2ecc71", "#73e0ff"][i % 5]}"></i>`).join("")}</div>
+      <div class="dlg ending" role="dialog" aria-modal="true" aria-labelledby="ending-title">
+        <div class="ending-rays" aria-hidden="true"></div>
+        <img class="ending-captain" src="assets/stage5/captain/cheer.webp" alt="開心的女船長" width="256" height="256" onerror="this.remove()">
+        <p class="ending-count">15／15 任務完成</p>
+        <h2 id="ending-title">恭喜你，海洋救援船長！</h2>
+        <div class="ending-badges">${SEA_AREAS.map(a => `<figure><img src="assets/stage5/badges/${a.badge}.webp" alt="${a.badgeName}" width="192" height="192" onerror="this.remove()"><figcaption>${a.badgeName}</figcaption></figure>`).join("")}</div>
+        <p class="ending-msg">你運用了觀察、規劃、嘗試與修正，完成所有海洋救援任務。</p>
+        <p class="ending-next">下一步，由你決定！</p>
+        <div class="dlg-actions"><button type="button" class="dlg-cancel" id="ending-close">查看本關結算</button><button type="button" class="dlg-ok" id="ending-map">返回海洋任務地圖</button></div>
+        <p class="brand-sign ending-brand">MADE BY CHO BEAN</p>
+      </div>`;
+    document.body.appendChild(d);
+    document.getElementById("ending-close").addEventListener("click", () => { d.hidden = true; });
+    document.getElementById("ending-map").addEventListener("click", () => { d.hidden = true; settleDlg.hidden = true; setMainScreen("levels"); });
+  }
+  d.hidden = false;
+  if (window.SeaSound) SeaSound.sfx("unlock");
+  document.getElementById("ending-map").focus();
 }
 /** 下一關（已解鎖才算）；最後一關或還沒解鎖時回傳 null */
 function nextLevelId() {
