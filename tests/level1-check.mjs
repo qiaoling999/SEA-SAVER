@@ -184,7 +184,7 @@ console.log("9b. 合格迴圈（C-3）：至少 1 個移動指令、兩輪順利
     { name: "前進、後退（每輪回原地）", ship: null, body: ["forward", "backward"], valid: 0, used: 1, mark: "nq", note: "小船兩輪都要真的移動到新位置" },
     { name: "原地（左轉、右轉）", ship: null, body: ["turnLeft", "turnRight"], valid: 0, used: 1, mark: "nq", note: "小船兩輪都要真的移動到新位置" },
     { name: "有指令被海廢擋住", ship: { x: 7, y: 5, dir: "up" }, body: ["forward", "turnRight"], valid: 0, used: 1, mark: "nq", note: "小船在迴圈中遇到障礙，試著調整路線吧！" },
-    { name: "第 1 輪成功、第 2 輪開出地圖（重大錯誤）", ship: { x: 2, y: 3, dir: "up" }, body: ["forward", "forward"], valid: 0, used: 0, mark: "failed", note: "" },
+    { name: "第 1 輪成功、第 2 輪開出地圖（重大錯誤；RC2：B 欄上方是垃圾區，改用 C 欄）", ship: { x: 3, y: 3, dir: "up" }, body: ["forward", "forward"], valid: 0, used: 0, mark: "failed", note: "" },
   ];
   for (const c of cases) {
     await pg.evaluate(sh => { restartLevel(); if (sh) { state.ship = { ...sh }; renderBoard(); } }, c.ship);

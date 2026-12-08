@@ -490,6 +490,31 @@ async function playEndOfTurn(hooks = {}) {
 // ===== 畫面 =====
 const icon = (id, rot = 0) => `<svg viewBox="0 0 40 40" style="transform:rotate(${rot}deg)"><use href="#${id}"/></svg>`;
 const board = document.getElementById("board");
+// ===== RC2-A：四方向船圖預先下載＋解碼 =====
+const BOAT_FILES = { up: "north", right: "east", down: "south", left: "west" };
+const BOAT_ROT = { up: 0, right: 90, down: 180, left: 270 };
+const boatReady = new Set();      // 已解碼完成的方向
+const boatImgs = [];              // 保留 Image 物件，避免被瀏覽器丟掉
+let oldShipReady = false, boatFailed = false;
+function preloadBoats() {
+  if (boatImgs.length) return;
+  for (const [dir, file] of Object.entries(BOAT_FILES)) {
+    const im = new Image(); im.src = `assets/stage5/boat/${file}.webp`; boatImgs.push(im);
+    const done = () => { boatReady.add(dir); if (typeof renderBoard === "function" && !running) try { if (state.ship.dir === dir) renderBoard(); } catch (e) {} };
+    (im.decode ? im.decode() : new Promise((ok, no) => { im.onload = ok; im.onerror = no; })).then(done, () => { boatFailed = true; });
+  }
+  const old = new Image(); old.src = "assets/ship/ship.webp"; boatImgs.push(old);
+  (old.decode ? old.decode() : Promise.resolve()).then(() => { oldShipReady = true; }, () => {});
+}
+/** 這個方向要用哪張圖：準備好的四方向圖 → 已準備好的北向圖旋轉 → 舊船圖旋轉 */
+function boatSrcFor(dir) {
+  if (boatReady.has(dir)) return { src: `assets/stage5/boat/${BOAT_FILES[dir]}.webp`, rot: 0, mode: "dir" };
+  if (boatReady.has("up")) return { src: "assets/stage5/boat/north.webp", rot: BOAT_ROT[dir], mode: "north-rot" };
+  if (oldShipReady || boatFailed) return { src: "assets/ship/ship.webp", rot: BOAT_ROT[dir], mode: "old-rot" };
+  return { src: `assets/stage5/boat/${BOAT_FILES[dir]}.webp`, rot: 0, mode: "dir" };   // 都還沒準備好：照常載入
+}
+preloadBoats();
+
 function renderBoard() {
   const perfT0 = performance.now();
   const ship = state.ship;
@@ -588,14 +613,16 @@ if (ws.length === 1) {
       if (ship.x === x && ship.y === y && pendingPrediction && pendingPrediction.targetId === "ship") cls += " pred-target-cell";
       if (ship.x === x && ship.y === y) {
   // Stage 5.0：四方向各一張船圖（尖頭金色船首＝前方），不再旋轉同一張圖；載入失敗時退回舊船圖＋旋轉
+  // RC2-A：船圖還沒下載、解碼完成時，不放一張空白的新圖（小船會消失）；改用已經準備好的圖旋轉到正確方向
   const shipRot = { up: 0, right: 90, down: 180, left: 270 }[ship.dir];
   const shipFile = { up: "north", right: "east", down: "south", left: "west" }[ship.dir];
+  const shipPick = boatSrcFor(ship.dir);
   inner += `
     <img
-      class="ship-img" data-dir="${ship.dir}"
-      src="assets/stage5/boat/${shipFile}.webp"
+      class="ship-img" data-dir="${ship.dir}" decoding="sync" data-src-mode="${shipPick.mode}"
+      src="${shipPick.src}"
       alt="海洋清理船，船頭${DIR_LABEL[ship.dir] || ""}"
-      style="transform:translate(-50%,-50%)"
+      style="transform:translate(-50%,-50%)${shipPick.rot ? ` rotate(${shipPick.rot}deg)` : ""}"
       onerror="this.onerror=null;this.src='assets/ship/ship.webp';this.style.transform='translate(-50%,-50%) rotate(${shipRot}deg)'"
     >
   `;
@@ -1331,6 +1358,14 @@ async function runProgram() {
         marks[key] = "warn"; reasons[key] = "出界"; R();
         tutEmit("stepIssue", { step: n, type, code: "OUT", fatal: false });
         await warnStop("條件不成立", `第 ${n} 步「${label}」無法執行。<br>再往${type === "backward" ? "後" : "前"}走會開出地圖，小船留在原格，繼續讀取下一個指令。`);
+        return;
+      }
+      if (e.status === "warn" && e.code === "ZONE") {
+        // RC2-A：處理區不能開進去，小船停在旁邊，用右側作業格卸載
+        steps.push({ n, label, status: "warn", reason: "處理區不能開進去，小船留在原格。", ...posNow() });
+        marks[key] = "warn"; reasons[key] = "前方是處理區"; R();
+        tutEmit("stepIssue", { step: n, type, code: "ZONE", fatal: false });
+        await warnStop("條件不成立", `第 ${n} 步「${label}」無法執行。<br>${type === "backward" ? "後方" : "前方"}是處理區，小船不能開進去。<br>請停在處理區旁邊，讓處理區在小船右側，再用「卸載」。`);
         return;
       }
       if (e.status === "warn") {
@@ -2185,6 +2220,8 @@ function debugAction(action) {
   if (!res.ok && res.fatal) {
     debug.stopped = true;
     debugMsg(`重大錯誤：${errorText(res).replace("這次測試停止。按「重設」再試一次。", "請按「重設本關」。")}`, true);
+  } else if (!res.ok && res.blocked === "ZONE") {
+    debugMsg(`條件不成立：處理區不能開進去（測試船留在 ${cellName(debug.ship.x, debug.ship.y)}）`, true);
   } else if (!res.ok && res.blocked === "WASTE") {
     debugMsg(`條件不成立：${wasteBlockedText(action)}（測試船留在 ${cellName(debug.ship.x, debug.ship.y)}）`, true);
   } else {

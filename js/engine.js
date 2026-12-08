@@ -51,6 +51,7 @@ function moveShip(ship, steps) {
   const hit = checkCollision(t.x, t.y);
   if (hit) return { ok: false, fatal: true, error: hit, target: t, ship };          // 地圖外／礁石 → 重大錯誤
   if (isWaste(t.x, t.y)) return { ok: false, fatal: false, blocked: "WASTE", target: t, ship };   // 海廢 → 條件不成立
+  if (getZoneAt(t.x, t.y)) return { ok: false, fatal: false, blocked: "ZONE", target: t, ship };  // RC2-A：處理區不能開進去 → 條件不成立，停在原格
   return { ok: true, ship: { ...ship, x: t.x, y: t.y } };
 }
 /** 原地轉向：只改方向、不改座標，旁邊有礁石也合法 */
@@ -341,7 +342,7 @@ function* executeProgram(items, typeOf) {
       yield { ev: "move", key, n, type, res, status: "warn", code: "OUT", pass }; return "warn";
     }
     if (!res.ok && res.fatal) { run.fatal = res; yield { ev: "move", key, n, type, res, status: "fatal", pass }; return "fatal"; }
-    if (!res.ok && res.blocked === "WASTE") { state.warnCount++; yield { ev: "move", key, n, type, res, status: "warn", code: "WASTE", pass }; return "warn"; }
+    if (!res.ok && res.blocked) { state.warnCount++; yield { ev: "move", key, n, type, res, status: "warn", code: res.blocked, pass }; return "warn"; }   // WASTE／ZONE
     state.ship = res.ship;
     yield { ev: "move", key, n, type, res, status: "ok", pass };
     return "ok";
