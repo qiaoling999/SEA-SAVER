@@ -2637,8 +2637,10 @@ restartLevel(`已切換到 ${LEVEL.name}。`);
     // 階段 4.5B-4：教學層啟用時，2-1～2-3 的開場改由不鎖畫面的教學卡說明；停用時照舊播放原本的導覽
     if (!(window.SeaTutorial && window.SeaTutorial.handlesLevelIntro(LEVEL.id))) setTimeout(() => startTour(LEVEL.intro), 300);
   }
+  // RC2-C：1-4、2-1、3-1 的互動練習（只顯示入口；這次網頁第一次進入時自動開啟）
+  //   RC2-F：要在教學卡定位之前顯示／隱藏入口按鈕，否則版面在卡片定位後才移動，卡片頂端會被推出畫面
+  if (window.SeaPractice) SeaPractice.onLevel(LEVEL.id);
   tutEmit("levelEnter", { id: LEVEL.id, via: "switch" });
-  if (window.SeaPractice) SeaPractice.onLevel(LEVEL.id);   // RC2-C：1-4、2-1、3-1 的互動練習（只顯示入口；這次網頁第一次進入時自動開啟）
   try { if (!gameScreen.hidden) { musicScene(); fitSoon(); } } catch (e) { /* 初始化時畫面元素尚未建立 */ }
 }
 const levelSelect = document.getElementById("level-select");

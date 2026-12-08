@@ -479,7 +479,7 @@ console.log("13. 跳過、重進、離開又回來、重新開始");
   await pg.evaluate(() => { switchLevel("1-1"); enterSelectedLevel("1-1"); }); await pg.waitForTimeout(150);
   s = await snap(pg); ok(s.current === "guide-1-1:3", "回到 1-1：從第 3 步繼續（不從頭重播）");
   await pg.evaluate(() => restartLevel()); await pg.waitForTimeout(150);
-  s = await snap(pg); ok(s.current === "guide-1-1:3", "重新開始本關：仍停在第 3 步，不從頭重播");
+  s = await snap(pg); ok(s.current === "guide-1-1:1" && s.guide.step === 1, `重新開始本關：從第 1 步重新說明本關教學（RC2-C-2 規則變更）${J({ cur: s.current, step: s.guide.step })}`);
   await actBtn(pg, "skip"); await pg.waitForTimeout(80);
   s = await snap(pg); ok(s.guide.status === "skipped" && !s.visible, "按「跳過教學」：教學結束");
   await btn(pg, "forward"); await runToEnd(pg); await pg.waitForTimeout(80);
@@ -767,9 +767,12 @@ console.log("22. 1-1 小預測：主教學進行中不出現；結束或跳過�
   s = await snap(pg); ok(s.guide.status === "done" && !s.visible, "主教學完成後，這一題的小預測說明不會補出現（要等下一次出題）");
   await runToEnd(pg); await pg.waitForTimeout(100);   // 第 2 次 RUN（沒作答）
   for (let k = 0; k < 2; k++) { await turnsOnly(pg); await runToEnd(pg); await pg.waitForTimeout(80); }   // 第 3、4 次
-  await turnsOnly(pg); await pg.waitForTimeout(120);   // 第 5 次 RUN 前出題
+  await turnsOnly(pg); await pg.waitForTimeout(120);   // 第 5 次 RUN 前可以出題
+  // RC2-B-3：第一次預判已經出現過（沒作答也算）→ 之後改成學生自己選「我想預判」才出題，不自動跳出
+  ok(await pg.isVisible("#pred-optin") && !(await snap(pg)).visible, "RC2-B-3：之後的預判改成「我想預判」，不自動出題、不跳教學卡");
+  await pg.click("#pred-optin"); await pg.waitForTimeout(120);
   s = await snap(pg);
-  ok(await pg.isVisible("#pred-card") && s.current === "tip-pred-first", `主教學結束後第一次出題：出現「小預測」說明 ${J({ cur: s.current, pv: await pg.isVisible("#pred-card") })}`);
+  ok(await pg.isVisible("#pred-card") && s.current === "tip-pred-first", `主教學結束後第一次出題（學生選擇預判）：出現「小預測」說明 ${J({ cur: s.current, pv: await pg.isVisible("#pred-card") })}`);
   const L = await layoutCheck(pg, "#pred-card");
   ok(L.hits.length === 0, `說明卡沒有蓋住預測卡、RUN、結果 ${J(L.hits)}`);
   ok(await pg.evaluate(() => document.getElementById("coach-text").textContent.includes("猜錯不扣分")), "說明「猜錯不扣分、可以略過」");
@@ -822,6 +825,9 @@ console.log("23. 1-2 跟程式有關的預測：第一次真正需要時才出�
   // 4.5B-7：這次 RUN 的卸載失敗（右側不是處理區）→ RUN 結束出現錯誤引導；先關掉，再看下一次出題
   { const c = (await snap(pg)).current; ok(c === "tip-err-unload-zone", `這次 RUN 的卸載失敗：出現的是「沒有卸下」的引導（不是其他種類） ${J(c)}`); if (c) await ok1(pg); }
   await turnsOnly(pg); await btn(pg, "unload"); await pg.waitForTimeout(120);
+  // RC2-B-3：第一題之後改成學生按「我想預判」才出題
+  ok(await pg.isVisible("#pred-optin") && !(await snap(pg)).visible, "RC2-B-3：下一次可以出題時只提供「我想預判」，不自動跳教學卡");
+  await pg.click("#pred-optin"); await pg.waitForTimeout(120);
   s = await snap(pg);
   ok(s.current === "tip-pred-program" && await pg.evaluate(() => document.getElementById("coach-text").textContent.includes("卸載")), `下一次出題：說明「這一關的題目跟程式有關（有卸載才出題）」${J({ cur: s.current })}`);
   await ok1(pg); await runToEnd(pg); await turnsOnly(pg); await btn(pg, "unload"); await pg.waitForTimeout(120);
@@ -892,7 +898,7 @@ const G14 = async pg => (await snap(pg)).guides["guide-1-4"];
   const t1 = await pg.evaluate(() => document.getElementById("coach-text").textContent);
   const engineValid = await pg.evaluate(() => state.loopsValid);
   const still = await pg.evaluate(() => LOOP_NOT_VALID.still), hintTxt = await pg.evaluate(() => document.getElementById("hint").textContent);
-  ok(s.current === "guide-1-4:6" && engineValid === fpA && t1.includes("還沒有符合任務要求") && t1.includes("RUN 結果") && t1.includes("重複執行") && t1.includes("每次都成功移動"), `迴圈不算數（引擎判定）：引導學生看 RUN 結果並提出問題 ${J(t1)}`);
+  ok(s.current === "guide-1-4:6" && engineValid === fpA && t1.includes("還不算有效迴圈") && t1.includes("RUN 結果") && t1.includes("重複執行") && t1.includes("每次都成功移動"), `迴圈不算數（引擎判定，RC2-B-2 文字）：引導學生看 RUN 結果並提出問題 ${J(t1)}`);
   ok(await okLabel(pg) === "我來試試", "C-4：迴圈不算數時按鈕是「我來試試」");
   ok(!t1.includes(still) && hintTxt.includes(still), `不重複完整錯誤原因：原因只留在 RUN 結果裡（引擎資訊保留）${J(hintTxt)}`);
   ok(await pg.evaluate(() => { const c = document.getElementById("coach"); return c.classList.contains("inline") && c.previousElementSibling && c.previousElementSibling.id === "hint"; }), "迴圈結果嵌入在 RUN 結果下面");
@@ -1000,7 +1006,7 @@ const G14 = async pg => (await snap(pg)).guides["guide-1-4"];
     if ((await snap(pg)).current === "tip-pred-first") await ok1(pg);
     await runToEnd(pg); await pg.waitForTimeout(w <= 820 ? 700 : 150);
     const t = await pg.evaluate(() => document.getElementById("coach-text").textContent);
-    ok((await snap(pg)).current === "guide-1-4:6" && t.includes("還沒有符合任務要求"), `${w}：迴圈不算數的回饋 ${J(t)}`);
+    ok((await snap(pg)).current === "guide-1-4:6" && t.includes("還不算有效迴圈"), `${w}：迴圈不算數的回饋（RC2-B-2：迴圈改為額外挑戰） ${J(t)}`);
     if (SHOTS) await pg.screenshot({ path: path.join(SHOTS, `4.5b3-final-loop-notyet-${w}.png`) });
     await ctx.close();
   }
@@ -1312,7 +1318,8 @@ console.log("33. 跳關、重新開始與教學回顧");
   }
   await ok1(p2);
   await p2.evaluate(() => restartLevel()); await p2.waitForTimeout(200);
-  ok(!(await snap(p2)).visible, "重新開始本關：開場卡不再出現");
+  { await p2.waitForTimeout(300); const cur = (await snap(p2)).current;
+    ok(/^tip-l2-(open|3open)$/.test(cur || ""), `重新開始本關：重新提供本關的開場說明（RC2-C-2 規則變更；舊規則是不再出現）${J(cur)}`); }
   const fp0 = await gameFp(p2), sn0 = J((await snap(p2)).seen);
   await p2.click("#more-btn"); await p2.click("#menu-review");
   const items = await p2.evaluate(() => [...document.querySelectorAll("#tut-review-list .tut-item")].map(b => b.dataset.tut));
@@ -1428,7 +1435,7 @@ const L3_RULES = ["小船和海廢", "先受到洋流", "再受到風", "小船�
 const hasRules = tx => L3_RULES.every(k => tx.includes(k));
 const l3state = pg => pg.evaluate(() => JSON.stringify({ state, preds: records.predictions, runs: records.runCount, hist: records.runHistory.map(h => h.wait ? "wait" : (h.steps || []).map(x => x.status + (x.reason || ""))), goal: isLevelGoalMet(), runLocked: document.getElementById("btn-run").disabled }));
 // 預判卡開著就作答：ans = "skip" 或格子名稱
-const answer = async (pg, ans) => { if (!(await pg.isVisible("#pred-card"))) return false; if (ans === "skip") { if (await pg.isVisible("#pred-skip")) { await pg.click("#pred-skip"); return true; } return false; } await pg.click(`#board .cell[aria-label="${ans}"]`); await pg.waitForTimeout(120); return true; };
+const answer = async (pg, ans) => { if (!(await pg.isVisible("#pred-card"))) return false; if (await pg.isVisible("#pred-optin")) { await pg.click("#pred-optin"); await pg.waitForTimeout(120); }   /* RC2-B-3：第一題之後要先按「我想預判」（和 tests/lib/driver.js 相同） */ if (ans === "skip") { if (await pg.isVisible("#pred-skip")) { await pg.click("#pred-skip"); return true; } return false; } await pg.click(`#board .cell[aria-label="${ans}"]`); await pg.waitForTimeout(120); return true; };
 const l3run = async (pg, cmds, ans = "skip") => { await pg.evaluate(x => __T.buildProgram(x), cmds); await pg.waitForTimeout(150); await answer(pg, ans); await runToEnd(pg); await pg.waitForTimeout(200); };
 const closeAll = async pg => openTips(pg, 6);
 const L3_TO_F7 = ["turnRight", "forward", "forward", "turnLeft", "forward"];   // 3-1／3-4：D8↑ → F7↑（測試用；Stage 4.5C-2 起回合結束小船會再被洋流與風推動，需要固定位置的檢查改用 __T.setup）
@@ -1728,7 +1735,7 @@ for (const [w, h] of SIZES) {
     if (SHOTS && shot && [1366, 390].includes(w)) await pg.screenshot({ path: path.join(SHOTS, `4.5b5-${shot}-${w}.png`) });
   };
   const { ctx, pg, errs } = await open("3-1", { tips: true, vp: { width: w, height: h }, mobile });
-  await chk(pg, "rules", ".mapcard", "rules"); await closeAll(pg);
+  await chk(pg, "rules", ".current-banner", "rules"); await closeAll(pg);   // RC2-C-4：共通規則卡改靠近環境預報
   await btn(pg, "forward"); await pg.waitForTimeout(200);
   const before = await pg.evaluate(() => ["btn-run", "pred-card"].map(id => Math.round(document.getElementById(id).getBoundingClientRect().top + scrollY)));
   await btn(pg, "turnLeft"); await chk(pg, "pj", "#pred-card", "pj");
@@ -1829,17 +1836,19 @@ console.log("49. 指令單位說明與迴圈計算一致");
 for (const lv of ["1-1", "1-4", "2-1", "3-1", "3-4"]) {
   const { ctx, pg } = await open(lv, { tut: false });
   const loop = await pg.evaluate(() => editorHas("loop"));
-  // 剛好 5 個單位：迴圈（1）＋裡面 2 個（2）＋外面 2 個（2）；沒有迴圈的關卡用 5 個指令
-  await pg.evaluate(x => __T.buildProgram(x), loop ? [{ loop: ["forward", "forward"] }, "turnLeft", "turnRight"] : ["forward", "turnLeft", "turnRight", "forward", "turnLeft"]);
+  // RC2-B-1：上限依關卡（Level 1／2／3＝5／6／8，唯一來源 levels.js）。剛好填滿：迴圈（1）＋裡面 2 個（2）＋外面補轉向；沒有迴圈的關卡全用單一指令
+  const LIM = await pg.evaluate(() => cmdLimit());
+  const fill = n => Array.from({ length: n }, (_, i) => ["turnLeft", "turnRight"][i % 2]);
+  await pg.evaluate(x => __T.buildProgram(x), loop ? [{ loop: ["forward", "forward"] }, ...fill(LIM - 3)] : ["forward", ...fill(LIM - 1)]);
   const units = await pg.evaluate(() => cardCount(program));
   await pg.click('#btn-cards [data-btn="turnLeft"]').catch(() => {}); await pg.waitForTimeout(150);
   const hint = await pg.evaluate(() => document.getElementById("hint").innerText + "\n" + document.getElementById("cap-note").innerText);
-  ok(units === 5 && hint.includes("最多 5 個指令單位") && !STALE_RE.test(hint) && (loop ? hint.includes("迴圈本身算 1 個") && hint.includes("「結束迴圈」不算") : !hint.includes("迴圈")), `${lv}：上限說明用「指令單位」${loop ? "，並說明迴圈怎麼算" : ""}（實際 ${units} 個單位）${J(hint.slice(0, 160))}`);
+  ok(units === LIM && LIM === ({ "1": 5, "2": 6, "3": 8 })[lv[0]] && hint.includes(`最多 ${LIM} 個指令單位`) && !STALE_RE.test(hint) && (loop ? hint.includes("迴圈本身算 1 個") && hint.includes("「結束迴圈」不算") : !hint.includes("迴圈")), `${lv}：上限說明用「指令單位」${loop ? "，並說明迴圈怎麼算" : ""}（實際 ${units} 個單位）${J(hint.slice(0, 160))}`);
   await pg.click("#more-btn"); await pg.click("#menu-tour"); await pg.waitForTimeout(200);
   const steps = [];
   for (let i = 0; i < 10 && await pg.isVisible("#tour"); i++) { steps.push(await pg.evaluate(() => document.getElementById("tour").innerText)); if (await pg.isVisible("#tour-next")) await pg.click("#tour-next"); else break; await pg.waitForTimeout(100); }
   const tt = steps.join("\n");
-  ok(tt.includes("每回合最多 5 個指令單位") && !STALE_RE.test(tt) && (loop ? tt.includes("迴圈本身算 1 個") : true), `${lv}：操作說明的程式排列區用「指令單位」${loop ? "，含迴圈計算" : ""}`);
+  ok(tt.includes(`每回合最多 ${LIM} 個指令單位`) && !STALE_RE.test(tt) && (loop ? tt.includes("迴圈本身算 1 個") : true), `${lv}：操作說明的程式排列區用「指令單位」${loop ? "，含迴圈計算" : ""}`);
   await ctx.close();
 }
 {
@@ -1864,7 +1873,7 @@ for (const lv of ["3-1", "3-2", "3-3", "3-4", "3-5"]) {
     if (cell) { await pg.click(`#board .cell[aria-label="${cell}"]`); await pg.waitForTimeout(120); }
     await runToEnd(pg); await pg.waitForTimeout(200);
     const res = await pg.evaluate(() => document.getElementById("pred-card").innerText);
-    ok(res.includes("環境前：") && res.includes("環境後：") && res.includes("洋流和風") && !res.includes("洋流前：") && !res.includes("洋流後："), `${lv}：預判結果用「環境前／環境後」（兩個位置：洋流和風之前、之後）${J(res.slice(0, 200))}`);
+    ok(res.includes("指令執行後：") && res.includes("受到洋流與風後：") && res.includes("洋流和風") && !res.includes("環境前") && !res.includes("洋流前："), `${lv}：預判結果用「指令執行後／受到洋流與風後」（RC2-C-6 改名；兩個位置：洋流和風之前、之後）${J(res.slice(0, 200))}`);
   }
   await ctx.close();
 }
@@ -1905,12 +1914,13 @@ for (const [w, h] of SIZES) {
     const { ctx, pg } = await open(lv, { tut: false, vp: { width: w, height: h }, mobile: w <= 820 });
     if (lv === "3-3" || lv === "3-4" || lv === "3-5") { await doWait(pg); if (lv !== "3-3") await doWait(pg); }   // 走到有霧的回合（3-3 第 2 回合；3-4、3-5 第 3 回合）
     const r = await pg.evaluate(() => {
-      const els = [...document.querySelectorAll("#current-text, #current-text .env-seg, #fc-now, #fc-next")].filter(e => e.offsetParent);
+      const els = [...document.querySelectorAll("#current-text, #current-text .env-seg, #fc-now, #fc-next, #fc-vis")].filter(e => e.offsetParent);
       const cut = els.filter(e => e.scrollWidth > e.clientWidth + 1 || getComputedStyle(e).textOverflow === "ellipsis" && e.scrollWidth > e.clientWidth);
       const b = document.getElementById("current-banner"), br = b.getBoundingClientRect(), mr = document.querySelector(".b-mission").getBoundingClientRect();
       return { text: b.innerText.replace(/\s+/g, " "), cut: cut.map(e => e.id || e.className), inBox: br.right <= mr.right + 1 && br.left >= mr.left - 1, fog: displayEnvironment().fog, fs: parseFloat(getComputedStyle(document.getElementById("current-text")).fontSize) };
     });
-    const need = lv === "2-1" ? ["本回合", "下回合"] : ["下一回合", "往右", "格）", r.fog ? "有霧" : "視野清楚"].filter(x => !(lv === "3-1" && x === "視野清楚"));
+    // RC2-C-5：Level 3 改成和 Level 2 相同的標籤格式（「第 N 回合・本回合」＋箭頭與方位、「風向・風力 … 格」、「視野」），資訊內容不變
+    const need = lv === "2-1" ? ["本回合", "下回合"] : ["本回合", "洋流 → 東", "風向・風力", "格", r.fog ? "有霧" : "清楚"].filter(x => !(lv === "3-1" && x === "清楚"));
     res.push({ lv, ok: r.cut.length === 0 && r.inBox && need.every(x => r.text.includes(x)) && r.fs >= 13, ...r });
     await ctx.close();
   }

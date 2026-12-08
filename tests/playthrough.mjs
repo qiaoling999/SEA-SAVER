@@ -8,6 +8,7 @@
 // 用法：cd tests && CHROME_PATH=/usr/bin/google-chrome node playthrough.mjs [--width 1366] [--height 768] [--speed 20] [--part all|route|errors|jump|teacher]
 import { chromium } from "playwright";
 import fs from "node:fs"; import path from "node:path"; import { fileURLToPath } from "node:url";
+import { RC2_ROUTES } from "./lib/rc2-routes.mjs";
 import { L3_ROUTES } from "./lib/l3-routes.mjs";
 const here = path.dirname(fileURLToPath(import.meta.url)), root = path.resolve(here, "..");
 const arg = (k, d) => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : d; };
@@ -22,8 +23,8 @@ const ROUTES = { "1-1": "l1b-1-1-route", "1-2": "l1b-1-2-route", "1-3": "l1b-1-3
   "3-1": "l3b-3-1-route", "3-2": "l3b-3-2-route", "3-3": "l3b-3-3-route", "3-4": "l3b-3-4-route", "3-5": "l3b-3-5-route" };
 const ORDER = Object.keys(ROUTES);
 // Stage 4.5C-2：Level 3 用小船漂移後的新路線（tests/lib/l3-routes.mjs；正式基準檔在驗收前仍是舊路線）
-const route = lv => lv.startsWith("3-") ? L3_ROUTES[lv].map(r => r.length ? { run: r } : { wait: true })
-  : JSON.parse(fs.readFileSync(path.join(here, "baseline", ROUTES[lv] + ".json"), "utf8")).turns.map(t => t.action);
+// RC2-B：處理區不能開進去、上限 5／6／8 之後，Level 1／2 的舊基準路線有些會撞進處理區 → 改用 RC2 路線（tests/lib/rc2-routes.mjs，run.mjs 的 rc2-route-* 同一組）
+const route = lv => (lv.startsWith("3-") ? L3_ROUTES[lv] : RC2_ROUTES[lv]).map(r => r.length ? { run: r } : { wait: true });
 
 async function newPage({ tutorials = true } = {}) {
   const ctx = await browser.newContext({ viewport: { width: W, height: H }, ...(MOBILE ? { isMobile: true, hasTouch: true, deviceScaleFactor: 2 } : {}) });
@@ -130,7 +131,9 @@ if (PART === "all" || PART === "route") {
     rec.shows = await showsSince(pg, tFrom);
     rec.ms = Date.now() - t0;
     rec.hintMore = await pg.evaluate(() => document.getElementById("hint").classList.contains("has-more"));
-    if (rec.settle) { await pg.click("#settle-levels"); await sleep(300); }
+    // RC2-E-3：15 關全部完成時，最終結局會在結算之後出現（蓋在結算上面）→ 學生按「返回海洋任務地圖」
+    if (lv === ORDER[ORDER.length - 1]) { await sleep(1700); rec.ending = await pg.isVisible("#ending-dlg"); if (rec.ending) { await pg.click("#ending-map"); await sleep(300); } else out.problems.push("15 關完成後沒有出現最終結局"); }
+    else if (rec.settle) { await pg.click("#settle-levels"); await sleep(300); }
     await A.readCards("結算後");
     out.route.push(rec);
     console.log(`${lv} 完成=${rec.completed} RUN=${rec.runs} 等待=${rec.waits} 回合=${rec.turns} 作答=${rec.answers} 教學卡=${rec.shows.length}（按掉 ${rec.cardsClosed}）連續=${rec.consecutive.length} 需要捲動=${rec.scrollsNeeded} 腳本 ${(rec.ms / 1000).toFixed(1)}s ${J(rec.shows)}`);

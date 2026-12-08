@@ -2451,3 +2451,10 @@ body[data-fog="1"] #game-screen .ship-img{filter:drop-shadow(0 0 4px #fff) drop-
 .level-story-btn{margin-left:10px;min-height:34px;padding:3px 12px;border-radius:999px;border:2px solid #fff;background:rgba(255,255,255,.2);color:#fff;font-weight:800;cursor:pointer}
 .level-story-btn:hover{background:rgba(255,255,255,.35)}
 @media (prefers-reduced-motion:reduce){.story-scene,.story-img,.story-islands img{animation:none}}
+/* RC2-F：Level 3 霧天預報多了「視野」卡，手機寬度時改成可以換行，不撐出橫向捲動 */
+@media (max-width:600px){
+  body[data-layout] #game-screen .current-banner .forecast{flex-wrap:wrap;flex:1 1 100%;min-width:0;max-width:100%}
+  #game-screen .forecast .fc{min-width:0}
+}
+/* RC2-F：字級放大後，Level 2 預報的「🌊 洋流預報」標籤在 1024px 被截成「洋流…」→ 標籤不縮小（預報卡可以換行） */
+body[data-layout="split"] #game-screen .current-banner #current-text:not(.env-wrap){flex:0 0 auto;overflow:visible;text-overflow:clip}

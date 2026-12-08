@@ -34,7 +34,7 @@
       { key: "welcome", kind: "info", anchor: ".b-mission", title: "歡迎來到 SEA SAVER！",
         text: "這一關的任務是：把寶特瓶送到<b>回收區</b>。先跟著幾個小步驟，認識怎麼操作。", ok: "開始" },
       { key: "ship", kind: "info", anchor: ".board .ship-img", title: "這是你的小船",
-        text: "<b>船頭朝哪裡</b>，「前進」就往哪裡走。小船只能用指令移動，不能直接拖。<br>小船右側的<b>黃色虛線框</b>是作業範圍。當海廢或處理區位在這個範圍內，就可以使用對應的拾取或卸載指令。" },
+        text: "<b>船頭朝哪裡</b>，「前進」就往哪裡走；小船只能用指令移動。<br>小船右側的<b>黃色虛線框</b>是作業範圍：海廢或處理區在框內，才能拾取或卸載。" },
       { key: "addCmd", kind: "action", anchor: ".b-btncards", title: "加入一個指令", done: f => f.moveAdded,
         text: "點<b>任何一張</b>移動指令（前進、後退、左轉、右轉），把它加入程式。", wait: "加入後會自動進到下一步。" },
       { key: "program", kind: "info", anchor: ".prog", title: "看懂程式排列區",
@@ -263,7 +263,11 @@
   }
   let placeQueued = false;
   // 重新定位時改成嵌入式（或換了位置）：做一次幅度小的捲動，讓提示卡完整出現
-  function schedulePlace() { if (placeQueued || !card || card.hidden) return; placeQueued = true; requestAnimationFrame(() => { placeQueued = false; if (place() && current) gentleScroll(anchorEl(current.def)); }); }
+  // RC2-F：版面在卡片出現後才長高（例如 Level 3 回合結束的環境結果、字級放大後的結果欄），嵌入式卡片可能被推出畫面底部
+  //   → 版面大小改變時，卡片「剛被推出畫面」才補捲（學生自己捲動不會觸發，因為那不會改變版面大小）
+  let wasIn = false;
+  const cardInView = () => { const c = card.getBoundingClientRect(); return c.top >= 0 && c.bottom <= innerHeight; };
+  function schedulePlace() { if (placeQueued || !card || card.hidden) return; const inBefore = wasIn; placeQueued = true; requestAnimationFrame(() => { placeQueued = false; const moved = place(); const pushedOut = inBefore && card.classList.contains("inline") && !cardInView(); if ((moved || pushedOut) && current) gentleScroll(anchorEl(current.def)); wasIn = cardInView(); }); }
   // 先決定提示卡的位置，再畫高亮框：嵌入式會把版面往下推，高亮框要跟著目標最後的位置
   function place() { const moved = placeCard(); drawRing(); return moved; }
   function drawRing() {   // 高亮：只畫外框，pointer-events:none，不攔截任何操作
@@ -388,6 +392,7 @@
     }
     log("show", item.def.id, opts.review ? "review" : opts.resume ? "resume" : "auto");
     gentleScroll(anchorEl(item.def));
+    wasIn = true;   // 剛顯示時當作「應該完整出現」：之後版面長高把它推出畫面，就補捲一次
   }
   function hide() { if (card) { card.hidden = true; ring.hidden = true; } }
   function dismiss(how) {
@@ -851,7 +856,8 @@
   let restartReplay = null;
   function replayLevelTutorial(lv) {
     const g = guideFor(lv);
-    if (g) GS[g.id] = newState();
+    // 同一個狀態物件就地重設（其他地方保留了參照，例如 1-1 的 g）；學生按過「跳過教學」就尊重，不再自動重播（仍可從教學回顧重看）
+    if (g && GS[g.id].status !== "skipped") Object.assign(GS[g.id], newState());
     for (const def of TUTORIALS) if (def.levels && def.levels.length === 1 && def.levels[0] === lv && /open|rules/.test(def.id)) mem.seen.delete(def.id);
     log("replay", lv);
     emit("levelEnter", { id: lv, via: "restart" });
