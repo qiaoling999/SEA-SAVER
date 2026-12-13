@@ -1,0 +1,171 @@
+{
+ "說明": "舊版 2-4 地圖（階段 3.3 之前）在每回合最多 5 張時的過關路徑。2-4 改成方案 C 後不再適用，只作歷史紀錄。",
+ "2-4": [
+  {
+   "run": [
+    "forward",
+    "pickup",
+    "forward"
+   ],
+   "expect": {
+    "ship": "D6:up",
+    "wastes": [
+     "A4",
+     "E6",
+     "H5",
+     "C5",
+     "G3",
+     "B3"
+    ],
+    "completed": false,
+    "statuses": [
+     "ok",
+     "ok",
+     "ok"
+    ]
+   }
+  },
+  {
+   "run": [
+    "pickup",
+    "forward",
+    "forward",
+    "turnRight",
+    "backward"
+   ],
+   "expect": {
+    "ship": "C3:right",
+    "wastes": [
+     "A3",
+     "H4",
+     "C4",
+     "G2",
+     "B2"
+    ],
+    "completed": false,
+    "statuses": [
+     "ok",
+     "ok",
+     "ok",
+     "ok",
+     "ok"
+    ]
+   }
+  },
+  {
+   "run": [
+    "pickup",
+    "turnLeft",
+    "forward"
+   ],
+   "expect": {
+    "ship": "D2:up",
+    "wastes": [
+     "B3",
+     "A4",
+     "H2",
+     "C2"
+    ],
+    "completed": false,
+    "statuses": [
+     "ok",
+     "ok",
+     "ok"
+    ]
+   }
+  },
+  {
+   "run": [
+    "forward",
+    "turnLeft",
+    "backward"
+   ],
+   "expect": {
+    "ship": "F1:left",
+    "wastes": [
+     "C3",
+     "B4",
+     "A2",
+     "D2"
+    ],
+    "completed": false,
+    "statuses": [
+     "ok",
+     "ok",
+     "ok"
+    ]
+   }
+  },
+  {
+   "run": [
+    "turnRight",
+    "unload",
+    "turnRight",
+    "backward",
+    "backward"
+   ],
+   "expect": {
+    "ship": "D1:right",
+    "wastes": [
+     "C2",
+     "B3",
+     "A1",
+     "D2"
+    ],
+    "completed": false,
+    "statuses": [
+     "ok",
+     "ok",
+     "ok",
+     "ok",
+     "ok"
+    ]
+   }
+  },
+  {
+   "run": [
+    "backward",
+    "pickup",
+    "forward"
+   ],
+   "expect": {
+    "ship": "D1:right",
+    "wastes": [
+     "B4",
+     "A2",
+     "D2"
+    ],
+    "completed": false,
+    "statuses": [
+     "ok",
+     "ok",
+     "ok"
+    ]
+   }
+  },
+  {
+   "run": [
+    "pickup",
+    "forward",
+    "forward",
+    "turnLeft",
+    "unload"
+   ],
+   "expect": {
+    "ship": "E1:up",
+    "wastes": [
+     "A4",
+     "H2"
+    ],
+    "completed": true,
+    "statuses": [
+     "ok",
+     "ok",
+     "ok",
+     "ok",
+     "ok"
+    ]
+   }
+  }
+ ]
+}

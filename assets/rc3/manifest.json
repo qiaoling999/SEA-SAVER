@@ -1,0 +1,182 @@
+[
+  {
+    "path": "loading/background.webp",
+    "source": "a_vibrant_colorful_high_detail_cartoon_painting.png",
+    "size": [
+      1648,
+      927
+    ],
+    "alpha": false,
+    "notes": "保留原始比例；contain，不裁切"
+  },
+  {
+    "path": "info/02_current.webp",
+    "source": "a_vibrant_colorful_cartoon_illustration_of_the_oc.png",
+    "size": [
+      1648,
+      927
+    ],
+    "alpha": false,
+    "notes": "保留原始比例；contain，不裁切"
+  },
+  {
+    "path": "info/03_cluster.webp",
+    "source": "a_vibrant_cartoon_style_ocean_scene_in_the_same_co.png",
+    "size": [
+      1648,
+      927
+    ],
+    "alpha": false,
+    "notes": "保留原始比例；contain，不裁切"
+  },
+  {
+    "path": "info/04_wind.webp",
+    "source": "a_vibrant_cartoon_illustration_of_a_windy_ocean_sc.png",
+    "size": [
+      1648,
+      927
+    ],
+    "alpha": false,
+    "notes": "保留原始比例；contain，不裁切"
+  },
+  {
+    "path": "info/05_fog.webp",
+    "source": "霧海中的翠綠礁島_veliler.png",
+    "size": [
+      1448,
+      1086
+    ],
+    "alpha": false,
+    "notes": "保留原始比例；contain，不裁切"
+  },
+  {
+    "path": "info/06_entangle.webp",
+    "source": "a_vibrant_colorful_cartoon_underwater_ocean_scene.png",
+    "size": [
+      1648,
+      927
+    ],
+    "alpha": false,
+    "notes": "保留原始比例；contain，不裁切"
+  },
+  {
+    "path": "ui/header.webp",
+    "source": "a_wide_horizontal_cartoon_game_ui_banner_bright.png",
+    "size": [
+      1600,
+      239
+    ],
+    "alpha": true,
+    "notes": "橫幅去除外側白底；文字由 HTML 疊加"
+  },
+  {
+    "path": "practice/board_4x4.webp",
+    "source": "璀璨湛藍海水方格板.png",
+    "size": [
+      1024,
+      1018
+    ],
+    "alpha": true,
+    "notes": "4×4 固定練習棋盤；格線已畫入，不重疊繪製"
+  },
+  {
+    "path": "cards/SEA_SAVER_unload_RC2.webp",
+    "source": "SEA_SAVER_unload_RC2.webp",
+    "size": [
+      400,
+      460
+    ],
+    "alpha": true,
+    "notes": "左橙垃圾、右綠回收；直接複製"
+  },
+  {
+    "path": "loading/turtle.webp",
+    "source": "a_clean_game_asset_sheet_in_the_same_colorful_han.png",
+    "size": [
+      242,
+      214
+    ],
+    "alpha": true,
+    "notes": "獨立海龜貼圖，向右游動可水平翻轉"
+  },
+  {
+    "path": "effects/current_east.webp",
+    "source": "a_clean_sticker_style_digital_illustration_assets.png",
+    "size": [
+      364,
+      190
+    ],
+    "alpha": true,
+    "notes": "貼圖裁切、邊緣白底去除；方向動畫由程式控制"
+  },
+  {
+    "path": "effects/current_west.webp",
+    "source": "a_clean_sticker_style_digital_illustration_assets.png",
+    "size": [
+      349,
+      158
+    ],
+    "alpha": true,
+    "notes": "貼圖裁切、邊緣白底去除；方向動畫由程式控制"
+  },
+  {
+    "path": "effects/current_north.webp",
+    "source": "a_clean_sticker_style_digital_illustration_assets.png",
+    "size": [
+      231,
+      207
+    ],
+    "alpha": true,
+    "notes": "貼圖裁切、邊緣白底去除；方向動畫由程式控制"
+  },
+  {
+    "path": "effects/current_south.webp",
+    "source": "a_clean_sticker_style_digital_illustration_assets.png",
+    "size": [
+      224,
+      189
+    ],
+    "alpha": true,
+    "notes": "貼圖裁切、邊緣白底去除；方向動畫由程式控制"
+  },
+  {
+    "path": "effects/wind_weak.webp",
+    "source": "a_clean_sticker_style_digital_illustration_assets.png",
+    "size": [
+      438,
+      122
+    ],
+    "alpha": true,
+    "notes": "貼圖裁切、邊緣白底去除；方向動畫由程式控制"
+  },
+  {
+    "path": "effects/wind_strong.webp",
+    "source": "a_clean_sticker_style_digital_illustration_assets.png",
+    "size": [
+      500,
+      195
+    ],
+    "alpha": true,
+    "notes": "貼圖裁切、邊緣白底去除；方向動畫由程式控制"
+  },
+  {
+    "path": "effects/ripple.webp",
+    "source": "a_clean_sticker_style_digital_illustration_assets.png",
+    "size": [
+      344,
+      112
+    ],
+    "alpha": true,
+    "notes": "貼圖裁切、邊緣白底去除；方向動畫由程式控制"
+  },
+  {
+    "path": "effects/splash.webp",
+    "source": "a_clean_sticker_style_digital_illustration_assets.png",
+    "size": [
+      293,
+      188
+    ],
+    "alpha": true,
+    "notes": "貼圖裁切、邊緣白底去除；方向動畫由程式控制"
+  }
+]

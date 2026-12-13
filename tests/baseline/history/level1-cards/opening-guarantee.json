@@ -1,0 +1,11 @@
+{
+ "name": "opening-guarantee",
+ "level": "1-1",
+ "seed": 9,
+ "turns": [],
+ "deal": {
+  "n": 300,
+  "bad": 0
+ },
+ "errors": []
+}

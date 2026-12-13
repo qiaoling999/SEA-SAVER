@@ -1,0 +1,2547 @@
+:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}
+/* SEA SAVER：關卡解鎖與教師入口 */
+#level-select option:disabled{color:#8b9aa8}
+.unlock-msg{margin:-4px 0 12px;padding:7px 10px;border-radius:10px;background:#e6f6ef;border:1px solid #9ad6bd;color:#1f6e5c;font-weight:700}
+.teacher-error{margin:0 0 10px!important;color:#b3261e;font-weight:700;font-size:13px}
+
+
+/* ===== 海洋底圖試套版：只替換 8x8 海面底圖，不改玩法 ===== */
+.mapcard .board{position:relative;isolation:isolate;}
+.mapcard .board::before{
+  content:"";position:absolute;left:25px;right:0;top:0;bottom:0;
+  background-image:var(--level-bg, url("../assets/map/ocean_board.webp"));
+  background-size:100% 100%;background-repeat:no-repeat;background-position:center;
+  border-radius:8px;z-index:0;pointer-events:none;
+}
+.mapcard .board .ax,.mapcard .board .cell{position:relative;z-index:1;}
+.mapcard .board .cell:not(.dock){background:transparent!important;box-shadow:none!important;}
+.mapcard .board .cell:not(.dock)::before{z-index:3;}
+.mapcard .board.has-current .cell::after{z-index:2;}
+/* 讓港口區仍維持遊戲規則的可辨識性 */
+.mapcard .board .dock{opacity:.95;}
+
+/* ===== split from original SEA SAVER HTML ===== */
+
+/* ===== SEA SAVER：底圖對位＋互動微放大修正版 ===== */
+/* 背景圖本身已含 8×8 格線，因此把 HTML 棋盤的格距歸零，讓物件中心與底圖格子精準對齊。 */
+#game-screen .board{
+  gap:0 !important;
+  padding:5px !important;
+  overflow:visible;
+}
+#game-screen .board::before{
+  left:27px !important;  /* 5px padding + 22px 列號欄 */
+  right:5px !important;
+  top:5px !important;
+  bottom:5px !important;
+  border-radius:8px;
+}
+/* A～H 與棋盤實際欄位同步，不再受原本 3px gap 影響。 */
+#game-screen .board-cols{
+  gap:0 !important;
+  padding-inline:5px;
+}
+/* 新底圖已經有海岸氣氛，移除舊版上方沙灘／棧橋，避免兩套場景疊在一起。 */
+#game-screen .shore{display:none !important;}
+
+/* 滑鼠互動：船、海廢、礁石靠近時輕微放大。
+   使用 CSS scale 屬性，不覆蓋 RUN／洋流動畫使用的 transform。 */
+#game-screen .cell > svg{
+  transform-origin:center;
+  transition:scale .18s ease, filter .18s ease;
+  will-change:scale;
+}
+#game-screen .cell:hover > svg{
+  scale:1.14;
+  filter:drop-shadow(0 4px 5px rgba(3,54,78,.28));
+}
+#game-screen .cell:hover{z-index:5;}
+#game-screen .dock .tag{transition:transform .18s ease, box-shadow .18s ease;}
+#game-screen .dock:hover .tag{
+  transform:translate(-50%,-50%) scale(1.06);
+  box-shadow:0 3px 8px rgba(45,83,105,.2);
+}
+@media (prefers-reduced-motion:reduce){
+  #game-screen .cell > svg,#game-screen .dock .tag{transition:none;}
+}
+
+/* 圖例改成可自然換行的資訊列，避免窄螢幕被膠囊形外框撐到跑版。 */
+#game-screen .legend{
+  width:fit-content;
+  max-width:100%;
+  margin:12px auto 0;
+  border-radius:16px !important;
+  padding:7px 12px !important;
+  row-gap:7px;
+  overflow:visible;
+}
+#game-screen .legend > span{white-space:nowrap;}
+@media (max-width:600px){
+  #game-screen .legend{width:100%;justify-content:flex-start;}
+}
+
+/* ===== split from original SEA SAVER HTML ===== */
+
+/* ===== SEA SAVER：座標視覺微調 =====
+   只調整座標與港口標籤的視覺位置，不改 8×8 棋盤尺寸與任何遊戲座標。 */
+/* 左側 1～8 往外移：保留原本 22px 座標欄，因此不會讓底圖或物件重新跑版。 */
+#game-screen .board > .ax{
+  transform:translateX(-9px);
+  color:rgba(46,90,113,.62) !important;
+  font-size:12px;
+  pointer-events:none;
+}
+/* 上方 A～H 稍微往上，並降低視覺重量。 */
+#game-screen .board-cols .ax{
+  transform:translateY(-4px);
+  color:rgba(46,90,113,.62) !important;
+  font-size:12px;
+  pointer-events:none;
+}
+/* 教師模式也維持輔助資訊的淡色，不再變成過深的主視覺。 */
+body[data-mode="teacher"] #game-screen .board > .ax,
+body[data-mode="teacher"] #game-screen .board-cols .ax{
+  color:rgba(46,90,113,.68) !important;
+}
+/* A／B 港口標籤稍微往下收，和上方座標拉開距離。 */
+#game-screen .dock .tag{
+  top:58% !important;
+}
+@media (max-width:600px){
+  #game-screen .board > .ax{transform:translateX(-6px);font-size:11px;}
+  #game-screen .board-cols .ax{transform:translateY(-3px);font-size:11px;}
+}
+
+/* ===== split from original SEA SAVER HTML ===== */
+
+/* ===== SEA SAVER：棋盤座標結構重建 =====
+   座標不再佔用 8×8 棋盤本體的 grid 欄／列，因此棋盤、底圖與外框會真正同心。 */
+#game-screen .board-stage{
+  position:relative;
+  width:100%;
+  max-width:600px;
+  margin:0 auto;
+}
+#game-screen .board{
+  width:100% !important;
+  max-width:none !important;
+  margin:0 !important;
+  padding:0 !important;
+  display:grid !important;
+  grid-template-columns:repeat(8,minmax(0,1fr)) !important;
+  gap:0 !important;
+  border-radius:14px;
+  overflow:hidden;
+}
+/* 舊的列號元素仍由 JS 產生，但完全退出棋盤排版。 */
+#game-screen .board > .ax{display:none !important;}
+/* 海面底圖現在精準覆蓋 8×8 本體，不再預留 22px 列號欄。 */
+#game-screen .board::before{
+  left:0 !important;
+  right:0 !important;
+  top:0 !important;
+  bottom:0 !important;
+  border-radius:12px !important;
+}
+/* 上方 A～H 只對齊 8 欄，不再保留左側空白格。 */
+#game-screen .board-cols{
+  width:100% !important;
+  max-width:600px !important;
+  margin:0 auto 7px !important;
+  padding:0 !important;
+  display:grid !important;
+  grid-template-columns:repeat(8,minmax(0,1fr)) !important;
+  gap:0 !important;
+  height:18px !important;
+}
+#game-screen .board-cols > span:first-child{display:none !important;}
+#game-screen .board-cols .ax{
+  transform:none !important;
+  display:grid;
+  place-items:center;
+  font-size:12px;
+  color:rgba(46,90,113,.50) !important;
+}
+/* 1～8 放到棋盤外側獨立座標軸，不再推動棋盤本體。 */
+#game-screen .board-rows{
+  position:absolute;
+  right:calc(100% + 9px);
+  top:0;
+  width:20px;
+  height:100%;
+  display:grid;
+  grid-template-rows:repeat(8,minmax(0,1fr));
+  pointer-events:none;
+  z-index:8;
+}
+#game-screen .board-rows .ax{
+  display:grid;
+  place-items:center;
+  font-family:var(--f-num);
+  font-weight:600;
+  font-size:12px;
+  color:rgba(46,90,113,.50) !important;
+}
+/* A/B 標籤置於各自格子的上方中央，但不再用偏移補償舊座標欄。 */
+#game-screen .dock .tag{top:50% !important;}
+@media (min-width:861px){
+  body[data-theme="current"] #game-screen .board-stage{max-width:clamp(320px,calc(100vh - 470px),600px)}
+  #game-screen .board-stage{max-width:clamp(340px,calc(100vh - 400px),600px)}
+  body[data-theme="current"] #game-screen .board-cols{max-width:clamp(320px,calc(100vh - 470px),600px) !important}
+  #game-screen .board-cols{max-width:clamp(340px,calc(100vh - 400px),600px) !important}
+}
+@media (max-width:600px){
+  #game-screen .board-rows{right:calc(100% + 5px);width:16px;}
+  #game-screen .board-rows .ax,#game-screen .board-cols .ax{font-size:11px;}
+}
+
+/* ===== split from original SEA SAVER HTML ===== */
+
+/* 版面：左側海圖 + 右側任務面板，下方橫跨程式編排列。單一淺色海洋主題（刻意不做深色版）。 */
+:root{
+  color-scheme: light;
+  --sea:#d6eef8; --sea-2:#c3e4f3; --grid:#9fcfe6; --ink:#17324d; --ink-soft:#4d6a82;
+  --sand:#f2dfb0; --sand-2:#e6cb8a; --wood:#b37a47; --wood-2:#8f5a2f;
+  --paper:#fffdf7; --panel:#f4f9fc; --line:#cfe1ec;
+  --sun:#ffb02e; --sun-ink:#5a3700; --reef:#7d7a73; --bottle:#5fc3a8;
+  --f-display:"Huninn","Noto Sans TC",system-ui,sans-serif;
+  --f-body:"Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif;
+  --f-num:"Fredoka","Huninn",system-ui,sans-serif;
+  --r:12px;
+}
+*{box-sizing:border-box}
+body{background:#eaf4f9;color:var(--ink);font-family:var(--f-body);font-size:15px;line-height:1.5}
+.wrap{max-width:1180px;margin:0 auto;padding-inline:16px;padding-block:16px 28px;display:grid;gap:14px}
+
+/* 頂部 */
+.top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px}
+.brand{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.brand h1{font-family:var(--f-display);font-weight:400;font-size:clamp(22px,3vw,30px);margin:0;letter-spacing:.02em;text-wrap:balance}
+.lv{font-family:var(--f-num);font-weight:600;background:var(--ink);color:#fff;border-radius:999px;padding:2px 12px;font-size:14px}
+select.lv{font:inherit;font-family:var(--f-num);font-weight:600;border:0;padding:3px 26px 3px 12px;cursor:pointer;appearance:none;-webkit-appearance:none;
+  background:var(--ink) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23fff' stroke-width='1.6'/%3E%3C/svg%3E") no-repeat right 9px center/10px 6px}
+select.lv:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+.mode{display:inline-flex;background:#fff;border:2px solid var(--line);border-radius:999px;padding:3px}
+.mode button{font:inherit;font-weight:700;border:0;background:transparent;color:var(--ink-soft);padding:6px 16px;border-radius:999px;cursor:pointer}
+.mode button[aria-pressed="true"]{background:var(--ink);color:#fff}
+.top-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.more{position:relative}
+.more-btn{font:inherit;font-weight:700;display:inline-flex;align-items:center;gap:6px;background:#fff;color:var(--ink);border:2px solid var(--line);border-radius:999px;padding:6px 14px;cursor:pointer}
+.more-btn svg{width:18px;height:18px}
+.more-btn:focus-visible,.more-menu button:focus-visible,.dlg button:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+.more-menu{position:absolute;right:0;top:calc(100% + 6px);z-index:40;background:var(--paper);border:2px solid var(--ink);border-radius:12px;box-shadow:0 4px 0 var(--ink);padding:6px;min-width:180px}
+.more-menu button{font:inherit;font-weight:700;width:100%;text-align:left;background:transparent;border:0;border-radius:8px;padding:8px 10px;color:var(--ink);cursor:pointer}
+.more-menu button:hover:not(:disabled){background:var(--panel)}
+.more-menu button:disabled{opacity:.45;cursor:not-allowed}
+.more-menu small{display:block;font-weight:400;font-size:11px;color:var(--ink-soft)}
+.dlg-back{position:fixed;inset:0;z-index:60;background:rgba(23,50,77,.45);display:grid;place-items:center;padding:16px}
+.dlg{background:var(--paper);color:var(--ink);border:3px solid var(--ink);border-radius:16px;box-shadow:0 5px 0 var(--ink);padding:18px;max-width:380px;width:100%}
+.dlg h2{font-family:var(--f-display);font-weight:400;font-size:20px;margin:0 0 8px}
+.dlg p{margin:0 0 16px}
+.settle-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:0 0 16px}
+.settle-stats div{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:6px 8px;text-align:center}
+.settle-stats dt{font-size:12px;color:var(--ink-soft)}
+.settle-stats dd{margin:0;font-family:var(--f-num);font-weight:600;font-size:22px;font-variant-numeric:tabular-nums}
+.dlg-actions{display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap}
+.dlg-actions button{font:inherit;font-weight:700;border-radius:12px;padding:8px 18px;cursor:pointer}
+.dlg-cancel{background:#fff;color:var(--ink);border:2px solid var(--ink)}
+.dlg-ok{background:var(--ink);color:#fff;border:2px solid var(--ink);box-shadow:0 3px 0 #0b1a29}
+/* 操作導覽：其他區域變暗，目前區塊保持清楚 */
+.tour{position:fixed;inset:0;z-index:70}
+.tour-block{position:absolute;inset:0}
+.tour-spot{position:fixed;border-radius:16px;box-shadow:0 0 0 3px var(--sun),0 0 0 9999px rgba(23,50,77,.55);pointer-events:none;transition:all .25s ease}
+.tour-pop{position:fixed;width:min(340px,calc(100vw - 24px));background:var(--paper);color:var(--ink);border:3px solid var(--ink);border-radius:16px;box-shadow:0 5px 0 var(--ink);padding:14px 16px;transition:top .25s ease,left .25s ease}
+.tour-step{font-family:var(--f-num);font-size:12px;font-weight:600;color:var(--ink-soft);letter-spacing:.04em}
+.tour-pop h2{font-family:var(--f-display);font-weight:400;font-size:19px;margin:2px 0 6px}
+.tour-pop p{margin:0 0 12px;font-size:14px;line-height:1.6}
+.tour-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.tour-gap{flex:1}
+.tour-actions button{font:inherit;font-weight:700;border-radius:10px;padding:6px 14px;cursor:pointer}
+.tour-skip{background:transparent;border:0;color:var(--ink-soft);text-decoration:underline;padding:6px 4px!important}
+.tour-prev{background:#fff;color:var(--ink);border:2px solid var(--ink)}
+.tour-prev:disabled{opacity:.35;cursor:default}
+.tour-next{background:var(--sun);color:var(--sun-ink);border:2px solid var(--sun-ink);box-shadow:0 3px 0 var(--sun-ink)}
+.tour-actions button:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+@media (prefers-reduced-motion: reduce){.tour-spot,.tour-pop{transition:none}}
+.mode button:focus-visible,.btn:focus-visible,.chip:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+
+/* 主版面 */
+/* 兩欄：左＝地圖＋緊接的程式編排（含 RUN）；右＝任務／手牌／指令／貨艙，次要資訊放下面 */
+.game{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(300px,1fr);grid-template-areas:"main side";gap:14px;align-items:start}
+@media (max-width:860px){.game{grid-template-columns:minmax(0,1fr);grid-template-areas:"main" "side"}}
+.main-col{grid-area:main;display:grid;gap:12px;min-width:0}
+/* 桌機：地圖依視窗高度縮放，讓程式編排區和地圖能同時出現在畫面中 */
+/* 手機：攤平兩欄，依「地圖 → 手牌 → 常駐指令 → 程式＋RUN」排序，其餘資訊往下 */
+@media (max-width:860px){
+  .game > .main-col,.game > .side{display:contents}
+  .mapcard{order:1} .b-hand{order:2} .b-cmd{order:3} .prog{order:4} .b-cargo{order:5}
+  .b-mission{order:6} .b-guide{order:6} .pred-card{order:7} .hint{order:8} .tier3{order:9}
+}
+@media (min-width:861px){body[data-theme="current"] .main-col .board,body[data-theme="current"] .main-col .shore,body[data-theme="current"] .main-col .board-cols{max-width:clamp(320px,calc(100vh - 470px),600px)}}
+@media (min-width:861px){.main-col .board,.main-col .shore,.main-col .board-cols{max-width:clamp(340px,calc(100vh - 400px),600px)}}
+
+/* 海圖 */
+.mapcard{background:var(--paper);border:2px solid var(--line);border-radius:18px;padding:14px;min-width:0}
+.board{display:grid;grid-template-columns:22px repeat(8,minmax(0,1fr));gap:3px;max-width:600px;margin:0 auto}
+/* A～H 欄標示放在最上面（岸邊之上），讓岸邊能直接接到第 1 列的港口格 */
+.board-cols{display:grid;grid-template-columns:22px repeat(8,minmax(0,1fr));gap:3px;max-width:600px;margin:0 auto 2px;height:18px}
+.ax{font-family:var(--f-num);font-weight:600;font-size:13px;color:var(--ink-soft);display:grid;place-items:center;transition:opacity .2s}
+.cell{aspect-ratio:1;max-width:100%;border-radius:6px;position:relative;
+  background:radial-gradient(circle at 30% 25%,rgba(255,255,255,.55) 0 8%,transparent 9%),
+             radial-gradient(circle at 70% 70%,rgba(255,255,255,.35) 0 6%,transparent 7%),var(--sea);
+  box-shadow:inset 0 0 0 1px var(--grid)}
+.cell:nth-child(odd){background-color:var(--sea-2)}
+.cell svg{position:absolute;inset:8%;width:84%;height:84%}
+.coord{position:absolute;left:4px;top:2px;font-family:var(--f-num);font-size:10px;color:var(--ink-soft);opacity:0;transition:opacity .2s;z-index:2}
+.dock{background:repeating-linear-gradient(90deg,var(--wood) 0 22%,var(--wood-2) 22% 25%);box-shadow:inset 0 0 0 2px var(--wood-2)}
+.dock .tag{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:var(--paper);color:var(--ink);font-family:var(--f-display);
+  font-size:clamp(11px,1.6vw,15px);padding:1px 7px;border-radius:6px;white-space:nowrap;border:2px solid var(--wood-2)}
+
+/* 沙灘與港口（在地圖上方，不覆蓋格子；碼頭木棧往下接到 A/B 港口格） */
+.shore{display:grid;grid-template-columns:22px repeat(8,minmax(0,1fr));gap:3px;max-width:600px;margin:0 auto;position:relative}
+.shore::before{content:"";grid-column:2/-1;grid-row:1;height:46px;border-radius:14px 14px 0 0;
+  background:radial-gradient(circle at 12% 40%,var(--sand-2) 0 2px,transparent 3px),radial-gradient(circle at 63% 65%,var(--sand-2) 0 2px,transparent 3px),
+  radial-gradient(circle at 85% 30%,var(--sand-2) 0 2px,transparent 3px),var(--sand);
+  -webkit-mask:radial-gradient(10px 8px at 10px 100%,transparent 98%,#000) -10px 0/20px 100% repeat-x;
+          mask:radial-gradient(10px 8px at 10px 100%,transparent 98%,#000) -10px 0/20px 100% repeat-x}
+.pier{grid-row:1;height:46px;display:flex;justify-content:center;align-items:flex-end;z-index:1}
+.pier span{width:38%;height:30px;background:repeating-linear-gradient(0deg,var(--wood) 0 6px,var(--wood-2) 6px 7px);border-radius:4px 4px 0 0}
+.hut{grid-row:1;grid-column:9;height:46px;display:grid;place-items:center;z-index:1}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;justify-content:center;margin-top:12px;font-size:13px;color:var(--ink-soft)}
+.legend span{display:inline-flex;align-items:center;gap:5px}
+.legend svg{width:20px;height:20px}
+
+/* ===== Level 2：流動洋流（藍綠）配色，只作用在 data-theme="current" ===== */
+body[data-theme="current"] .board{--sea:#bfe5e2; --sea-2:#a9dbd6; --grid:#76c2bb}
+body[data-theme="current"] .brand h1{color:#0e6b66}
+body[data-theme="current"] select.lv{background-color:#0f766e}
+.current-banner{display:flex;justify-content:flex-start;margin:8px 0 0;max-width:none}
+.current-banner span{display:inline-block;padding:4px 14px;border-radius:999px;background:#d7f2ef;border:2px solid #2a9d8f;color:#0e5a55;font-weight:700;font-size:14px;transition:background .2s}
+.current-banner.updating span{background:#2a9d8f;color:#fff}
+.board.has-current .cell::after{content:"";position:absolute;inset:30% 22%;opacity:.14;pointer-events:none;
+  background:no-repeat center/contain url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 20'%3E%3Cpath d='M2 10 H34 M26 3 L35 10 L26 17' fill='none' stroke='%230e6b66' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")}
+.board.has-current[data-flow="left"] .cell::after{transform:scaleX(-1)}
+.board.has-current[data-flow="up"] .cell::after{transform:rotate(-90deg)}
+.board.has-current[data-flow="down"] .cell::after{transform:rotate(90deg)}
+.board.flowing .cell::after{animation:flowArrow .7s ease-in-out;opacity:.45}
+/* Stage 4.5C-2：箭頭的移動方向依本回合方向。獨立的 translate 屬性是畫面座標（不跟著 transform 旋轉），
+   原本固定 -30%→30%（永遠由左往右）；改成依 data-flow 的方向變數。y 用 45%：箭頭框的高度比寬度小，移動距離看起來相近 */
+.board.has-current .cell::after{--fx:1;--fy:0}
+.board.has-current[data-flow="left"] .cell::after{--fx:-1;--fy:0}
+.board.has-current[data-flow="up"] .cell::after{--fx:0;--fy:-1}
+.board.has-current[data-flow="down"] .cell::after{--fx:0;--fy:1}
+@keyframes flowArrow{from{translate:calc(var(--fx) * -30%) calc(var(--fy) * -45%)}to{translate:calc(var(--fx) * 30%) calc(var(--fy) * 45%)}}
+.board.has-current .cell svg{z-index:1}
+.cell svg.w2{inset:auto;width:60%;height:60%}
+.cell svg.w2-0{left:4%;top:10%} .cell svg.w2-1{left:36%;top:30%}
+.cell.cluster{cursor:pointer}
+.fog-mark{position:absolute;inset:18%;display:grid;place-items:center;font-size:clamp(18px,3vw,30px);z-index:2;filter:grayscale(.2);opacity:.9}.fog-mark.fog-0{left:0;right:42%}.fog-mark.fog-1{left:42%;right:0}
+.cell.entangled{box-shadow:inset 0 0 0 2px #6b5bd6,0 0 0 2px rgba(107,91,214,.18)}
+.cell .entangle-tag{position:absolute;right:2px;bottom:2px;z-index:5;font-size:12px;line-height:1;background:#f1eefc;border:1px solid #6b5bd6;border-radius:999px;padding:2px 4px;pointer-events:none}
+.cell svg.entangled-waste{filter:drop-shadow(0 0 2px rgba(75,61,176,.55))}
+/* 預判目標：一圈脈動外框（不遮擋格子內容） */
+.cell.pred-target-cell::before{content:"";position:absolute;inset:-3px;border-radius:9px;border:3px solid var(--sun);pointer-events:none;z-index:3;animation:targetPulse 1.4s ease-in-out infinite}
+@keyframes targetPulse{0%,100%{box-shadow:0 0 0 0 rgba(255,176,46,.55);opacity:1}50%{box-shadow:0 0 0 6px rgba(255,176,46,0);opacity:.75}}
+@media (prefers-reduced-motion: reduce){.cell.pred-target-cell::before{animation:none}}
+/* 第一次預判鎖住 RUN 時的提示 */
+.run-lock{display:block;font-size:12px;font-weight:700;color:var(--sun-ink);background:#fff3c4;border:1px solid var(--sun);border-radius:8px;padding:4px 8px;text-align:center;line-height:1.5}
+.pred-card.inline.lock-glow{animation:lockGlow 1.8s ease-in-out infinite}
+@keyframes lockGlow{0%,100%{box-shadow:0 0 0 0 rgba(255,176,46,.0)}50%{box-shadow:0 0 0 5px rgba(255,176,46,.45)}}
+@media (prefers-reduced-motion: reduce){.pred-card.inline.lock-glow{animation:none;box-shadow:0 0 0 3px rgba(255,176,46,.5)}}
+.pred-card .pred-why{margin:0 0 6px;font-size:14px;font-weight:700}
+.pred-card .pred-why small{display:block;font-weight:400;font-size:12px;color:var(--ink-soft)}
+.rules-list{margin:0;padding-left:1.2em;display:grid;gap:4px;font-size:13px}
+.rules-short{list-style:none;padding-left:0;font-size:14px;gap:6px}
+.rules-short li::before{content:"・"}
+.rules-more{margin-top:8px}
+.rules-more > summary{cursor:pointer;list-style:none;display:inline-block;font-size:13px;font-weight:700;color:var(--ink-soft);padding:2px 0}
+.rules-more > summary::-webkit-details-marker{display:none}
+.rules-more > summary:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+.rules-more-body p{margin:6px 0 0;font-size:13px;line-height:1.5}
+.rules-full{margin-top:10px;padding-top:8px;border-top:1px dashed var(--line);font-size:12px}
+.rules-full .rules-list{margin-top:4px;font-size:12px}
+.flow-tip,.path-label{position:absolute;left:50%;bottom:4px;transform:translateX(-50%);z-index:4;white-space:nowrap;font-size:11px;font-weight:700;padding:1px 6px;border-radius:999px;pointer-events:none}
+.flow-tip{background:#0e5a55;color:#fff}
+.path-label{background:#6b5bd6;color:#fff;bottom:auto;top:2px}
+.cell.path-from{outline:3px dashed #6b5bd6;outline-offset:-4px}
+.cell.path-to{outline:3px solid #6b5bd6;outline-offset:-4px}
+/* Level 2：預判卡在 RUN 上方，維持醒目的黃色 */
+.pred-card.inline{margin-top:10px;padding:10px 12px;border:2px solid var(--sun);background:#fffaf0}
+.pred-card.inline h2{font-size:16px}
+.pred-card .pred-target{font-size:14px;margin:0 0 4px}
+.pred-card .pred-lock{color:var(--sun-ink);font-weight:700;background:#fff3c4;border-radius:8px;padding:2px 8px}
+.pred-card.glow{animation:predGlow .9s ease-out}
+@keyframes predGlow{0%{box-shadow:0 0 0 0 rgba(255,176,46,.9);transform:translateY(4px)}60%{box-shadow:0 0 0 8px rgba(255,176,46,0)}100%{transform:none}}
+@media (prefers-reduced-motion: reduce){.board.flowing .cell::after,.pred-card.glow{animation:none}}
+
+/* 學生／教師模式 */
+body[data-mode="student"] .ax{opacity:.22}
+body[data-mode="teacher"] .ax{opacity:1;color:var(--ink)}
+body[data-mode="teacher"] .coord{opacity:.85}
+.teacher-only{display:none}
+body[data-mode="teacher"] .teacher-only{display:block}
+body[data-mode="teacher"] .student-only{display:none}
+
+/* 右側面板 */
+.side{grid-area:side;display:grid;gap:12px;min-width:0}
+.box{background:var(--paper);border:2px solid var(--line);border-radius:var(--r);padding:12px 14px;min-width:0}
+.box h2{font-family:var(--f-display);font-weight:400;font-size:17px;margin:0 0 8px;display:flex;align-items:center;justify-content:space-between;gap:8px}
+.box h2 small{font-family:var(--f-body);font-size:12px;color:var(--ink-soft);font-weight:500}
+.mission p{margin:0}
+.info{margin:8px 0 0;display:grid;grid-template-columns:auto 1fr;gap:3px 10px;font-size:13px;border-top:1px dashed var(--line);padding-top:8px}
+.info dt{color:var(--ink-soft)} .info dd{margin:0;font-family:var(--f-num),var(--f-body);font-variant-numeric:tabular-nums}
+.predict .q{margin:0 0 6px;font-size:14px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
+.chip{font:inherit;font-family:var(--f-num);font-weight:600;min-width:38px;padding:4px 10px;border-radius:999px;border:2px solid var(--line);background:#fff;color:var(--ink);cursor:pointer}
+.coordin{font:inherit;font-family:var(--f-num);width:80px;padding:4px 8px;border:2px solid var(--line);border-radius:8px;background:#fff;color:var(--ink)}
+
+.cards{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+.card{aspect-ratio:3/4;max-width:100%;background:#fff;border:2px solid var(--ink);border-radius:10px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;
+  box-shadow:0 3px 0 var(--ink);font-weight:700;font-size:13px;text-align:center;padding:4px}
+.card svg{width:60%;height:auto}
+button.card{font:inherit;font-weight:700;font-size:13px;color:var(--ink);cursor:pointer;transition:transform .15s,opacity .15s}
+button.card:hover:not(:disabled){transform:translateY(-2px)}
+button.card:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+.card.used{opacity:.3;box-shadow:none}
+.card.sel{background:#fff3c4;border-color:var(--sun-ink);box-shadow:0 3px 0 var(--sun-ink);transform:translateY(-4px)}
+button.card:disabled{cursor:default}
+.card.drawn{animation:drawIn .28s ease-out}
+@keyframes drawIn{from{transform:translateY(-10px) scale(.85);opacity:0}}
+/* 抽牌堆／棄牌堆（手牌區右上角的小牌堆） */
+.hand-head{display:flex;align-items:flex-start;justify-content:space-between;gap:6px 10px;flex-wrap:wrap;margin-bottom:8px}
+.hand-head h2{margin:0}
+.piles{position:relative;display:flex;gap:12px;font-family:var(--f-body)}
+.pile{display:flex;align-items:center;gap:6px}
+.stack{position:relative;width:24px;height:32px;flex:none}
+.stack i{position:absolute;inset:0;border-radius:4px;border:2px solid var(--ink);
+  background:repeating-linear-gradient(135deg,#2f5f86 0 3px,#4a80ab 3px 6px)}
+.stack i:nth-child(1){transform:translate(4px,-4px)}
+.stack i:nth-child(2){transform:translate(2px,-2px)}
+.stack.empty{border:2px dashed var(--ink-soft);border-radius:4px}
+.tray{border:2px dashed var(--ink-soft);border-radius:5px;background:var(--panel)}
+.tray .top{position:absolute;inset:2px;background:#fff;border:1.5px solid var(--ink);border-radius:3px;transform:rotate(-8deg);display:grid;place-items:center}
+.tray .top svg{width:85%;height:auto}
+.pl{display:flex;flex-direction:column;line-height:1.15}
+.pl b{font-family:var(--f-num);font-weight:600;font-size:18px;font-variant-numeric:tabular-nums;min-width:2ch}
+.pl small{font-size:11px;color:var(--ink-soft)}
+.pl .last{color:var(--ink)}
+.shuffle-toast{position:absolute;right:0;top:calc(100% + 4px);background:var(--ink);color:#fff;font-size:12px;font-weight:700;padding:2px 10px;border-radius:999px;white-space:nowrap;pointer-events:none;z-index:5}
+.fixed{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+body[data-untangle="1"] .fixed{grid-template-columns:repeat(3,minmax(0,1fr))}
+@media(max-width:520px){body[data-untangle="1"] .fixed{grid-template-columns:1fr}}
+.cmd{display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:10px;font-weight:700;border:2px dashed var(--ink-soft);background:var(--panel)}
+.cmd svg{width:28px;height:28px;flex:none}
+button.cmd{font:inherit;font-weight:700;color:var(--ink);text-align:left;width:100%;cursor:pointer}
+button.cmd:hover:not(:disabled){background:#e8f3fa}
+button.cmd:disabled{opacity:.45;cursor:not-allowed}
+button.cmd:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+.slotc{display:grid;place-items:center}
+.slotc svg{width:30px;height:30px}
+.slotc.full{border-style:solid;border-color:#1f6e5c;background:#e6f6ef}
+.cell svg.ghost{opacity:.5}
+.cell.ghost-cell{box-shadow:inset 0 0 0 2px var(--ink-soft);outline:2px dashed var(--ink-soft);outline-offset:-5px}
+.testbar .t-msg{flex-basis:100%;font-size:13px;color:var(--ink);min-height:1.5em}
+.testbar .t-msg.err{color:#b3261e;font-weight:700}
+.cell.target{box-shadow:inset 0 0 0 3px var(--sun-ink),0 0 0 2px var(--sun)}
+.cmd small{display:block;font-weight:400;font-size:11px;color:var(--ink-soft)}
+.cargo{display:flex;align-items:center;gap:10px}
+.slotc{width:42px;height:42px;border:2px dashed var(--ink-soft);border-radius:10px;background:var(--panel)}
+.cargo .n{margin-left:auto;font-family:var(--f-num);font-weight:600;font-size:24px;font-variant-numeric:tabular-nums}
+.hint{background:#fff6dc;border-color:#f3d48a}
+.hint p{margin:0}
+.hint .continue{display:block;margin-top:10px;padding:8px 18px;font-size:15px;background:var(--sun);color:var(--sun-ink);border:2px solid var(--sun-ink);box-shadow:0 3px 0 var(--sun-ink);border-radius:12px}
+.hint .tutorial b{display:block;font-family:var(--f-display);font-weight:400;font-size:15px;margin-bottom:2px}
+#hint-msg:not([hidden]) ~ .tutorial{margin-top:8px;padding-top:8px;border-top:1px dashed #e0b95a}
+.hint{padding:8px 12px}
+.hint h2{font-size:15px;margin-bottom:4px}
+/* 第三層：預設收合 */
+.tier3{display:grid;gap:8px}
+.fold{border:1px solid var(--line);border-radius:var(--r);background:var(--paper)}
+.fold > summary{cursor:pointer;list-style:none;padding:8px 12px;font-size:13px;font-weight:700;color:var(--ink-soft);display:flex;align-items:center;gap:6px}
+.fold > summary::-webkit-details-marker{display:none}
+.fold > summary::before{content:"▸";transition:transform .15s}
+.fold[open] > summary::before{transform:rotate(90deg)}
+.fold > summary:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+.fold-body{padding:0 12px 10px}
+/* 海廢分類情報：像一本小工具書 */
+.guide{border:2px solid var(--line);border-radius:var(--r);background:var(--paper)}
+.guide > summary{cursor:pointer;list-style:none;padding:9px 14px;font-family:var(--f-display);font-size:16px;display:flex;align-items:center;gap:8px}
+.guide > summary::-webkit-details-marker{display:none}
+.guide > summary::after{content:"▸";margin-left:auto;color:var(--ink-soft);transition:transform .15s}
+.guide[open] > summary::after{transform:rotate(90deg)}
+.guide summary:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+.guide-body{padding:8px 14px 10px;display:grid;gap:4px;border-top:1px dashed var(--line)}
+.guide-row{display:grid;grid-template-columns:24px minmax(0,1fr) auto;gap:8px;align-items:center;font-size:13px}
+.guide-row svg{width:22px;height:22px}
+.guide-row .z{font-size:12px;font-weight:700;padding:1px 8px;border-radius:999px;white-space:nowrap}
+.guide-row .z.A{background:#e6f6ef;color:#1f6e5c} .guide-row .z.B{background:#f7ece0;color:#8a4b14}
+.guide-sub{border:1px dashed var(--line);border-radius:10px}
+.guide-sub > summary{cursor:pointer;list-style:none;padding:5px 8px;font-size:13px;display:grid;grid-template-columns:24px minmax(0,1fr) auto;gap:8px;align-items:center}
+.guide-sub > summary::-webkit-details-marker{display:none}
+.guide-sub > summary svg{width:22px;height:22px}
+.guide-sub > summary .ghint{font-size:12px;color:var(--ink-soft)}
+.guide-sub > summary .ghint::before{content:"▸ "}
+.guide-sub[open] > summary .ghint::before{content:"▾ "}
+.guide-sub .guide-row{padding:2px 8px 4px 20px}
+.mission .t-detail{margin-top:8px}
+.mission .t-detail .info{margin-top:0;border-top:0;padding-top:0}
+.hint.is-error{background:#ffe3dd;border-color:#ef8a73}
+.hint.is-error h2{color:#b3261e}
+.hint.is-ok{background:#e6f6ef;border-color:#9ad6bd}
+/* 開發測試工具：只在教師模式或 #dev 時出現，預設收合 */
+.devtools{display:none}
+body[data-mode="teacher"] .devtools,body[data-dev="1"] .devtools{display:block}
+.devtools summary{display:inline-flex;align-items:center;gap:6px;cursor:pointer;font-size:12px;font-weight:700;color:var(--ink-soft);
+  border:2px dashed var(--line);border-radius:999px;padding:3px 12px;list-style:none;user-select:none}
+.devtools summary::-webkit-details-marker{display:none}
+.devtools summary::before{content:"▸";transition:transform .15s}
+.devtools[open] summary::before{transform:rotate(90deg)}
+.devtools summary:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+.testbar .t-note{flex-basis:100%;font-size:12px;color:#8a5a00;background:#fff6dc;border-radius:6px;padding:2px 8px}
+.testbar{margin-top:8px;border:2px dashed var(--line);border-radius:12px;padding:8px 10px;display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center;font-size:13px}
+.testbar .t-label{font-weight:700;color:var(--ink-soft)}
+.testbar button{font:inherit;font-weight:700;padding:4px 10px;border-radius:8px;border:2px solid var(--ink);background:#fff;color:var(--ink);cursor:pointer}
+.testbar button:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+.testbar .t-state{margin-left:auto;font-family:var(--f-num),var(--f-body);font-variant-numeric:tabular-nums}
+.testbar .t-keys{flex-basis:100%;color:var(--ink-soft);font-size:12px}
+
+/* 下方：程式編排 */
+.prog{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:stretch;background:var(--paper);border:2px solid var(--line);border-radius:18px;padding:12px 14px}
+@media (max-width:600px){.prog{grid-template-columns:minmax(0,1fr)}}
+.prog h2{font-family:var(--f-display);font-weight:400;font-size:17px;margin:0 0 8px;display:flex;gap:8px;align-items:center}
+/* 回合徽章：回合是重要資源 */
+.prog-head{display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;gap:4px 12px}
+.prog-head h2{margin-bottom:6px}
+.turn-wrap{display:flex;flex-direction:column;align-items:flex-end;gap:2px}
+.turn-badge{display:inline-flex;align-items:center;gap:4px;padding:3px 12px;border-radius:999px;background:#fff6dc;border:2px solid var(--sun);color:var(--sun-ink);font-weight:700;font-size:14px;white-space:nowrap}
+.turn-badge b{font-family:var(--f-num);font-weight:600;font-size:18px;line-height:1;font-variant-numeric:tabular-nums;min-width:1ch;text-align:center}
+.turn-badge.pop{animation:turnPop .42s ease-out}
+@keyframes turnPop{0%{transform:scale(1)}35%{transform:scale(1.16);background:#ffe3a3}100%{transform:scale(1)}}
+@media (prefers-reduced-motion: reduce){.turn-badge.pop{animation:none}}
+.turn-tip{font-size:11px;color:var(--ink-soft)}
+@media (max-width:600px){.turn-wrap{align-items:flex-start}}
+.run-cost{text-align:center;font-size:12px;color:var(--ink-soft);font-weight:700}
+.demo{font-family:var(--f-body);font-size:11px;background:var(--panel);border:1px solid var(--line);color:var(--ink-soft);border-radius:999px;padding:0 8px}
+.track{display:flex;flex-wrap:nowrap;align-items:center;gap:4px;overflow-x:auto;padding:10px 10px 6px 2px;scroll-snap-type:x proximity}
+.seq-arrow{flex:none;font-family:var(--f-num);font-weight:600;font-size:18px;color:var(--ink)}
+.seq-arrow.dim{color:var(--grid)}
+/* 迴圈：紫色框把被包住的卡圈起來，左側是迴圈標頭 */
+.loop-block{flex:none;display:flex;align-items:stretch;gap:6px;padding:6px;border:3px solid #6b5bd6;border-radius:14px;background:#f1eefc;position:relative}
+.loop-block.open{border-style:dashed}
+.loop-block.done{opacity:.6}
+.loop-block.failed{border-color:#b3261e;background:#ffe3dd}
+.loop-head{font:inherit;flex:0 0 64px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;border:0;border-radius:10px;
+  background:#6b5bd6;color:#fff;font-weight:700;font-size:12px;cursor:pointer;position:relative;padding:4px}
+.loop-head:disabled{cursor:default}
+.loop-head svg{width:28px;height:28px}
+.loop-head .no{position:absolute;top:2px;left:5px;font-family:var(--f-num);font-size:11px;color:#fff}
+.loop-head small{font-size:11px;font-weight:500;background:#fff;color:#4b3db0;border-radius:999px;padding:0 6px}
+.loop-head.active{box-shadow:0 0 0 3px var(--sun)}
+.loop-head:focus-visible,.loop-close:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+.loop-body{display:flex;align-items:center;gap:4px}
+.loop-body .pslot{flex-basis:62px;height:76px;scroll-snap-align:none}
+.loop-block{scroll-snap-align:start}
+.loop-hole{flex:0 0 62px;height:76px;border:2px dashed #6b5bd6;border-radius:10px;display:grid;place-items:center;text-align:center;font-size:11px;font-weight:700;color:#4b3db0;padding:4px}
+.loop-close{font:inherit;align-self:center;font-size:12px;font-weight:700;border:2px solid #6b5bd6;color:#4b3db0;background:#fff;border-radius:8px;padding:4px 8px;cursor:pointer;white-space:nowrap}
+.cell.pred-cell{box-shadow:inset 0 0 0 3px #6b5bd6;outline:2px dashed #6b5bd6;outline-offset:-6px}
+.board.picking .cell{cursor:crosshair}
+.pslot{flex:0 0 70px;scroll-snap-align:start;height:86px;border:2px dashed var(--grid);border-radius:10px;background:var(--panel);position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:12px;font-weight:700}
+.pslot .no{position:absolute;top:2px;left:6px;font-family:var(--f-num);font-size:11px;color:var(--ink-soft);font-weight:500}
+.pslot.filled{border:2px solid var(--ink);background:#fff;box-shadow:0 2px 0 var(--ink)}
+.pslot svg{width:30px;height:30px}
+button.pslot{font:inherit;font-weight:700;font-size:12px;color:var(--ink);cursor:pointer}
+button.pslot:disabled{cursor:default}
+.pslot.active{background:#fff3c4;border-color:var(--sun-ink);box-shadow:0 3px 0 var(--sun-ink);transform:translateY(-4px)}
+.pslot.done{opacity:.55}
+.pslot.failed{background:#ffe3dd;border:2px solid #b3261e;box-shadow:0 2px 0 #b3261e}
+.pslot.cmdslot{border-style:dashed;border-color:var(--ink-soft);background:var(--panel);box-shadow:none}
+.pslot.cmdslot.active{border-style:solid;border-color:var(--sun-ink);background:#fff3c4;box-shadow:0 3px 0 var(--sun-ink)}
+.pslot.warn{background:#fff;border:2px dashed #b3261e;box-shadow:none}
+.pslot .badge{position:absolute;top:-8px;right:-8px;width:20px;height:20px;border-radius:50%;display:grid;place-items:center;
+  font-family:var(--f-num);font-size:13px;font-weight:600;color:#fff;background:#b3261e;border:2px solid var(--paper)}
+.pslot .why{font-size:10px;font-weight:500;color:#b3261e;line-height:1.2;text-align:center;padding:0 3px;max-height:2.4em;overflow:hidden}
+/* 預測 */
+.pred-card{padding:8px 12px;border-width:1px;background:var(--panel)}
+.pred-card h2{font-size:14px;margin-bottom:4px}
+.pred-card .q{margin:0 0 6px;font-size:13px}
+.pred-opts{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.pred-opts button{font:inherit;font-family:var(--f-num);font-weight:600;font-size:16px;width:34px;height:30px;border-radius:8px;border:1px solid var(--ink-soft);background:#fff;color:var(--ink);cursor:pointer}
+.pred-opts button:hover:not(:disabled){background:#fff3c4}
+.pred-opts button.wide{width:auto;padding:0 10px;font-family:var(--f-body);font-size:13px;font-weight:700}
+.pred-opts button.sel{background:#fff3c4;border-color:var(--sun-ink)}
+.pred-opts .skip{width:auto;padding:0 10px;font-family:var(--f-body);font-size:12px;font-weight:500;color:var(--ink-soft);border-style:dashed}
+.pred-opts button:focus-visible,.pred-link:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+.pred-opts button:disabled{opacity:.45;cursor:not-allowed}
+.pred-note{font-size:13px;margin:0;display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center}
+.pred-note .arr{font-family:var(--f-num);font-weight:600}
+.pred-link{font:inherit;font-size:12px;background:none;border:0;color:var(--ink-soft);text-decoration:underline;cursor:pointer;padding:0}
+.pred-log{margin:6px 0 0;padding:6px 0 0;border-top:1px dashed var(--line);list-style:none;gap:2px;font-size:12px;color:var(--ink-soft)}
+body[data-mode="teacher"] .pred-log{display:grid}
+.pred-log b{color:var(--ink);font-weight:600}
+.muted{color:var(--ink-soft);font-size:13px;margin:0}
+/* 歷史紀錄 */
+.hist{display:grid;gap:6px}
+.hist details{border:2px solid var(--line);border-radius:10px;background:#fff}
+.hist summary{cursor:pointer;padding:6px 10px;font-size:13px;font-weight:700;display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center}
+.hist summary:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+.hist .tag{font-weight:500;font-size:12px;color:var(--ink-soft)}
+.hist .tag.bad{color:#b3261e;font-weight:700}
+.hist ol{list-style:none;margin:0;padding:0 10px 8px;display:grid;gap:4px}
+.hist li{display:grid;grid-template-columns:20px minmax(0,1fr);gap:2px 6px;font-size:13px;align-items:start}
+.hist .ic{width:20px;height:20px;border-radius:50%;display:grid;place-items:center;font-family:var(--f-num);font-size:12px;font-weight:600;color:#fff}
+.hist .ok .ic{background:#2e8b6b} .hist .warn .ic,.hist .fatal .ic{background:#b3261e} .hist .skipped .ic{background:#b9c7d2}
+.hist .skipped{color:var(--ink-soft)}
+.hist .det{grid-column:2;font-size:12px;color:var(--ink-soft)}
+.hist .warn .det .why,.hist .fatal .det .why{color:#b3261e}
+.t-only{display:none}
+body[data-mode="teacher"] .t-only{display:inline}
+.pslot.skipped{opacity:.35;text-decoration:line-through}
+.btn:disabled{opacity:.45;cursor:not-allowed;box-shadow:none}
+.btn.cancel{background:transparent;border:2px dashed var(--ink-soft);color:var(--ink-soft);font-size:13px;padding:6px 12px}
+.testbar button:disabled{opacity:.4;cursor:not-allowed}
+@media (prefers-reduced-motion: reduce){.card.drawn{animation:none}}
+.prog h2 small{font-family:var(--f-body);font-size:12px;color:var(--ink-soft)}
+.actions{display:flex;flex-direction:column;gap:8px;justify-content:center;min-width:150px}
+@media (max-width:600px){.actions{flex-direction:row;flex-wrap:wrap}.run-cost{flex-basis:100%}}
+.btn{font:inherit;font-weight:700;border-radius:14px;cursor:pointer;padding:10px 18px;flex:1}
+.hand-actions{display:flex;gap:8px;justify-content:flex-end;margin-top:10px}
+.hand-actions .btn{flex:0 0 auto;padding:6px 16px;font-size:14px;border-radius:10px}
+.run{font-family:var(--f-num);font-size:26px;letter-spacing:.06em;background:var(--sun);color:var(--sun-ink);border:3px solid var(--sun-ink);box-shadow:0 4px 0 var(--sun-ink)}
+.swap{background:#fff;color:var(--ink);border:2px solid var(--ink);box-shadow:0 3px 0 var(--ink)}
+
+
+/* ===== SEA SAVER 外層遊戲流程：首頁 / 關卡選擇 / 遊戲 ===== */
+.front-screen{min-height:100vh;width:100%;display:grid;place-items:center;background:#071e38;color:#fff;position:relative;overflow:auto}
+.front-screen[hidden]{display:none!important}
+#game-screen[hidden]{display:none!important}
+/* 遊戲內原本的下拉選單保留給程式使用，但不再當作學生主要選關介面 */
+#level-select{display:none}
+.level-pill{display:inline-flex;align-items:center;justify-content:center;min-width:96px}
+
+/* 首頁：主視覺維持 16:9，按鈕用透明點擊區覆蓋在圖上既有 UI */
+.home-stage{position:relative;width:min(100vw,177.78vh);aspect-ratio:16/9;max-height:100vh;background:#062847;box-shadow:0 0 60px rgba(0,0,0,.35)}
+.home-art{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;display:block;user-select:none;-webkit-user-drag:none}
+.home-hit{position:absolute;border:0;background:transparent;cursor:pointer;border-radius:18px;color:transparent;font-size:0;outline-offset:4px}
+.home-hit:focus-visible{outline:4px solid #fff;box-shadow:0 0 0 8px rgba(255,176,46,.8)}
+.home-hit:hover{background:rgba(255,255,255,.07)}
+.home-start{left:57.5%;top:55.2%;width:29.5%;height:11.8%}
+.home-how{left:59.2%;top:68.5%;width:26.5%;height:9.3%}
+.home-teacher{left:59.2%;top:79.7%;width:26.5%;height:9.3%}
+@media(max-aspect-ratio:16/9){.home-stage{width:100vw;height:auto}}
+
+/* 關卡選擇 */
+#level-screen{padding:24px 16px 36px;background:
+  radial-gradient(circle at 15% 10%,rgba(28,192,210,.22),transparent 34%),
+  radial-gradient(circle at 88% 85%,rgba(102,76,200,.2),transparent 32%),
+  linear-gradient(160deg,#061a32 0%,#0b3556 46%,#08263e 100%)}
+.level-shell{width:min(980px,100%);margin:auto;position:relative}
+.level-head{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:12px;margin-bottom:18px}
+.level-head h1{margin:0;font-family:var(--f-display);font-size:clamp(26px,4vw,42px);letter-spacing:.06em;text-align:center;text-shadow:0 3px 0 rgba(0,0,0,.25)}
+.level-back,.level-teacher-btn{font:inherit;font-weight:700;border:2px solid rgba(255,255,255,.55);background:rgba(4,28,51,.65);color:#fff;border-radius:999px;padding:8px 14px;cursor:pointer;backdrop-filter:blur(6px)}
+.level-back{justify-self:start}.level-teacher-btn{justify-self:end}
+.level-back:hover,.level-teacher-btn:hover{background:rgba(26,100,145,.8)}
+.level-back:focus-visible,.level-teacher-btn:focus-visible,.level-node:focus-visible{outline:4px solid #ffcc55;outline-offset:4px}
+.level-sub{margin:-8px 0 18px;text-align:center;color:#d9edf8;font-size:13px}
+.level-group{margin:16px 0 22px;padding:15px 16px 18px;border:1px solid rgba(255,255,255,.16);border-radius:20px;background:rgba(255,255,255,.055);box-shadow:inset 0 1px 0 rgba(255,255,255,.08);backdrop-filter:blur(5px)}
+.level-group-title{display:flex;align-items:baseline;gap:10px;margin:0 0 14px;font-family:var(--f-display);font-size:20px}
+.level-group-title small{font-family:var(--f-body);font-size:13px;font-weight:500;color:#bcd7e8}
+.level-grid{display:grid;grid-template-columns:repeat(5,minmax(82px,1fr));gap:14px}
+.level-node{position:relative;min-height:92px;border:0;cursor:pointer;color:#fff;font-family:var(--f-num);font-weight:700;font-size:20px;display:grid;place-items:center;background:transparent}
+.level-node::before{content:"";position:absolute;inset:5px 12px;clip-path:polygon(25% 3%,75% 3%,98% 50%,75% 97%,25% 97%,2% 50%);background:linear-gradient(145deg,#1bd2df,#136b9e);box-shadow:0 6px 18px rgba(0,0,0,.28)}
+.level-node[data-tier="2"]::before{background:linear-gradient(145deg,#32d5b2,#127d7b)}
+.level-node[data-tier="3"]::before{background:linear-gradient(145deg,#8e83ff,#5840ae)}
+.level-node .num{position:relative;z-index:1;text-shadow:0 2px 0 rgba(0,0,0,.3)}
+.level-node .status{position:absolute;z-index:2;right:10px;top:4px;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;background:#ffbf35;color:#4f3300;font-family:var(--f-body);font-size:13px;border:2px solid #fff}
+.level-node.unlocked:hover::before{filter:brightness(1.18);transform:translateY(-2px)}
+.level-node.current::before{box-shadow:0 0 0 4px #ffd35a,0 0 22px rgba(255,211,90,.8)}
+.level-node.locked{cursor:not-allowed;opacity:.48;filter:saturate(.4)}
+.level-node.locked::after{content:"🔒";position:absolute;z-index:3;font-size:22px;filter:none}
+.level-node.locked .num{opacity:.25}
+.level-node.completed .status::before{content:"✓"}
+.level-node.completed .status{background:#ffe079}
+.level-node:not(.completed) .status{display:none}
+.level-foot{text-align:center;color:#bdd7e7;font-size:12px;margin-top:10px}
+@media(max-width:700px){
+  .level-head{grid-template-columns:auto 1fr auto}.level-head h1{font-size:24px}
+  .level-back,.level-teacher-btn{padding:7px 10px;font-size:12px}
+  .level-grid{grid-template-columns:repeat(3,minmax(76px,1fr));gap:8px}
+  .level-node{min-height:78px;font-size:17px}.level-node::before{inset:4px 8px}
+}
+
+/* ===== split from original SEA SAVER HTML ===== */
+
+/* ===== SEA SAVER 全站統一視覺：只調整外觀，不改遊戲規則 ===== */
+:root{
+  --ss-navy:#082a48;
+  --ss-deep:#061d35;
+  --ss-blue:#197cad;
+  --ss-cyan:#27c2d0;
+  --ss-aqua:#69d8d0;
+  --ss-cream:#fffaf0;
+  --ss-yellow:#ffc33d;
+  --ss-orange:#f59b2a;
+  --ss-shadow:#14324a;
+  --ss-line:#91cbd8;
+}
+body{
+  background:
+    radial-gradient(circle at 12% 8%,rgba(70,207,213,.20),transparent 28%),
+    radial-gradient(circle at 88% 82%,rgba(32,115,177,.18),transparent 30%),
+    linear-gradient(180deg,#dff5f7 0%,#bfe7ee 48%,#dff2f5 100%);
+  color:var(--ink);
+}
+/* 遊戲頁上方像海洋任務控制台 */
+#game-screen.wrap{max-width:1220px;padding-top:18px}
+#game-screen .top{
+  background:linear-gradient(135deg,rgba(6,45,77,.97),rgba(13,91,123,.94));
+  border:2px solid rgba(255,255,255,.52);
+  border-radius:22px;
+  padding:11px 15px;
+  box-shadow:0 6px 0 rgba(8,42,72,.28),0 14px 30px rgba(8,42,72,.14);
+}
+#game-screen .brand h1{
+  color:#fff!important;
+  font-family:var(--f-display);
+  font-size:clamp(25px,3vw,34px);
+  letter-spacing:.05em;
+  text-shadow:0 3px 0 rgba(0,0,0,.18);
+}
+#game-screen .level-pill{
+  background:linear-gradient(180deg,#38cbd2,#168ca6)!important;
+  color:#fff!important;
+  border:2px solid rgba(255,255,255,.75);
+  box-shadow:0 3px 0 #0d6178;
+  border-radius:999px;
+  padding:5px 13px;
+  font-weight:800;
+}
+#game-screen .more-btn{
+  background:#fffaf0;color:var(--ss-navy);border:2px solid #fff;
+  box-shadow:0 3px 0 rgba(0,0,0,.18);
+}
+#game-screen .more-menu{border-color:var(--ss-navy);box-shadow:0 5px 0 var(--ss-navy)}
+/* 面板統一：奶油白卡片＋海洋藍外框＋輕立體 */
+#game-screen .mapcard,
+#game-screen .box,
+#game-screen .prog,
+#game-screen .guide,
+#game-screen .fold{
+  background:linear-gradient(180deg,#fffdf6 0%,#f8fbf8 100%);
+  border-color:#8fcbd8;
+  box-shadow:0 5px 0 rgba(19,91,117,.16),0 12px 26px rgba(8,64,91,.08);
+}
+#game-screen .mapcard{border-width:3px;border-radius:22px;padding:15px}
+#game-screen .box{border-width:2px;border-radius:16px;padding:13px 15px}
+#game-screen .prog{border-width:3px;border-radius:20px}
+#game-screen .box h2,#game-screen .prog h2,#game-screen .guide>summary{
+  color:#0a5675;
+  font-weight:700;
+}
+#game-screen .mission h2::before{content:"⚓ ";font-size:.9em}
+#game-screen .b-hand h2::before{content:"🃏 ";font-size:.85em}
+#game-screen .b-cmd h2::before{content:"🛠️ ";font-size:.85em}
+#game-screen .b-cargo h2::before{content:"📦 ";font-size:.85em}
+/* 地圖框架保留功能色，但更像遊戲板 */
+#game-screen .board{
+  padding:5px;
+  border-radius:14px;
+  background:rgba(23,113,147,.12);
+  box-shadow:inset 0 0 0 2px rgba(20,113,145,.18);
+}
+#game-screen .cell{border-radius:8px}
+#game-screen .shore::before{filter:saturate(.95) brightness(1.03)}
+#game-screen .legend{
+  background:rgba(255,255,255,.64);
+  border:1px solid rgba(77,151,173,.22);
+  border-radius:999px;
+  padding:6px 10px;
+}
+/* 洋流 / 天氣資訊改成控制台膠囊 */
+#game-screen .current-banner span,
+#game-screen .weather-banner span,
+#game-screen .forecast-banner span{
+  border-radius:999px!important;
+  box-shadow:0 3px 0 rgba(10,90,85,.15);
+}
+/* 卡牌：沿用首頁的圓潤、亮色遊戲感 */
+#game-screen .card{
+  border-color:#164f6b;
+  border-radius:13px;
+  box-shadow:0 4px 0 #164f6b;
+  background:linear-gradient(180deg,#ffffff,#f3fbfc);
+}
+#game-screen button.card:hover:not(:disabled){transform:translateY(-3px) scale(1.015)}
+#game-screen .card.sel{background:linear-gradient(180deg,#fff6c7,#ffe69b);border-color:#9d6514;box-shadow:0 4px 0 #9d6514}
+/* 常駐指令像工具按鈕 */
+#game-screen .cmd{
+  border:2px solid #69b7c8;
+  border-bottom-width:4px;
+  border-radius:14px;
+  background:linear-gradient(180deg,#eefbfb,#dff3f5);
+}
+#game-screen button.cmd:hover:not(:disabled){background:linear-gradient(180deg,#fff6c8,#ffe8a2);border-color:#d29428}
+/* 主要操作：黃橘；次要操作：海洋藍 */
+#game-screen .run{
+  background:linear-gradient(180deg,#ffd65a,#ffad2f);
+  color:#563500;
+  border-color:#8c5700;
+  box-shadow:0 5px 0 #8c5700,0 10px 18px rgba(255,174,47,.18);
+  text-shadow:0 1px 0 rgba(255,255,255,.45);
+}
+#game-screen .run:hover:not(:disabled){filter:brightness(1.05);transform:translateY(-1px)}
+#game-screen .swap{
+  background:linear-gradient(180deg,#37bad0,#177fa4);
+  color:#fff;
+  border-color:#0c5876;
+  box-shadow:0 4px 0 #0c5876;
+}
+#game-screen .btn.cancel{background:#fff;color:#496879;border-color:#8baebb}
+#game-screen .turn-badge{
+  background:linear-gradient(180deg,#fff8cc,#ffe29a);
+  border-color:#d99b25;
+  box-shadow:0 3px 0 rgba(160,101,0,.18);
+}
+/* 預判改成黃色任務雷達卡，但與全站一致 */
+#game-screen .pred-card.inline{
+  border:3px solid #e5a226;
+  border-radius:16px;
+  background:linear-gradient(180deg,#fffbea,#fff3c5);
+  box-shadow:0 4px 0 rgba(160,101,0,.18);
+}
+/* 提示 / 成功 / 錯誤保持辨識度 */
+#game-screen .hint{border-radius:16px;box-shadow:0 4px 0 rgba(180,130,34,.13)}
+#game-screen .hint.is-ok{background:#e4f7ee;border-color:#77c8a8}
+#game-screen .hint.is-error{background:#ffe7df;border-color:#e48770}
+#game-screen .hint .continue{
+  background:linear-gradient(180deg,#ffd75a,#ffb338);border-radius:12px
+}
+/* 貨艙 */
+#game-screen .slotc{border-color:#72aebe;background:linear-gradient(180deg,#f5fdff,#e4f5f7);border-radius:12px}
+#game-screen .slotc.full{background:#dff6eb;border-color:#308b72}
+/* 收合資訊 */
+#game-screen .fold>summary,#game-screen .guide>summary{color:#315e70}
+#game-screen .fold[open],#game-screen .guide[open]{border-color:#63afbf}
+/* 對話框 / 結算：跟首頁按鈕一致 */
+.dlg-back{backdrop-filter:blur(5px);background:rgba(4,30,52,.62)}
+.dlg{
+  border-color:#0c4e6d;
+  border-radius:22px;
+  box-shadow:0 7px 0 #0c4e6d,0 20px 50px rgba(0,0,0,.25);
+  background:linear-gradient(180deg,#fffdf5,#f1fbfc);
+}
+.dlg h2{color:#0b5b78}
+.dlg-ok{
+  background:linear-gradient(180deg,#ffd35a,#f3a42d);
+  color:#533300;border-color:#865200;box-shadow:0 4px 0 #865200
+}
+.dlg-cancel{
+  background:linear-gradient(180deg,#35b7ce,#147ba0);
+  color:#fff;border-color:#0a5674;box-shadow:0 4px 0 #0a5674
+}
+.settle-stats div{background:#e9f7f8;border-color:#a3d3dc}
+/* 導覽 */
+.tour-pop{border-color:#0b4c6a;box-shadow:0 6px 0 #0b4c6a;background:#fffdf5}
+.tour-next{background:linear-gradient(180deg,#ffd75d,#ffb238)}
+/* Level 1/2/3 留有識別色，但都共用 SEA SAVER 材質 */
+body[data-theme="current"] #game-screen .top{background:linear-gradient(135deg,#075b67,#0d8b88)}
+body[data-theme="weather"] #game-screen .top,
+body[data-theme="wind"] #game-screen .top{background:linear-gradient(135deg,#243d78,#6155a8)}
+/* 手機保持乾淨，不增加額外資訊 */
+@media(max-width:600px){
+  #game-screen.wrap{padding-inline:10px}
+  #game-screen .top{border-radius:16px;padding:9px 11px}
+  #game-screen .mapcard,#game-screen .prog{border-radius:16px}
+  #game-screen .legend{border-radius:14px}
+}
+
+/* ===== split from original SEA SAVER HTML ===== */
+
+/* ===== SEA SAVER 細節美術：任務徽章＋海廢圖示統一 ===== */
+.level-group{overflow:hidden;position:relative}
+.level-group::after{content:"";position:absolute;right:-48px;top:-58px;width:150px;height:150px;border-radius:50%;background:radial-gradient(circle,rgba(255,255,255,.10),transparent 70%);pointer-events:none}
+.level-group-title{position:relative;padding-left:44px;min-height:36px;align-items:center}
+.level-group-title::before{content:"";position:absolute;left:0;width:34px;height:34px;border-radius:11px;background:linear-gradient(145deg,#3bd6df,#1777aa);box-shadow:inset 0 0 0 2px rgba(255,255,255,.42),0 4px 12px rgba(0,0,0,.22)}
+.level-group[data-tier="2"] .level-group-title::before{background:linear-gradient(145deg,#48ddbd,#0f8b78)}
+.level-group[data-tier="3"] .level-group-title::before{background:linear-gradient(145deg,#a294ff,#5b46b5)}
+.level-group-title::after{content:"⚓";position:absolute;left:7px;top:5px;font-size:20px;filter:drop-shadow(0 2px 0 rgba(0,0,0,.2))}
+.level-group[data-tier="2"] .level-group-title::after{content:"🌊";left:6px;top:4px}
+.level-group[data-tier="3"] .level-group-title::after{content:"💨";left:6px;top:4px}
+
+.level-node{min-height:112px;isolation:isolate;transition:transform .18s ease,filter .18s ease}
+.level-node::before{inset:8px 9px;clip-path:none;border-radius:24px;background:linear-gradient(155deg,#24c9dd 0%,#147aaa 70%,#0b527d 100%);border:2px solid rgba(255,255,255,.58);box-shadow:inset 0 2px 0 rgba(255,255,255,.28),0 7px 0 rgba(4,38,64,.60),0 14px 24px rgba(0,0,0,.20);transition:transform .18s ease,filter .18s ease,box-shadow .18s ease}
+.level-node[data-tier="2"]::before{background:linear-gradient(155deg,#3bdcb9 0%,#168d82 68%,#0c625f 100%);box-shadow:inset 0 2px 0 rgba(255,255,255,.28),0 7px 0 rgba(5,65,65,.62),0 14px 24px rgba(0,0,0,.20)}
+.level-node[data-tier="3"]::before{background:linear-gradient(155deg,#9d91ff 0%,#6650c4 68%,#433488 100%);box-shadow:inset 0 2px 0 rgba(255,255,255,.28),0 7px 0 rgba(45,32,98,.62),0 14px 24px rgba(0,0,0,.20)}
+.level-node .mission-icon{position:relative;z-index:2;width:34px;height:34px;margin-top:6px;border-radius:50%;display:grid;place-items:center;background:rgba(3,34,58,.34);border:1.5px solid rgba(255,255,255,.46);font-size:18px;line-height:1;box-shadow:inset 0 1px 0 rgba(255,255,255,.18)}
+.level-node .num{font-family:var(--f-display);font-size:20px;letter-spacing:.03em;line-height:1;margin-top:-4px}
+.level-node .node-label{position:relative;z-index:2;font-family:var(--f-body);font-size:10px;font-weight:700;letter-spacing:.08em;color:rgba(255,255,255,.82);margin-top:-10px}
+.level-node.unlocked:hover{transform:translateY(-3px)}
+.level-node.unlocked:hover::before{filter:brightness(1.12);transform:none}
+.level-node.current::before{box-shadow:0 0 0 4px #ffd35a,0 0 26px rgba(255,211,90,.78),0 7px 0 rgba(4,38,64,.55)}
+.level-node.completed .status{right:4px;top:3px;background:#ffe16a;color:#3f3100;box-shadow:0 2px 0 rgba(0,0,0,.25)}
+.level-node.locked::after{font-size:20px;background:rgba(4,28,51,.68);border:1px solid rgba(255,255,255,.28);border-radius:50%;width:34px;height:34px;display:grid;place-items:center}
+
+/* 地圖上的海廢改成同一套「任務物件 token」質感，不改原始 SVG 形狀 */
+.board .cell svg[data-wid]{filter:drop-shadow(0 2px 1px rgba(5,45,66,.25));transform-origin:center}
+.board .cell:not(.dock) svg[data-wid]::before{content:""}
+.cell svg.w2{filter:drop-shadow(0 2px 1px rgba(5,45,66,.28))}
+.legend span:has(svg use[href="#i-bottle"]),
+.legend span:has(svg use[href="#i-cup"]),
+.legend span:has(svg use[href="#i-plastic"]),
+.legend span:has(svg use[href="#i-plastic-dirty"]),
+.legend span:has(svg use[href="#i-foam"]),
+.legend span:has(svg use[href="#i-foam-oily"]),
+.legend span:has(svg use[href="#i-bag"]){background:rgba(255,255,255,.64);border:1px solid rgba(38,131,157,.22);padding:3px 8px 3px 4px;border-radius:999px;box-shadow:0 2px 6px rgba(12,71,93,.08)}
+.legend span:has(svg use[href^="#i-"]) svg{background:linear-gradient(145deg,#f5ffff,#d9f3f4);border-radius:50%;padding:2px;box-shadow:inset 0 0 0 1px rgba(29,133,154,.16)}
+
+/* 手牌中的海廢／工具相關 SVG 也統一成圓形插畫底 */
+.cmd svg,.guide-row svg,.guide-sub>summary svg{background:linear-gradient(145deg,#f7ffff,#dff5f4);border-radius:50%;padding:3px;box-shadow:inset 0 0 0 1px rgba(21,128,147,.14),0 2px 4px rgba(15,65,82,.08)}
+
+@media(max-width:700px){.level-node{min-height:92px}.level-node .mission-icon{width:29px;height:29px;font-size:15px}.level-node .num{font-size:17px}.level-node .node-label{font-size:9px}}
+
+#game-screen .board-stage{
+  max-width:720px !important;
+}
+
+#game-screen .board-cols{
+  max-width:720px !important;
+}
+
+#game-screen .board{
+  max-width:720px !important;
+}
+
+#game-screen .cell{
+  border-right:1px solid rgba(255,255,255,.45);
+  border-bottom:1px solid rgba(255,255,255,.45);
+}/* ===== SEA SAVER：讓關卡底圖清楚顯示 ===== */
+
+#game-screen .board-stage{
+  background: transparent !important;
+  box-shadow: none !important;
+  padding: 0 !important;
+}
+
+#game-screen .board::before{
+  opacity: 1 !important;
+  filter: none !important;
+  background-size: 100% 100% !important;
+}
+
+#game-screen .board .cell:not(.dock){
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
+/* 保留真正的 CSS 格線 */
+#game-screen .cell{
+  border-right: 1px solid rgba(255,255,255,.48);
+  border-bottom: 1px solid rgba(255,255,255,.48);
+}
+
+#game-screen .board::before{
+  background-image: url("../assets/map/ocean_board.webp") !important;
+  background-size: 100% 100% !important;
+  background-position: center !important;
+  background-repeat: no-repeat !important;
+
+  opacity: 1 !important;
+  filter: none !important;
+}
+
+/* ===== SEA SAVER 港口圖片：統一版 ===== */
+
+#game-screen .board,
+#game-screen .cell,
+#game-screen .dock{
+  overflow: visible !important;
+}
+
+#game-screen .dock{
+  position: relative;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
+#game-screen .dock-img{
+  position: absolute;
+  left: 50%;
+  top: 50%;
+
+  object-fit: contain;
+  transform: translate(-50%, -50%);
+
+  z-index: 4;
+  pointer-events: none;
+
+  filter: drop-shadow(0 4px 4px rgba(5, 49, 68, .3));
+}
+
+/* A 區港口 */
+#game-screen .dock-a .dock-img{
+  width: 150%;
+  height: 150%;
+}
+
+/* B 區港口 */
+#game-screen .dock-b .dock-img{
+  width: 150%;
+  height: 150%;
+}
+
+/* 允許放大的港口超出格子顯示 */
+#game-screen .board{
+  overflow: visible !important;
+}
+
+#game-screen .cell{
+  overflow: visible !important;
+}
+
+#game-screen .dock{
+  overflow: visible !important;
+}
+
+/* ==================================================
+   SEA SAVER 地圖正式統一設定
+   底圖 / 8×8 格線 / 座標 / 港口
+   ================================================== */
+
+
+/* ---------- 地圖外框 ---------- */
+
+#game-screen .board-stage{
+  position: relative;
+
+  width: 100%;
+  max-width: 720px;
+
+  margin: 0 auto;
+
+  padding: 0 !important;
+
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
+
+/* ---------- 8×8 棋盤 ---------- */
+
+#game-screen .board{
+  position: relative;
+  isolation: isolate;
+
+  width: 100% !important;
+  max-width: none !important;
+
+  margin: 0 !important;
+  padding: 0 !important;
+
+  display: grid !important;
+  grid-template-columns: repeat(8, minmax(0, 1fr)) !important;
+
+  gap: 0 !important;
+
+  border-radius: 12px;
+
+  /* 港口可以稍微超出格子 */
+  overflow: visible !important;
+}
+
+
+/* ---------- 海洋底圖 ---------- */
+
+#game-screen .board::before{
+  background-image: url("../assets/map/ocean_board.webp") !important;
+}
+
+
+/* ---------- 每一格 ---------- */
+
+#game-screen .cell{
+  position: relative;
+
+  aspect-ratio: 1;
+
+  background: transparent !important;
+  box-shadow: none !important;
+
+  /* CSS 自己畫格線 */
+  border-right: 1px solid rgba(255,255,255,.48);
+  border-bottom: 1px solid rgba(255,255,255,.48);
+
+  overflow: visible !important;
+
+  z-index: 1;
+}
+
+
+/* 第一欄左邊界 */
+
+#game-screen .cell:nth-of-type(8n + 1){
+  border-left: 1px solid rgba(255,255,255,.48);
+}
+
+
+/* 第一列上邊界 */
+
+#game-screen .cell:nth-of-type(-n + 8){
+  border-top: 1px solid rgba(255,255,255,.48);
+}
+
+
+/* ---------- 隱藏 JS 舊座標 ---------- */
+
+#game-screen .board > .ax{
+  display: none !important;
+}
+
+
+/* ---------- 上方 A～H ---------- */
+
+#game-screen .board-cols{
+  width: 100% !important;
+  max-width: 720px !important;
+
+  margin: 0 auto 7px !important;
+  padding: 0 !important;
+
+  display: grid !important;
+  grid-template-columns: repeat(8, minmax(0,1fr)) !important;
+
+  gap: 0 !important;
+
+  height: 18px !important;
+}
+
+#game-screen .board-cols > span:first-child{
+  display: none !important;
+}
+
+#game-screen .board-cols .ax{
+  display: grid;
+  place-items: center;
+
+  transform: none !important;
+
+  font-size: 12px;
+
+  color: rgba(46,90,113,.55) !important;
+}
+
+
+/* ---------- 左側 1～8 ---------- */
+
+#game-screen .board-rows{
+  position: absolute;
+
+  right: calc(100% + 8px);
+  top: 0;
+
+  width: 20px;
+  height: 100%;
+
+  display: grid;
+  grid-template-rows: repeat(8, minmax(0,1fr));
+
+  pointer-events: none;
+
+  z-index: 8;
+}
+
+#game-screen .board-rows .ax{
+  display: grid;
+  place-items: center;
+
+  font-family: var(--f-num);
+  font-weight: 600;
+  font-size: 12px;
+
+  color: rgba(46,90,113,.55) !important;
+}
+
+
+/* ---------- 舊沙灘 / 舊碼頭取消 ---------- */
+
+#game-screen .shore{
+  display: none !important;
+}
+
+
+/* ==================================================
+   A / B 港口圖片
+   ================================================== */
+
+#game-screen .dock{
+  position: relative;
+
+  background: transparent !important;
+  box-shadow: none !important;
+
+  opacity: 1 !important;
+
+  overflow: visible !important;
+}
+
+
+/* 港口共用設定 */
+
+#game-screen .dock-img{
+  position: absolute;
+
+  left: 50%;
+  top: 50%;
+
+  object-fit: contain;
+
+  transform: translate(-50%, -50%);
+
+  z-index: 4;
+
+  pointer-events: none;
+
+  filter:
+    drop-shadow(0 4px 4px rgba(5,49,68,.30));
+}
+
+
+/* A 區：資源回收港口 */
+
+#game-screen .dock-a .dock-img{
+  width: 155% !important;
+  height: 155% !important;
+}
+
+
+/* B 區：一般廢棄物港口 */
+
+#game-screen .dock-b .dock-img{
+  width: 155% !important;
+  height: 155% !important;
+}
+
+
+/* 舊文字 A區 / B區 不再顯示 */
+
+#game-screen .dock .tag{
+  display: none !important;
+}
+
+
+/* ---------- 船 / 垃圾 / 礁石 ---------- */
+
+#game-screen .cell > svg{
+  position: absolute;
+
+  inset: 8%;
+
+  width: 84%;
+  height: 84%;
+
+  z-index: 3;
+
+  transform-origin: center;
+
+  transition:
+    scale .18s ease,
+    filter .18s ease;
+}
+
+#game-screen .cell:hover > svg{
+  scale: 1.12;
+
+  filter:
+    drop-shadow(0 4px 5px rgba(3,54,78,.28));
+}
+
+
+/* ---------- 手機 ---------- */
+
+@media (max-width:600px){
+
+  #game-screen .board-rows{
+    right: calc(100% + 5px);
+    width: 16px;
+  }
+
+  #game-screen .board-rows .ax,
+  #game-screen .board-cols .ax{
+    font-size: 11px;
+  }
+
+}
+
+/* ===== 地圖尺寸：桌機固定上限，手機自動縮放 ===== */
+
+#game-screen .board-stage{
+  width: min(540px, 100%) !important;
+  max-width: 540px !important;
+}
+
+#game-screen .board{
+  width: 100% !important;
+  max-width: none !important;
+}
+
+#game-screen .board-cols{
+  width: min(540px, 100%) !important;
+  max-width: 540px !important;
+}
+
+@media (max-width:600px){
+
+  #game-screen .board-stage{
+    width: calc(100% - 24px) !important;
+  }
+
+  #game-screen .board-cols{
+    width: calc(100% - 24px) !important;
+  }
+
+}
+
+/* ===== SEA SAVER 海廢 PNG ===== */
+
+#game-screen .waste-img{
+  position: absolute;
+
+  left: 50%;
+  top: 50%;
+
+  width: 78%;
+  height: 78%;
+
+  object-fit: contain;
+
+  transform: translate(-50%, -50%);
+
+  z-index: 3;
+
+  pointer-events: none;
+
+  filter:
+    drop-shadow(0 3px 3px rgba(5,49,68,.28));
+}
+
+/* ===== SEA SAVER 新背景 ===== */
+#game-screen .board::before{
+  background-image: url("../assets/map/ocean_board.webp") !important;
+  background-size: 100% 100% !important;
+  background-position: center !important;
+  background-repeat: no-repeat !important;
+  opacity: 1 !important;
+  filter: none !important;
+}
+
+#game-screen .reef-img{
+  position:absolute;
+  left:50%;
+  top:50%;
+
+  width:80%;
+  height:80%;
+
+  object-fit:contain;
+
+  transform:translate(-50%,-50%);
+
+  z-index:4;
+  pointer-events:none;
+
+  filter:drop-shadow(0 3px 4px rgba(0,40,60,.30));
+}
+
+#game-screen .ship-img{
+  position:absolute;
+  left:50%;
+  top:50%;
+
+  width:78%;
+  height:78%;
+
+  object-fit:contain;
+
+  transform-origin:center;
+
+  z-index:6;
+  pointer-events:none;
+
+  filter:drop-shadow(0 4px 5px rgba(0,40,60,.35));
+}
+
+/* ===== 地圖物件統一尺寸 ===== */
+
+#game-screen .waste-img{
+  position:absolute;
+  left:50%;
+  top:50%;
+
+  width:72%;
+  height:72%;
+
+  object-fit:contain;
+
+  transform:translate(-50%,-50%);
+
+  z-index:5;
+  pointer-events:none;
+
+  filter:drop-shadow(0 3px 3px rgba(0,40,60,.28));
+}
+
+#game-screen .dock-img{
+  position:absolute !important;
+  left:50% !important;
+  top:50% !important;
+
+  width:130% !important;
+  height:130% !important;
+
+  object-fit:contain !important;
+
+  transform:translate(-50%,-50%) !important;
+
+  z-index:6 !important;
+  pointer-events:none;
+}
+
+#game-screen .dock-a .dock-img,
+#game-screen .dock-b .dock-img{
+  width:130% !important;
+  height:130% !important;
+}
+
+#game-screen .waste-img{
+  width: 90%;
+  height: 90%;
+}
+
+#game-screen .reef-img{
+  width: 100%;
+  height: 100%;
+}
+
+#game-screen .ship-img{
+  width: 100%;
+  height: 100%;
+}
+
+/* ===== SEA SAVER 地圖格線正式版 ===== */
+
+#game-screen .cell{
+  border-right: 2px solid rgba(255,255,255,.72) !important;
+  border-bottom: 2px solid rgba(255,255,255,.72) !important;
+}
+
+#game-screen .board{
+  border: 2px solid rgba(255,255,255,.78) !important;
+  border-radius: 12px;
+}
+
+/* ===== SEA SAVER 地圖下方圖例新版 ===== */
+
+#game-screen .legend{
+  display:flex;
+  flex-wrap:wrap;
+  justify-content:center;
+  align-items:center;
+  gap:8px 12px;
+
+  width:fit-content;
+  max-width:96%;
+
+  margin:14px auto 0;
+  padding:10px 14px;
+
+  background:rgba(255,255,255,.88);
+
+  border:2px solid rgba(24,112,145,.32);
+  border-radius:16px;
+
+  box-shadow:
+    0 4px 12px rgba(0,55,80,.12);
+
+  backdrop-filter:blur(4px);
+}
+
+
+/* 每一個圖例項目 */
+#game-screen .legend > span{
+  display:flex;
+  align-items:center;
+  gap:5px;
+
+  padding:4px 7px;
+
+  font-size:13px;
+  font-weight:700;
+
+  color:#164f68;
+
+  border-radius:10px;
+}
+
+
+/* 圖例裡原本的 SVG */
+#game-screen .legend svg{
+  width:28px !important;
+  height:28px !important;
+
+  padding:2px;
+
+  background:rgba(222,247,250,.92);
+
+  border:1px solid rgba(25,120,145,.22);
+  border-radius:50%;
+
+  box-shadow:none !important;
+}
+
+
+/* A / B 區文字稍微強調 */
+#game-screen .legend strong{
+  color:#0d536f;
+  font-weight:800;
+}
+
+/* ===== 圖例 PNG 圖片 ===== */
+
+#game-screen .legend .legend-img{
+  width:34px;
+  height:34px;
+
+  object-fit:contain;
+
+  flex:0 0 auto;
+
+  filter:drop-shadow(0 2px 2px rgba(0,40,60,.20));
+}
+
+
+/* 船與礁石稍微大一些 */
+#game-screen .legend img[src*="ship"],
+#game-screen .legend img[src*="reef"]{
+  width:38px;
+  height:38px;
+}
+
+
+/* 港口圖片比較寬 */
+#game-screen .legend .legend-port{
+  width:42px;
+  height:34px;
+}
+
+
+/* 每個圖例項目排列 */
+#game-screen .legend > span{
+  display:flex;
+  align-items:center;
+  gap:6px;
+}
+
+/* ===== 港口名稱標籤 ===== */
+
+#game-screen .dock-label{
+  position:absolute;
+
+  left:50%;
+  bottom:4px;
+
+  transform:translateX(-50%);
+
+  z-index:10;
+
+  padding:3px 7px;
+
+  border-radius:999px;
+
+  font-size:11px;
+  font-weight:800;
+
+  white-space:nowrap;
+
+  pointer-events:none;
+
+  box-shadow:0 2px 5px rgba(0,30,45,.22);
+}
+
+
+/* 回收區 */
+#game-screen .dock-label-recycle{
+  background:rgba(220,255,235,.95);
+  color:#176b47;
+  border:2px solid rgba(45,155,105,.70);
+}
+
+
+/* 垃圾區 */
+#game-screen .dock-label-trash{
+  background:rgba(255,238,211,.96);
+  color:#8a4c12;
+  border:2px solid rgba(224,135,55,.75);
+}
+/* ===== Level 2：洋流預報（本回合＋下一回合） ===== */
+#game-screen .current-banner{flex-wrap:wrap;align-items:center;gap:8px}
+.forecast{display:flex;flex-wrap:wrap;gap:6px;align-items:stretch}
+.forecast .fc{display:flex;flex-direction:column;justify-content:center;padding:4px 12px;border-radius:12px;border:2px solid #2a9d8f;background:#fff;color:#0e5a55;line-height:1.25;min-width:96px}
+.forecast .fc small{font-size:11px;font-weight:700;opacity:.8}
+.forecast .fc b{font-size:15px}
+.forecast .fc.now{background:#2a9d8f;color:#fff;box-shadow:0 3px 0 #1d6f66}
+.forecast .fc.next{border-style:dashed;background:#effaf8}
+
+/* ===== Level 2（階段 3）：指令卡按鈕輸入（body[data-input="buttons"]）；Level 1、3 不受影響 ===== */
+.b-btncards,#btn-wait,#btn-stop,.prog-tools,.btn-only{display:none}
+body[data-input="buttons"] .btn-only{display:inline}
+body[data-input="buttons"] .cards-only{display:none}
+body[data-input="buttons"] .b-hand,body[data-input="buttons"] .b-cmd{display:none}
+body[data-input="buttons"] .b-btncards{display:block}
+/* 桌機：右側操作欄加寬（指令卡可六張一列、圖上的字清楚）；地圖依視窗高度縮放 */
+@media (min-width:1180px){body[data-input="buttons"] .game{grid-template-columns:minmax(0,.92fr) minmax(360px,1.08fr)}}
+@media (min-width:861px){body[data-input="buttons"] .main-col .board,body[data-input="buttons"] .main-col .shore,body[data-input="buttons"] .main-col .board-cols{max-width:clamp(340px,calc(100vh - 340px),600px)}}
+/* 任務與洋流預報：保持清楚，但精簡空間 */
+body[data-input="buttons"] .b-mission{padding:10px 12px}
+body[data-input="buttons"] .b-mission p{font-size:14px;line-height:1.55}
+body[data-input="buttons"] .b-mission .fold{margin-top:6px}
+/* 指令卡：正式圖片完整比例（400×460），不裁切、不加字 */
+.b-btncards{container-type:inline-size}
+.b-btncards h2{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin:0 0 6px}
+.b-btncards h2 small{font-size:12px;color:var(--ink-soft);font-weight:700}
+.btn-cards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px 8px}
+.bc-group{display:contents}
+.bcard{aspect-ratio:400/460;width:100%;max-width:118px;justify-self:center;padding:0;border:0;background:none;cursor:pointer;border-radius:22%;
+  -webkit-tap-highlight-color:transparent;touch-action:manipulation;transition:transform .1s ease,filter .1s ease}
+.bcard img{display:block;width:100%;height:100%;object-fit:contain;pointer-events:none;user-select:none;-webkit-user-drag:none;filter:drop-shadow(0 3px 3px rgba(10,50,80,.28))}
+.bcard:hover:not(:disabled){transform:translateY(-2px)}
+.bcard:active:not(:disabled){transform:translateY(2px) scale(.97)}
+.bcard:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+.bcard:disabled{opacity:.5;cursor:not-allowed}
+/* 4＋2：作業卡（拾取、卸載）在第二列，和移動卡分開 */
+.bc-work .bcard:first-child{grid-column:1}
+.bc-note{margin:6px 0 0;font-size:12px;color:var(--ink-soft);line-height:1.5}
+/* 很寬時（例如平板直向單欄）六張一列；卡片至少約 100px 寬，圖上的字才清楚 */
+@container (min-width:560px){
+  .btn-cards{grid-template-columns:repeat(4,minmax(0,1fr)) 6px repeat(2,minmax(0,1fr))}
+  .bc-work .bcard:first-child{grid-column:6}
+  .bc-work{border-left:0}
+}
+/* 程式排列區（右側欄） */
+body[data-input="buttons"] .prog{display:block;padding:10px 12px;border-radius:var(--r)}
+body[data-input="buttons"] .prog-head{align-items:center}
+body[data-input="buttons"] .prog-head h2{margin:0;font-size:16px}
+body[data-input="buttons"] .turn-tip{display:none}
+body[data-input="buttons"] .prog-tools{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
+.prog-tools button{font:inherit;font-size:13px;font-weight:700;min-height:40px;padding:0 10px;border-radius:10px;border:2px solid var(--line);background:#fff;color:var(--ink);cursor:pointer;touch-action:manipulation}
+.prog-tools button.danger{color:#b3261e}
+.prog-tools button:disabled{opacity:.4;cursor:not-allowed}
+.prog-tools button:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+/* 指令區：固定高度，超出時在區內捲動（不撐大版面） */
+body[data-input="buttons"] .track{display:flex;flex-wrap:wrap;align-content:flex-start;gap:12px 10px;overflow-x:hidden;overflow-y:auto;
+  height:168px;padding:12px 8px 8px 10px;background:var(--panel);border:2px dashed var(--line);border-radius:12px;scroll-snap-type:none;overscroll-behavior:contain}
+.bslot{position:relative;flex:0 0 58px;aspect-ratio:400/460;padding:0;border:0;background:none;border-radius:14px;cursor:pointer;font:inherit;touch-action:manipulation}
+.bslot img{display:block;width:100%;height:100%;object-fit:contain;pointer-events:none;user-select:none}
+.bslot .bno{position:absolute;left:-7px;top:-8px;z-index:2;min-width:22px;height:22px;padding:0 5px;border-radius:11px;background:var(--ink);color:#fff;
+  font-family:var(--f-num);font-size:12px;font-weight:600;line-height:22px;text-align:center;box-shadow:0 1px 2px rgba(0,0,0,.3);font-variant-numeric:tabular-nums}
+.bslot.next{border:2px dashed #9cc7d4;background:#fff;cursor:default}
+.bslot.next .bno{background:#9cc7d4}
+.bslot.sel{outline:3px solid var(--sun);outline-offset:2px}
+.bslot.active{outline:3px solid #2a9d8f;outline-offset:2px;transform:translateY(-3px)}
+.bslot.done{opacity:.55}
+.bslot.warn{outline:3px solid #ef8a73;outline-offset:2px}
+.bslot.skipped{opacity:.3}
+.bslot .badge{position:absolute;right:-6px;top:-8px;z-index:2;width:20px;height:20px;border-radius:50%;background:#b3261e;color:#fff;font-size:13px;font-weight:700;line-height:20px;text-align:center}
+.bslot:disabled{cursor:default}
+.bslot:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+/* RUN／停止／等待一回合：同一列 */
+body[data-input="buttons"] .actions{display:grid;grid-template-columns:2fr 1fr;gap:8px;margin-top:8px;min-width:0}
+body[data-input="buttons"] .actions .btn.run{min-height:60px;height:auto;font-size:24px;padding:8px 12px;grid-column:1;grid-row:1}
+body[data-input="buttons"] #btn-stop:not([hidden]){display:block;grid-column:1;grid-row:1;position:relative;min-height:60px;font-size:18px;background:#ffe3dd;color:#b3261e;border:2px solid #ef8a73;z-index:1}
+body[data-input="buttons"] #btn-wait{display:block;grid-column:2;grid-row:1;min-height:60px;padding:6px 8px;font-size:15px;line-height:1.3;background:#eef7f9;color:var(--ink);border:2px solid #9cc7d4;border-radius:14px}
+body[data-input="buttons"] .run-cost{display:none}
+body[data-input="buttons"] .run-lock{display:none}
+/* 平板直向／手機：單欄，依「任務與預報 → 地圖 → 指令卡 → 程式 → 提示 → 貨艙」排序 */
+@media (max-width:860px){
+  body[data-input="buttons"] .b-mission{order:0}
+  body[data-input="buttons"] .mapcard{order:1}
+  body[data-input="buttons"] .b-btncards{order:2}
+  body[data-input="buttons"] .prog{order:3}
+  body[data-input="buttons"] .hint{order:4}
+  body[data-input="buttons"] .b-cargo{order:5}
+  body[data-input="buttons"] .b-guide{order:6}
+  body[data-input="buttons"] .tier3{order:9}
+}
+/* Level 2（階段 3.1）：每回合指令額度 */
+body[data-input="buttons"] #prog-count{font-weight:700}
+body[data-input="buttons"] #prog-count.full{color:#b3261e}
+section.prog.cap-shake{animation:capShake .36s ease-in-out}
+@keyframes capShake{0%,100%{transform:translateX(0)}20%{transform:translateX(-6px)}40%{transform:translateX(5px)}60%{transform:translateX(-4px)}80%{transform:translateX(2px)}}
+@media (prefers-reduced-motion: reduce){section.prog.cap-shake{animation:none}}
+/* 已滿時的提示：疊在程式排列區下方空白處，不改變版面高度 */
+.cap-note{display:none}
+body[data-input="buttons"] section.prog > div{position:relative}
+body[data-input="buttons"] .cap-note:not([hidden]){display:block;position:absolute;left:10px;right:10px;bottom:8px;margin:0;padding:6px 10px;border-radius:10px;
+  background:#fff3c4;border:2px solid #e5a226;color:#7a4b00;font-size:13px;font-weight:700;line-height:1.4;z-index:2;pointer-events:none}
+
+/* ===== Level 2（階段 3.2）：split 版面 ===== */
+/* 階段 3.4a：版面規則改掛在 body[data-layout="split"]（由 applyInputLayout() 設定，目前只有 Level 2）；
+   指令卡、程式軌道、編輯工具、第六張提示等按鈕輸入專屬規則仍掛在 body[data-input="buttons"]。Level 1、3 不受影響。 */
+.map-bar[hidden]{display:none!important}
+body[data-input="buttons"] .track-wrap{position:relative}
+@media (min-width:861px){
+  body[data-layout="split"] .game{grid-template-columns:minmax(0,1fr) minmax(360px,1fr);gap:12px}
+  /* 地圖：依視窗高度縮放，最小 420px；欄位字母（board-cols）和地圖同寬，確保對齊 */
+  body[data-layout="split"] #game-screen .board-stage,
+  body[data-layout="split"] #game-screen .board-cols,
+  body[data-layout="split"] .main-col .board,
+  body[data-layout="split"] .main-col .shore{max-width:clamp(420px,calc(100vh - 410px),600px) !important}
+}
+body[data-layout="split"] .main-col,body[data-layout="split"] aside.side{gap:10px}
+/* 左上：任務摘要＋洋流預報（預報與「本關小提醒／教師詳細資訊」同一列） */
+body[data-layout="split"] .b-mission{display:grid;grid-template-columns:minmax(0,1fr) minmax(120px,auto);column-gap:8px;row-gap:2px;align-items:start;padding:6px 12px 8px}
+body[data-layout="split"] .b-mission > h2,body[data-layout="split"] .b-mission > p{grid-column:1 / -1}
+body[data-layout="split"] .b-mission > h2{margin:0;font-size:13px;line-height:1.4}
+body[data-layout="split"] .b-mission > p{font-size:13.5px;line-height:1.5}
+body[data-layout="split"] .b-mission > .current-banner{grid-column:1;grid-row:span 2;margin:4px 0 0!important}
+body[data-layout="split"] .b-mission > details{grid-column:2;margin:4px 0 0!important;min-width:0}
+body[data-layout="split"] .b-mission > details + details{margin-top:2px!important}
+body[data-layout="split"] .b-mission > details > summary{padding:4px 10px;font-size:12.5px}
+body[data-layout="split"] .b-mission > details[open]{grid-column:1 / -1}
+/* 預報列高度固定：方向、回合數完整顯示；只有「洋流預報／洋流更新」標籤可以截斷 */
+body[data-layout="split"] #game-screen .current-banner{flex-wrap:nowrap;min-width:0}
+body[data-layout="split"] #game-screen .current-banner #current-text{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;flex:0 1 auto}
+body[data-layout="split"] #game-screen .current-banner .forecast{flex-wrap:nowrap;flex:0 0 auto}
+body[data-layout="split"] #game-screen .current-banner .fc{white-space:nowrap}
+/* 地圖面板＋地圖下方資訊列：橫向貨艙（左）、收合的圖例（右） */
+body[data-layout="split"] .mapcard{padding:10px 12px}
+body[data-layout="split"] .map-bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:8px}
+body[data-layout="split"] .map-bar .b-cargo{display:flex;align-items:center;gap:10px;padding:4px 12px;flex:1 1 220px;min-width:0}
+body[data-layout="split"] .map-bar .b-cargo h2{margin:0;font-size:15px;white-space:nowrap}
+body[data-layout="split"] .map-bar .b-cargo .cargo{display:flex;align-items:center;gap:6px;flex:1;min-width:0;flex-wrap:nowrap}
+body[data-layout="split"] .map-bar .b-cargo .cargo .n{margin-left:auto;font-size:20px;white-space:nowrap}
+body[data-layout="split"] .map-bar .b-cargo .slotc{width:32px;height:32px;flex:none}
+body[data-layout="split"] .legend-fold > summary{cursor:pointer;font-size:13px;font-weight:700;color:var(--ink-soft);list-style:none;display:inline-flex;gap:6px;align-items:center;padding:4px 12px;border:2px solid var(--line);border-radius:999px;background:#fff}
+body[data-layout="split"] .legend-fold > summary::-webkit-details-marker{display:none}
+body[data-layout="split"] .legend-fold > summary::before{content:"▸"}
+body[data-layout="split"] .legend-fold[open] > summary::before{content:"▾"}
+body[data-layout="split"] .legend-fold[open]{flex-basis:100%}
+body[data-layout="split"] .legend-fold .legend{margin-top:8px}
+/* 右：指令卡 */
+body[data-input="buttons"] .b-btncards{padding:8px 12px}
+body[data-input="buttons"] .b-btncards h2{margin-bottom:4px}
+body[data-input="buttons"] .bcard{max-width:96px}
+body[data-input="buttons"] .bc-note{margin-top:4px}
+@container (min-width:500px){
+  body[data-input="buttons"] .btn-cards{grid-template-columns:repeat(4,minmax(0,1fr)) 6px repeat(2,minmax(0,1fr))}
+  body[data-input="buttons"] .bc-work .bcard:first-child{grid-column:6}
+}
+/* 程式排列區：一列高（最多 5 張）；工具列在指令區下方 */
+body[data-layout="split"] section.prog{padding:8px 12px}
+body[data-input="buttons"] .track{height:96px;overflow:hidden;padding:12px 8px 6px 10px}
+body[data-input="buttons"] .prog-tools{margin:6px 0 0}
+body[data-input="buttons"] .prog-tools button{min-height:36px}
+body[data-input="buttons"] .track-wrap .cap-note:not([hidden]){bottom:6px;left:8px;right:8px}
+/* 操作列：RUN／停止（左）＋ 等待一回合／繼續執行（右） */
+body[data-layout="split"] .actions{margin-top:8px}
+body[data-input="buttons"] .actions .btn.run,body[data-input="buttons"] #btn-stop:not([hidden]),body[data-input="buttons"] #btn-wait{min-height:56px}
+body[data-layout="split"] .actions #btn-continue:not([hidden]){display:block;grid-column:2;grid-row:1;z-index:2;margin:0;min-height:56px;font-size:17px;border-radius:14px}
+/* 暫停中：操作列外框提示，繼續（黃）與停止（紅）同時清楚 */
+body.l2-paused[data-layout="split"] .actions{outline:3px solid #ef8a73;outline-offset:4px;border-radius:16px}
+body.l2-paused[data-layout="split"] .actions #btn-continue:not([hidden]){animation:contPulse 1.4s ease-in-out infinite}
+@keyframes contPulse{0%,100%{box-shadow:0 3px 0 var(--sun-ink),0 0 0 0 rgba(255,176,46,.55)}50%{box-shadow:0 3px 0 var(--sun-ink),0 0 0 6px rgba(255,176,46,0)}}
+@media (prefers-reduced-motion: reduce){body.l2-paused[data-layout="split"] .actions #btn-continue:not([hidden]){animation:none}}
+/* 執行結果：固定高度，一直顯示；內容多時在欄內捲動，頁面高度不變 */
+body[data-layout="split"] #hint{display:block!important;height:112px;overflow-y:auto;padding:8px 12px;overscroll-behavior:contain}
+body[data-layout="split"] #hint h2{font-size:14px;margin:0 0 2px}
+body[data-layout="split"] #hint p{font-size:13px;line-height:1.5;margin:0}
+body[data-layout="split"] #hint[hidden] > *{display:none}
+body[data-layout="split"] #hint[hidden]::before{content:attr(data-empty);color:var(--ink-soft);font-size:13px}
+/* 平板直向／手機：單欄（任務 → 地圖＋貨艙 → 指令卡 → 程式 → 結果 → 紀錄） */
+@media (max-width:860px){
+  body[data-layout="split"] .b-mission{order:0}
+  body[data-layout="split"] .mapcard{order:1}
+  body[data-input="buttons"] .b-btncards{order:3}
+  body[data-layout="split"] section.prog{order:4}
+  body[data-layout="split"] .hint{order:5}
+  body[data-layout="split"] .tier3{order:9}
+}
+@media (max-width:600px){
+  body[data-layout="split"] .b-mission{grid-template-columns:minmax(0,1fr)}
+  body[data-layout="split"] .b-mission > .current-banner,body[data-layout="split"] .b-mission > details{grid-column:1;grid-row:auto}
+  body[data-layout="split"] #game-screen .current-banner{flex-wrap:wrap}
+  body[data-input="buttons"] .track{height:128px;gap:12px 8px;padding-left:8px}
+  body[data-input="buttons"] .bslot{flex-basis:50px}
+  body[data-layout="split"] .map-bar .b-cargo .slotc{width:28px;height:28px}
+  body[data-input="buttons"] .track-wrap .cap-note:not([hidden]){font-size:12px;padding:4px 8px}
+}
+body[data-layout="split"] .actions #btn-continue:not([hidden]){background:linear-gradient(180deg,#ffd65a,#ffad2f);color:#563500;border:3px solid #8c5700;box-shadow:0 4px 0 #8c5700;font-weight:700;cursor:pointer}
+body[data-layout="split"] .actions #btn-continue:not([hidden])::before{content:"▶ "}
+/* 第六張提示要放在指令卡片下方的空白處，不能蓋住卡片 */
+body[data-input="buttons"] .track{height:124px}
+@media (max-width:600px){ body[data-input="buttons"] .track{height:132px} }
+/* 地圖下方資訊列：單欄時也維持「貨艙在左、圖例在右」 */
+body[data-layout="split"] .map-bar .b-cargo{order:0}
+body[data-layout="split"] .map-bar .legend-fold{order:1}
+
+/* ===== 階段 3.3：漸進式思考提示（只在關卡資料有 hints 時出現；目前只有 Level 2-4） ===== */
+/* 一次只顯示一層，文字區高度固定：切換或解鎖提示時，下面的地圖與操作區不會移動 */
+.think{margin:2px 0 8px;padding:8px 10px;border-radius:10px;background:#fffbe8;border:1px solid #f1dc8f}
+.think-head{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:13px}
+.think-steps{display:flex;gap:4px}
+.think-step{min-width:26px;height:24px;padding:0 6px;border-radius:12px;border:1px solid #e2c766;background:#fff;color:#7a5b00;font:inherit;font-size:12px;cursor:pointer}
+.think-step.on{background:#f5c533;border-color:#e0ad12;color:#3d2c00;font-weight:700}
+.think-step:disabled{cursor:default;opacity:.55;background:#f6f1df}
+.think-text{margin:6px 0;font-size:13.5px;line-height:1.5;height:4.5em;overflow:auto}
+.think-next{width:100%;padding:5px 8px;border-radius:8px;border:1px dashed #d9b42f;background:#fff;color:#6b5000;font:inherit;font-size:12.5px;cursor:pointer}
+.think-next:disabled{cursor:default;opacity:.6;border-style:solid}
+
+@media (max-width:600px){.think-text{height:6em}}
+
+/* ===== 階段 3.4b：Level 1、3 套用 split 版面（只作用在 body[data-layout="split"][data-input="cards"]；Level 2 不受影響） ===== */
+/* 共用的版面規則（任務列、地圖尺寸、貨艙＋圖例列、操作列外框、固定高度結果欄、單欄順序）已掛在 body[data-layout="split"]；
+   這裡只補抽牌輸入需要的部分：右欄寬度、程式區排版、RUN 橫條、L3 天氣列可換行 */
+/* 右欄寬度固定在欄內：內容（手牌、程式、提示）不可把右欄撐寬 */
+body[data-layout="split"][data-input="cards"] aside.side,body[data-layout="split"][data-input="cards"] .main-col{grid-template-columns:minmax(0,1fr);min-width:0}
+/* 任務：文字精簡一點 */
+body[data-layout="split"][data-input="cards"] .b-mission p{font-size:14px;line-height:1.55}
+/* Level 3 的「下一回合｜洋流、風」是一整句，不截斷，必要時換行 */
+body[data-layout="split"][data-input="cards"] #game-screen .current-banner{flex-wrap:wrap}
+body[data-layout="split"][data-input="cards"] #game-screen .current-banner #current-text{white-space:normal;overflow:visible;flex:1 1 auto}
+/* 手牌、常駐指令：右欄頂端，精簡留白 */
+body[data-layout="split"][data-input="cards"] .b-hand,body[data-layout="split"][data-input="cards"] .b-cmd{padding:8px 12px}
+body[data-layout="split"][data-input="cards"] .b-cmd h2{margin-bottom:4px}
+/* 程式編排區（右欄）：上＝標題，中＝程式（橫向捲動），下＝預判（Level 3）與 RUN 橫條 */
+body[data-layout="split"][data-input="cards"] .prog{display:flex;flex-direction:column;padding:8px 12px;border-radius:var(--r)}
+/* 順序（3.4c）：標題 → 程式 → 出航前預判（Level 3）→ RUN 橫條 */
+body[data-layout="split"][data-input="cards"] .prog > div:first-child{display:contents}
+body[data-layout="split"][data-input="cards"] #pred-slot:not(:empty){margin-top:0}
+body[data-layout="split"][data-input="cards"] .prog .actions{margin-top:6px}
+/* 海廢分類情報：地圖下方 */
+body[data-layout="split"][data-input="cards"] .main-col > .b-guide{margin:0}
+body[data-layout="split"][data-input="cards"] .prog-head{align-items:center}
+body[data-layout="split"][data-input="cards"] .prog-head h2{margin:0;font-size:16px}
+body[data-layout="split"][data-input="cards"] .turn-tip{display:none}
+body[data-layout="split"][data-input="cards"] .prog-head{margin-bottom:0}
+body[data-layout="split"][data-input="cards"] .track{min-height:96px;padding-top:8px;padding-bottom:4px}
+body[data-layout="split"][data-input="cards"] .actions{display:grid;grid-template-columns:2fr 1fr;gap:8px;min-width:0;align-items:center}
+body[data-layout="split"][data-input="cards"] .actions .btn.run{min-height:56px;height:auto;font-size:24px;padding:8px 12px;grid-column:1;grid-row:1}
+body[data-layout="split"][data-input="cards"] .run-cost{grid-column:2;grid-row:1}
+body[data-layout="split"][data-input="cards"] .run-lock{grid-column:1 / -1;grid-row:2}
+body[data-layout="split"][data-input="cards"] .actions #btn-continue:not([hidden]){background:linear-gradient(180deg,#ffd65a,#ffad2f);color:#563500;border:3px solid #8c5700;box-shadow:0 4px 0 #8c5700;font-weight:700;cursor:pointer}
+body[data-layout="split"][data-input="cards"] .actions #btn-continue:not([hidden])::before{content:"▶ "}
+/* 平板直向／手機：單欄（任務 → 地圖＋貨艙 → 分類情報 → 手牌 → 常駐指令 → 程式 → 結果 → 小預測 → 紀錄） */
+@media (max-width:860px){
+  body[data-layout="split"][data-input="cards"] .b-guide{order:2}
+  body[data-layout="split"][data-input="cards"] .b-hand{order:3}
+  body[data-layout="split"][data-input="cards"] .b-cmd{order:3}
+  body[data-layout="split"][data-input="cards"] .pred-card{order:6}
+}
+@media (max-width:600px){
+  body[data-layout="split"][data-input="cards"] .actions{grid-template-columns:1fr}
+  body[data-layout="split"][data-input="cards"] .run-cost{grid-column:1;grid-row:2}
+  body[data-layout="split"][data-input="cards"] .run-lock{grid-row:3}
+  body[data-layout="split"][data-input="cards"] .actions #btn-continue:not([hidden]){grid-column:1;grid-row:1}
+}
+
+/* ===== 階段 3.4c：Level 1、3 操作區精簡（只作用在 body[data-layout="split"][data-input="cards"]；Level 2 不受影響） ===== */
+/* 手牌：標題、抽牌堆、換牌在同一列；牌稍微矮一點（寬度不變，圖示仍清楚好點） */
+body[data-layout="split"][data-input="cards"] .hand-head{align-items:center;margin-bottom:6px}
+body[data-layout="split"][data-input="cards"] .hand-head h2{font-size:16px}
+body[data-layout="split"][data-input="cards"] .hand-head .piles{margin-left:auto}
+body[data-layout="split"][data-input="cards"] .hand-head .hand-actions{margin:0;gap:6px}
+body[data-layout="split"][data-input="cards"] .hand-head .btn.swap,body[data-layout="split"][data-input="cards"] .hand-head .btn.cancel{min-height:36px;padding:4px 12px;font-size:14px}
+/* 常駐指令：標題縮成一行小字，按鈕高度收緊 */
+body[data-layout="split"][data-input="cards"] .b-cmd h2{font-size:14px;margin:0 0 4px}
+body[data-layout="split"][data-input="cards"] .b-cmd .cmd{padding:5px 10px}
+body[data-layout="split"][data-input="cards"] .b-cmd .cmd small{line-height:1.3}
+/* 程式區標題 */
+body[data-layout="split"][data-input="cards"] .prog-head h2{font-size:16px;margin:0}
+/* 出航前預判（Level 3，程式和 RUN 之間）：精簡排版，內容與作答方式不變
+   標題列右側放「略過」；說明文字縮小；「請先完成預判，RUN 才會解鎖」只在卡片內顯示一次（不在 RUN 下方重複） */
+body[data-layout="split"][data-input="cards"] .pred-card.inline{position:relative;margin-top:0;padding:6px 10px}
+body[data-layout="split"][data-input="cards"] .pred-card.inline .pred-target{font-size:13px;margin:0 0 2px}
+body[data-layout="split"][data-input="cards"] .pred-card.inline .pred-why{font-size:12.5px;margin:0 0 2px}
+body[data-layout="split"][data-input="cards"] .pred-card.inline .pred-why small{display:inline;margin-left:4px}
+body[data-layout="split"][data-input="cards"] .pred-card.inline .pred-lock{font-size:12.5px;margin:0 0 2px;display:inline-block}
+body[data-layout="split"][data-input="cards"] .pred-card.inline .q{font-size:13px;margin:0}
+body[data-layout="split"][data-input="cards"] .pred-card.inline .q br{display:none}
+body[data-layout="split"][data-input="cards"] .pred-card.inline .q small{margin-left:4px}
+body[data-layout="split"][data-input="cards"] .pred-card.inline .pred-note{margin:0;font-size:13px}
+body[data-layout="split"][data-input="cards"] .run-lock{display:none}
+/* 常駐指令在手牌框內：去掉外框，只留一條分隔線 */
+body[data-layout="split"][data-input="cards"] #game-screen .b-hand > .b-cmd{border:0;border-top:1px dashed var(--line);border-radius:0;box-shadow:none;background:none;margin:8px 0 0;padding:6px 0 0;display:flex;align-items:center;gap:8px}
+/* 常駐指令一列：標題在左（直排兩行小字），按鈕在右；說明文字跟在名稱後面，不另起一行 */
+body[data-layout="split"][data-input="cards"] #game-screen .b-hand > .b-cmd > h2{flex:none;flex-direction:column;align-items:flex-start;gap:0;margin:0;font-size:13px;line-height:1.3;width:auto}
+body[data-layout="split"][data-input="cards"] #game-screen .b-hand > .b-cmd > h2::before{content:none}
+body[data-layout="split"][data-input="cards"] #game-screen .b-hand > .b-cmd .fixed{flex:1;min-width:0}
+body[data-layout="split"][data-input="cards"] #game-screen .b-hand > .b-cmd .cmd{min-height:40px;padding:4px 8px}
+body[data-layout="split"][data-input="cards"] #game-screen .b-hand > .b-cmd .cmd small{line-height:1.25}
+/* 程式區：標題列與程式之間、程式與預判之間的留白收緊 */
+body[data-layout="split"][data-input="cards"] .prog-head{min-height:0}
+body[data-layout="split"][data-input="cards"] .prog-head .turn-badge{padding-top:2px;padding-bottom:2px}
+body[data-layout="split"][data-input="cards"] .track-wrap{margin:0}
+/* 預判卡：重複的說明只留一份（標題已有「可略過・不影響分數」；第一次作答的鎖定說明已包含「在地圖上點一格作答」） */
+body[data-layout="split"][data-input="cards"] .pred-card.inline .pred-why small{display:none}
+body[data-layout="split"][data-input="cards"] .pred-card.inline:has(.pred-lock) .q small{display:none}
+/* 預判卡排成格子：第一列＝標題｜預判目標｜略過；其餘各占一列（#pred-body 只是容器，內容直接參與排版） */
+body[data-layout="split"][data-input="cards"] .pred-card.inline{display:grid;grid-template-columns:auto minmax(0,1fr) auto;column-gap:10px;align-items:center}
+body[data-layout="split"][data-input="cards"] .pred-card.inline > #pred-body{display:contents}
+body[data-layout="split"][data-input="cards"] .pred-card.inline > *,body[data-layout="split"][data-input="cards"] .pred-card.inline > #pred-body > *{grid-column:1 / -1}
+body[data-layout="split"][data-input="cards"] .pred-card.inline > h2{grid-column:1;grid-row:1;font-size:14px;margin:0;white-space:nowrap}
+body[data-layout="split"][data-input="cards"] .pred-card.inline > #pred-body > .pred-target{grid-column:2;grid-row:1;margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+body[data-layout="split"][data-input="cards"] .pred-card.inline > #pred-body > .pred-opts:has(> .skip:only-child){grid-column:3;grid-row:1}
+body[data-layout="split"][data-input="cards"] .pred-card.inline .pred-opts .skip{height:26px;width:auto;padding:0 10px;font-size:13px}
+/* 作答後（或略過）只有一句狀態：放在第一列右側，卡片只剩一行；RUN 之後的多行結果維持原樣 */
+body[data-layout="split"][data-input="cards"] .pred-card.inline > #pred-body > .pred-note:not(:has(small)){grid-column:3;grid-row:1;white-space:nowrap;display:flex;align-items:center;gap:6px}
+body[data-layout="split"][data-input="cards"] .pred-card.inline{padding:4px 10px;row-gap:1px}
+body[data-layout="split"][data-input="cards"] .pred-card.inline > h2{line-height:1.4}
+body[data-layout="split"][data-input="cards"] .pred-card.inline .pred-link{padding:1px 8px;line-height:1.35;min-height:0}
+body[data-layout="split"][data-input="cards"] .track{min-height:90px}
+
+/* ===== 階段 3.4d-4：Level 1、3 指令卡改用官方插畫卡（與 Level 2 同一組 WebP；只作用在 body[data-input="cards"]） ===== */
+/* 手牌：卡圖本身印有名稱；狀態沿用 Level 2 的表現方式（選取＝黃色外框＋上移、已排入＝淡化、不可用＝游標停用） */
+body[data-input="cards"] #game-screen #hand .card{aspect-ratio:400/460;width:100%;max-width:96px;justify-self:center;padding:0;border:0;border-radius:22%;background:none;box-shadow:none;gap:0;overflow:visible;transition:transform .12s ease,opacity .12s ease}
+body[data-input="cards"] #hand .card img{display:block;width:100%;height:100%;object-fit:contain;pointer-events:none;user-select:none;-webkit-user-drag:none;filter:drop-shadow(0 3px 3px rgba(10,50,80,.28))}
+body[data-input="cards"] #hand .card:hover:not(:disabled){transform:translateY(-2px)}
+body[data-input="cards"] #hand .card:active:not(:disabled){transform:translateY(2px) scale(.97)}
+body[data-input="cards"] #hand .card:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+body[data-input="cards"] #game-screen #hand .card.used{opacity:.32;filter:grayscale(.55)}
+body[data-input="cards"] #game-screen #hand .card.sel{background:none;box-shadow:none;outline:4px solid var(--sun);outline-offset:1px;transform:translateY(-5px)}
+body[data-input="cards"] #game-screen #hand .card.sel::after{content:"✓";position:absolute;right:-6px;top:-8px;width:22px;height:22px;border-radius:50%;background:var(--sun-ink);color:#fff;font-size:13px;font-weight:700;line-height:22px;text-align:center}
+body[data-input="cards"] #hand .card{position:relative}
+/* 換牌模式：可選的牌加上虛線外框提示 */
+body[data-input="cards"] #game-screen .b-hand:has(#btn-cancel:not([hidden])) #hand .card:not(.sel){outline:2px dashed #d9b42f;outline-offset:1px}
+/* 棄牌堆最上面那張的小縮圖 */
+body[data-input="cards"] #discard-stack .top img{display:block;width:100%;height:100%;object-fit:contain}
+/* 程式排列區：插畫卡＋左上角序號（同 Level 2），執行狀態用外框表示 */
+body[data-input="cards"] .pslot.filled{border:0;background:none;box-shadow:none;padding:0;justify-content:flex-start}
+body[data-input="cards"] .pslot.filled img{display:block;width:100%;height:auto;aspect-ratio:400/460;object-fit:contain;pointer-events:none;user-select:none;filter:drop-shadow(0 2px 2px rgba(10,50,80,.25))}
+body[data-input="cards"] .pslot.filled .no{top:-7px;left:-6px;z-index:2;min-width:20px;height:20px;padding:0 4px;border-radius:10px;background:var(--ink);color:#fff;font-size:11px;line-height:20px;text-align:center;box-shadow:0 1px 2px rgba(0,0,0,.3)}
+body[data-input="cards"] .pslot.filled.active{background:none;box-shadow:none;outline:3px solid #2a9d8f;outline-offset:2px;border-radius:14px;transform:translateY(-3px)}
+body[data-input="cards"] .pslot.filled.warn{background:none;outline:3px solid #ef8a73;outline-offset:2px;border-radius:14px}
+body[data-input="cards"] .pslot.filled.failed{background:none;box-shadow:none;outline:3px solid #b3261e;outline-offset:2px;border-radius:14px}
+body[data-input="cards"] .pslot.filled.cmdslot{background:none;box-shadow:none}
+body[data-input="cards"] .pslot.filled .why{position:absolute;left:-2px;right:-2px;bottom:-2px;z-index:2;background:rgba(255,255,255,.94);border-radius:6px;padding:1px 2px}
+/* 迴圈標頭：小卡圖 */
+body[data-input="cards"] .loop-head .loop-img{width:34px;height:auto;aspect-ratio:400/460;object-fit:contain}
+/* 常駐指令：小卡圖取代圖示，名稱與說明文字保留 */
+body[data-input="cards"] .cmd .cmd-img{width:28px;height:auto;aspect-ratio:400/460;flex:none;object-fit:contain;background:none;box-shadow:none;padding:0}
+
+/* ===== 階段 4.2：共用按鈕編輯器擴充（迴圈 ×2、解纏）。只有關卡設定 LEVEL.editor 時才出現；Level 2 正式關卡不受影響 ===== */
+.bcard[hidden]{display:none}
+/* 有擴充指令時：移動 4 張一列；拾取、卸載、解纏、迴圈在第二列（固定 4 欄，不用寬版的 4＋2 排法） */
+body[data-input="buttons"] .btn-cards.ext{grid-template-columns:repeat(4,minmax(0,1fr))}
+body[data-input="buttons"] .btn-cards.ext .bc-work .bcard:first-child{grid-column:1}
+body[data-input="buttons"] .bcard.not-in-loop:not(:disabled){opacity:.4}
+/* 迴圈區塊：紫色框＝標頭＋裡面的指令；編輯中是虛線框 */
+body[data-input="buttons"] .track.has-loop{height:auto;min-height:124px;overflow:visible}
+.bloop{position:relative;display:inline-flex;flex-wrap:wrap;align-items:center;gap:12px 8px;padding:12px 8px 6px 12px;border:2px solid #8e6cc9;border-radius:16px;background:#f5f0ff;max-width:100%}
+.bloop.open{border-style:dashed;border-color:#6b4fa3;background:#efe6ff;box-shadow:0 0 0 3px rgba(142,108,201,.18)}
+.bloop.active{box-shadow:0 0 0 3px rgba(42,157,143,.35)}
+.bloop.failed{border-color:#b3261e}
+.bloop .bslot.loophead .bno{background:#6b4fa3}
+.bloop .bslot.inloop .bno{background:#8e6cc9;font-size:11px}
+.bloop .bslot.next.inloop{border-color:#b9a3e3;background:#fff}
+.bloop .bslot.next.inloop .bno{background:#b9a3e3}
+.loop-act{font:inherit;font-size:13px;font-weight:700;min-height:34px;padding:0 10px;border-radius:17px;border:2px solid #6b4fa3;background:#fff;color:#4b3383;cursor:pointer;touch-action:manipulation;white-space:nowrap}
+.loop-act.add{min-width:34px;padding:0;font-size:18px;line-height:1}
+.loop-act:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+.loop-empty{font-size:12px;font-weight:700;color:#b3261e}
+.loop-pass{font-size:12px;font-weight:700;color:#4b3383;background:#fff;border-radius:10px;padding:2px 8px}
+@media (max-width:600px){ .bloop{gap:12px 6px;padding:12px 6px 6px 10px} .loop-act{font-size:12px;min-height:32px} }
+/* 有空迴圈時 RUN 旁的原因 */
+.loop-lock{display:none}
+body[data-input="buttons"] .loop-lock:not([hidden]){display:block;grid-column:1 / -1;font-size:12px;font-weight:700;color:#b3261e;background:#fdecea;border:1px solid #ef8a73;border-radius:8px;padding:4px 8px;text-align:center;line-height:1.5}
+
+/* ===== 階段 4.3A：Level 1 改用按鈕編輯器（沒有洋流：不顯示等待一回合；有第一次預判要求時顯示 RUN 鎖） ===== */
+body[data-input="buttons"] #btn-wait[hidden]{display:none}
+body[data-input="buttons"] .run-lock:not([hidden]){display:block;grid-column:1 / -1}
+
+/* 手機：程式裡有迴圈時，指令格稍微縮小、迴圈框更緊湊，避免迴圈換到下一行把 RUN 往下推 */
+@media (max-width:600px){
+  body[data-input="buttons"] .track.has-loop{gap:12px 6px;padding-left:6px;padding-right:4px}
+  body[data-input="buttons"] .track.has-loop .bslot{flex-basis:44px}
+  body[data-input="buttons"] .track.has-loop .bloop{gap:12px 5px;padding:12px 5px 5px 9px}
+  body[data-input="buttons"] .track.has-loop .loop-act{min-height:30px;padding:0 8px;font-size:12px}
+}
+
+/* ===== 階段 4.3B：迴圈執行完成但不算任務迴圈（不是錯誤：琥珀色虛線＋原因） ===== */
+.bloop.nq{border-color:#d99a00;border-style:dashed;background:#fff8e1}
+.bslot.nq{outline:3px dashed #d99a00;outline-offset:2px}
+.loop-block.nq{outline:3px dashed #d99a00;outline-offset:2px}
+
+/* 階段 4.3B：寬版指令卡區（≥500px）有迴圈時仍排成一列（移動 4 張｜作業＋迴圈 3 或 4 張），右欄不會多一列而讓錯誤暫停時需要捲動 */
+@container (min-width:500px){
+  body[data-input="buttons"] .btn-cards.ext{grid-template-columns:repeat(4,minmax(0,1fr)) 6px repeat(3,minmax(0,1fr))}
+  body[data-input="buttons"] .btn-cards.ext.ext2{grid-template-columns:repeat(4,minmax(0,1fr)) 6px repeat(4,minmax(0,1fr))}
+  body[data-input="buttons"] .btn-cards.ext .bc-work .bcard:first-child{grid-column:6}
+}
+
+/* ===== 階段 4.4A：Level 3 改用按鈕輸入。3.4c 的精簡「出航前預判」卡樣式（原本只給抽牌輸入）同樣套用到按鈕輸入；Level 2 沒有預判卡，不受影響 ===== */
+body[data-layout="split"][data-input="buttons"] #pred-slot:not(:empty){margin-top:0}
+body[data-layout="split"][data-input="buttons"] .pred-card.inline{position:relative;margin-top:0;padding:6px 10px}
+body[data-layout="split"][data-input="buttons"] .pred-card.inline .pred-target{font-size:13px;margin:0 0 2px}
+body[data-layout="split"][data-input="buttons"] .pred-card.inline .pred-why{font-size:12.5px;margin:0 0 2px}
+body[data-layout="split"][data-input="buttons"] .pred-card.inline .pred-why small{display:inline;margin-left:4px}
+body[data-layout="split"][data-input="buttons"] .pred-card.inline .pred-lock{font-size:12.5px;margin:0 0 2px;display:inline-block}
+body[data-layout="split"][data-input="buttons"] .pred-card.inline .q{font-size:13px;margin:0}
+body[data-layout="split"][data-input="buttons"] .pred-card.inline .q br{display:none}
+body[data-layout="split"][data-input="buttons"] .pred-card.inline .q small{margin-left:4px}
+body[data-layout="split"][data-input="buttons"] .pred-card.inline .pred-note{margin:0;font-size:13px}
+body[data-layout="split"][data-input="buttons"] .pred-card.inline .pred-why small{display:none}
+body[data-layout="split"][data-input="buttons"] .pred-card.inline:has(.pred-lock) .q small{display:none}
+body[data-layout="split"][data-input="buttons"] .pred-card.inline{display:grid;grid-template-columns:auto minmax(0,1fr) auto;column-gap:10px;align-items:center}
+body[data-layout="split"][data-input="buttons"] .pred-card.inline > #pred-body{display:contents}
+body[data-layout="split"][data-input="buttons"] .pred-card.inline > *,body[data-layout="split"][data-input="buttons"] .pred-card.inline > #pred-body > *{grid-column:1 / -1}
+body[data-layout="split"][data-input="buttons"] .pred-card.inline > h2{grid-column:1;grid-row:1;font-size:14px;margin:0;white-space:nowrap}
+body[data-layout="split"][data-input="buttons"] .pred-card.inline > #pred-body > .pred-target{grid-column:2;grid-row:1;margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+body[data-layout="split"][data-input="buttons"] .pred-card.inline > #pred-body > .pred-opts:has(> .skip:only-child){grid-column:3;grid-row:1}
+body[data-layout="split"][data-input="buttons"] .pred-card.inline .pred-opts .skip{height:26px;width:auto;padding:0 10px;font-size:13px}
+body[data-layout="split"][data-input="buttons"] .pred-card.inline > #pred-body > .pred-note:not(:has(small)){grid-column:3;grid-row:1;white-space:nowrap;display:flex;align-items:center;gap:6px}
+body[data-layout="split"][data-input="buttons"] .pred-card.inline{padding:4px 10px;row-gap:1px}
+body[data-layout="split"][data-input="buttons"] .pred-card.inline > h2{line-height:1.4}
+body[data-layout="split"][data-input="buttons"] .pred-card.inline .pred-link{padding:1px 8px;line-height:1.35;min-height:0}
+/* 預判卡（嵌在程式區）已顯示鎖定說明時，不再重複顯示 RUN 下方的鎖定文字（和抽牌輸入相同） */
+body[data-layout="split"][data-input="buttons"]:has(.pred-card.inline) .run-lock{display:none}
+
+/* ===== 階段 4.4B：1024px 左右（右欄窄、指令卡排成兩列）時，Level 3 的 8 張指令卡＋出航前預判卡會把 RUN 推出畫面。
+   只在這個情況（分欄版面、預判卡嵌入的關卡、指令卡區 <500px）把卡片縮到和 1366px 寬版 3-1 相同的大小（70px 寬），仍排兩列。
+   Level 1、2 沒有嵌入式預判卡，不受影響；手機（≤860px）不受影響。 ===== */
+@media (min-width:861px){
+  @container (max-width:499px){
+    body[data-layout="split"][data-input="buttons"][data-pred-inline="1"] .bcard{max-width:70px}
+  }
+}
+
+/* ===== 階段 4.5B-1：教學提示卡（js/tutorial.js）=====
+   不鎖畫面：高亮只畫外框（pointer-events:none），不加遮罩；提示卡只佔自己的位置。
+   ≥861px 浮動在目標旁邊（避開 RUN、等待、繼續、停止、預判卡等）；≤860px 嵌入頁面流中，不浮動。 */
+.coach{box-sizing:border-box;background:var(--paper);color:var(--ink);border:2.5px solid var(--ink);border-radius:14px;box-shadow:0 4px 0 var(--ink);padding:12px 14px 12px;font-family:var(--f-body);line-height:1.6;position:relative}
+.coach[hidden]{display:none}
+.coach.floating{position:fixed;z-index:55;width:min(320px,calc(100vw - 24px))}
+.coach.inline{width:auto;margin:0 0 10px}
+.coach-tag{margin:0 0 2px;font-size:12px;font-weight:700;color:var(--ink-soft)}
+.coach-title{margin:0 30px 4px 0;font-family:var(--f-display);font-weight:400;font-size:17px;line-height:1.35}
+.coach-text{font-size:14px}
+.coach-text p{margin:0 0 6px}
+.coach-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;align-items:center;gap:8px;margin-top:8px}
+.coach-ok{font:inherit;font-weight:700;background:var(--sun);color:var(--sun-ink);border:2px solid var(--ink);border-radius:10px;padding:6px 16px;min-height:44px;min-width:88px;cursor:pointer;box-shadow:0 2px 0 var(--ink)}
+.coach-x{position:absolute;top:4px;right:4px;width:44px;height:44px;border:0;background:transparent;color:var(--ink);font-size:18px;border-radius:10px;cursor:pointer}
+.coach-x:hover{background:var(--panel)}
+.coach-sub{font:inherit;font-weight:700;background:#fff;color:var(--ink);border:2px solid var(--line);border-radius:10px;padding:6px 12px;min-height:44px;min-width:44px;cursor:pointer}
+.coach-sub:hover{border-color:var(--ink)}
+.coach-sub:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+.coach-wait{margin:6px 0 0;font-size:13px;color:var(--ink-soft)}
+.coach-wait[hidden]{display:none}
+.coach-note{margin:8px 0 0;font-size:12px;line-height:1.5;color:var(--ink-soft)}
+.coach-note[hidden]{display:none}
+.coach.is-guide .coach-tag{color:var(--ink)}
+.coach-ok:focus-visible,.coach-x:focus-visible,.tut-item:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+.coach-ring{position:fixed;z-index:54;pointer-events:none;border:3px solid var(--sun);border-radius:14px;box-shadow:0 0 0 4px rgba(255,176,46,.28);transition:left .18s ease,top .18s ease,width .18s ease,height .18s ease}
+.coach-ring[hidden]{display:none}
+.tut-review{max-width:420px}
+.tut-list{list-style:none;margin:0 0 14px;padding:0;max-height:min(60vh,420px);overflow:auto}
+.tut-list .tut-h{font-weight:700;font-size:13px;color:var(--ink-soft);margin:10px 0 4px}
+.tut-list .tut-empty{font-size:13px;color:var(--ink-soft);margin:8px 0}
+.tut-item{font:inherit;font-weight:700;width:100%;text-align:left;background:var(--panel);color:var(--ink);border:2px solid var(--line);border-radius:10px;padding:8px 10px;margin:0 0 6px;min-height:44px;cursor:pointer}
+.tut-item small{font-weight:400;color:var(--ink-soft)}
+.tut-item:hover{border-color:var(--ink)}
+#tut-review .dlg-cancel{min-height:44px}
+@media (prefers-reduced-motion: reduce){.coach-ring{transition:none}}
+
+/* ===== 階段 4.5B-6：必要資訊完整顯示（只做局部排版，不改字體與美術） ===== */
+/* Level 3 預報條：分段顯示（下一回合／洋流／風向與風力／霧），每一段不斷行，段與段之間可以換行；不縮小文字、不截成「…」 */
+body[data-layout="split"] #game-screen .current-banner #current-text.env-wrap{white-space:normal;overflow:visible;text-overflow:clip;flex:1 1 auto;border-radius:14px;line-height:1.55}
+#current-text .env-seg{display:inline-block;white-space:nowrap;font-weight:inherit}
+#current-text .env-seg:not(:last-child){margin-right:.75em}
+/* 預判卡（嵌在程式區）：預判目標不再截成「…」；放不下時自動換行 */
+body[data-layout="split"][data-input="buttons"] .pred-card.inline > #pred-body > .pred-target{white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere;line-height:1.35}
+/* 窄螢幕：預判目標另起一行（標題與「略過」留在第一行） */
+@media (max-width:600px){
+  body[data-layout="split"][data-input="buttons"] .pred-card.inline > #pred-body > .pred-target{grid-column:1 / -1;grid-row:2}
+}
+/* 結果欄（分欄版面固定高度、可捲動）：還有內容時，底部顯示「往下捲」提示；捲到底就消失 */
+#hint{--hint-bg:#fff6dc}
+#hint.is-error{--hint-bg:#ffe3dd}
+#hint.is-ok{--hint-bg:#e6f6ef}
+body[data-layout="split"] #hint.has-more::after{content:"▼ 還有內容，往下捲";position:sticky;bottom:-8px;display:block;margin:2px -12px -8px;padding:10px 12px 4px;text-align:right;font-size:12px;font-weight:700;color:#5b6b78;background:linear-gradient(to bottom,rgba(255,255,255,0),var(--hint-bg) 55%);pointer-events:none}
+/* 階段 4.5B-6：Level 2 在 1024 寬時「🌊 洋流預報」標籤差 6px 被省略號截斷（4.5B-5B 以前就存在）。只縮左右內距，不縮字。 */
+@media (max-width:1100px){ body[data-layout="split"] #game-screen .current-banner #current-text:not(.env-wrap){padding-left:9px;padding-right:9px} }
+
+/* ===== Stage 4.5C-1：任務進度清單、進入下一關、結算視窗 ===== */
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+/* 標題列：「⚓ 任務＋狀態」、任務進度、進入下一關。放得下就同一列，放不下就自動換行（不增加固定的新列） */
+.mission-head{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 14px;margin:0 0 8px}
+.mission-head > h2{margin:0;flex:0 0 auto;justify-content:flex-start;gap:8px}
+body[data-layout="split"] .b-mission > .mission-head{grid-column:1 / -1;margin:0}
+body[data-layout="split"] .b-mission > .mission-head > h2{margin:0;font-size:13px;line-height:1.4}
+.mission-progress{flex:1 1 240px;min-width:0;font-size:12.5px;line-height:1.5;display:flex;flex-wrap:wrap;gap:0 14px}
+.mission-progress:empty{display:none}
+.mission-progress .mp-row{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 8px}
+.mission-progress .mp-bonus{flex-basis:100%}
+.mission-progress .mp-h{font-weight:700;color:var(--ink-soft);font-size:12px;white-space:nowrap}
+.mission-progress ul{display:flex;flex-wrap:wrap;gap:0 10px;margin:0;padding:0;list-style:none}
+.mission-progress .mp-item{white-space:nowrap;color:var(--ink)}
+.mission-progress .mp-mark{display:inline-block;width:1.1em;font-weight:700;color:var(--ink-soft)}
+.mission-progress .mp-item.done .mp-mark{color:#1f8a5b}
+.mission-progress .mp-item.done{color:#1f6e4c}
+.mission-progress .mp-n{font-family:var(--f-num);font-variant-numeric:tabular-nums}
+.mission-progress .mp-bonus .mp-h{color:#9a6a00}
+.mission-progress .mp-note{font-size:11.5px;color:var(--ink-soft);white-space:nowrap}
+.mission-next{font:inherit;font-weight:700;font-size:12.5px;margin:0 0 0 auto;min-height:30px;padding:2px 12px;border-radius:10px;background:var(--ink);color:#fff;border:2px solid var(--ink);cursor:pointer;align-self:center;white-space:nowrap}
+.mission-next:disabled{opacity:.5;cursor:not-allowed}
+.settle-bonus{margin:0 0 12px;padding:7px 10px;border-radius:10px;background:#fff7e0;border:1px solid #e8c56a;line-height:1.55}
+.dlg-actions .dlg-link{background:none;border:2px solid transparent;color:var(--ink-soft);text-decoration:underline;padding:8px 10px;margin-right:auto}
+@media (max-width:600px){ .dlg-actions .dlg-link{margin-right:0} .mission-progress{flex-basis:100%} .mission-next{width:100%;margin:4px 0 0} }
+@media (pointer:coarse){ .mission-next{min-height:44px} }
+/* 結算按鈕：主要按鈕兩個並排（繼續清理／進入下一關），「返回關卡選擇」放在下面置中；最後一關兩個按鈕並排 */
+#settle-dlg .dlg-actions{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+#settle-dlg .dlg-actions button{min-height:44px}
+#settle-dlg .dlg-actions .dlg-link{grid-column:1 / -1;order:3;justify-self:center;margin:0}
+#settle-dlg .dlg-actions #settle-levels.dlg-ok{order:2}
+/* 任務卡多了進度列後，1024 寬時瀏覽器的「捲動錨定」可能改用左欄的區塊當錨點：
+   左欄的嵌入式教學卡關閉時，畫面會跟著捲回去，右欄的 RUN 與預判卡被往下推（4.5B-3：不推動右欄）。
+   左欄不當錨點 → 錨點留在右欄，RUN 與預判卡的位置不變（和 4.5B 相同）。 */
+body[data-layout="split"] .main-col{overflow-anchor:none}
+
+/* ===================== Stage 5.0：美術整合 ===================== */
+:root{--s5-navy:#0b3a6e;--s5-deep:#082a52;--s5-blue:#00aeef;--s5-sky:#73e0ff;--s5-gold:#ffc83d;--s5-orange:#ff8a00;--s5-green:#2ecc71}
+/* ---- 關卡選擇：三大海域 × 五個任務站 ---- */
+#level-screen{background:linear-gradient(180deg,rgba(6,58,110,.28),rgba(4,40,82,.45)),url("../assets/stage5/ocean_background.webp") center/cover no-repeat fixed,#0a5d9c;padding:18px 14px 28px;place-items:start center}
+#level-screen .level-shell{width:min(1180px,100%);position:relative}
+#level-screen .level-head{margin-bottom:6px}
+#level-screen .level-head h1{display:flex;flex-direction:column;align-items:center;line-height:1.05;font-family:var(--f-display);font-size:clamp(24px,3.2vw,38px);color:#fff;letter-spacing:.08em;padding:8px 26px 10px;border-radius:18px;background:linear-gradient(180deg,#b9773a,#8a5122);border:3px solid #f4c46a;box-shadow:0 5px 0 #5b3313,0 10px 22px rgba(0,0,0,.25);text-shadow:0 3px 0 #5b3313}
+#level-screen .lv-title-en{font-family:var(--f-num);font-size:.42em;letter-spacing:.22em;color:#ffe9a8;text-shadow:none}
+#level-screen .level-back,#level-screen .level-teacher-btn{background:#fff;color:var(--s5-navy);border:3px solid var(--s5-navy);box-shadow:0 4px 0 var(--s5-navy);min-height:44px;padding:8px 16px}
+#level-screen .level-back:hover,#level-screen .level-teacher-btn:hover{background:#eaf8ff}
+#level-screen .level-sub{color:#fff;font-weight:700;text-shadow:0 2px 4px rgba(0,40,80,.6);margin:6px 0 10px;font-size:14px}
+.sea-area{display:grid!important;grid-template-columns:230px 1fr;align-items:center;gap:6px 14px;margin:10px 0!important;padding:10px 14px 10px 10px!important;border-radius:26px!important;background:rgba(255,255,255,.86)!important;border:3px solid #fff!important;box-shadow:0 6px 0 rgba(8,42,82,.35),0 14px 26px rgba(0,30,60,.25)!important;backdrop-filter:none!important;color:var(--s5-navy)}
+.sea-area::after{display:none!important}
+.area-island{position:relative;display:grid;grid-template-columns:120px 1fr;align-items:center;gap:4px;min-height:104px}
+.island-img{width:120px;height:120px;margin:-10px 0;object-fit:contain;filter:drop-shadow(0 4px 4px rgba(0,40,80,.25))}
+.sea-area .level-group-title{display:flex!important;flex-direction:column;align-items:flex-start!important;gap:0!important;margin:0!important;padding:0!important;min-height:0!important;color:var(--s5-navy)}
+.sea-area .level-group-title::before,.sea-area .level-group-title::after{display:none!important}
+.area-lv{font-family:var(--f-num);font-size:13px;font-weight:600;letter-spacing:.12em;color:#fff;background:var(--s5-navy);border-radius:999px;padding:1px 10px}
+.area-name{font-family:var(--f-display);font-size:22px;line-height:1.25;color:var(--s5-deep)}
+.sea-area .level-group-title small{font-size:12px!important;color:#2a5d86!important;font-weight:700!important;line-height:1.3}
+.area-badge{position:absolute;left:58px;top:-6px;width:56px;height:56px;object-fit:contain;filter:drop-shadow(0 3px 3px rgba(0,0,0,.3));animation:badgePop .5s ease-out}
+.area-badge-txt{position:absolute;left:0;bottom:-4px;font-size:11px;font-weight:700;color:#8a5a00}
+@keyframes badgePop{from{transform:scale(.3);opacity:0}to{transform:none;opacity:1}}
+.station-route{list-style:none;margin:0;padding:0;position:relative;display:grid!important;grid-template-columns:repeat(5,1fr)!important;gap:4px!important}
+.station-route::before{content:"";position:absolute;left:10%;right:10%;top:44px;border-top:5px dotted rgba(11,58,110,.35);z-index:0}
+.station-route li{display:flex;justify-content:center;position:relative;z-index:1}
+#level-screen .level-node{all:unset;box-sizing:border-box;cursor:pointer;width:100%;max-width:150px;min-height:44px;display:flex!important;flex-direction:column;align-items:center;gap:1px;padding:2px 2px 4px;border-radius:18px;color:var(--s5-navy);font-family:var(--f-body);position:relative;transition:transform .15s ease}
+#level-screen .level-node::before,#level-screen .level-node::after{display:none!important;content:none!important}
+.station-disc{width:84px;height:84px;display:grid;place-items:center;background:url("../assets/stage5/states/available.svg") center/contain no-repeat;position:relative}
+.level-node[data-st="done"] .station-disc{background-image:url("../assets/stage5/states/complete.svg")}
+.level-node[data-st="lock"] .station-disc{background-image:url("../assets/stage5/states/locked.svg")}
+.station-disc .mission-icon{all:unset;width:58px;height:58px;object-fit:contain;margin-top:-4px;filter:drop-shadow(0 2px 2px rgba(0,0,0,.25))}
+.level-node[data-st="lock"] .mission-icon{filter:grayscale(.85) opacity(.55)}
+#level-screen .level-node .status{all:unset;position:absolute;top:0;left:calc(50% + 22px);width:28px;height:28px;border-radius:50%;display:grid!important;place-items:center;font-size:15px;font-weight:900;border:3px solid #fff;box-shadow:0 2px 0 rgba(0,0,0,.25);z-index:2}
+.level-node[data-st="done"] .status{background:#2ecc71;color:#fff}
+.level-node[data-st="open"] .status{background:#0a84ff;color:#fff;font-size:12px}
+.level-node[data-st="lock"] .status{background:#5f7590;font-size:12px}
+#level-screen .level-node .num{all:unset;font-family:var(--f-num);font-weight:600;font-size:17px;line-height:1.1;color:var(--s5-deep)}
+#level-screen .level-node .node-label{all:unset;font-size:13px;font-weight:700;line-height:1.2;text-align:center;color:var(--s5-navy)}
+#level-screen .level-node .st-text{font-size:11px;font-weight:700;border-radius:999px;padding:0 8px;line-height:18px}
+.level-node[data-st="done"] .st-text{background:#fff1c2;color:#7a5200}
+.level-node[data-st="open"] .st-text{background:#dff2ff;color:#0759a6}
+.level-node[data-st="lock"] .st-text{background:#e3e9f0;color:#4e6178}
+#level-screen .level-node.unlocked:hover{transform:translateY(-3px)}
+#level-screen .level-node.unlocked:hover .station-disc{filter:brightness(1.08)}
+#level-screen .level-node.current .station-disc{filter:drop-shadow(0 0 10px #ffd84a) drop-shadow(0 0 4px #ffd84a)}
+#level-screen .level-node.locked{cursor:not-allowed;opacity:1;filter:none}
+#level-screen .level-node:focus-visible{outline:4px solid var(--s5-gold);outline-offset:2px}
+.level-legend{list-style:none;display:flex;justify-content:center;flex-wrap:wrap;gap:8px 22px;margin:12px auto 0;padding:8px 18px;width:max-content;max-width:100%;border-radius:999px;background:rgba(255,255,255,.9);color:var(--s5-navy);font-weight:700;font-size:14px;box-shadow:0 4px 0 rgba(8,42,82,.3)}
+.level-legend li{display:flex;align-items:center;gap:6px}
+.lg-dot{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font-size:12px;color:#fff;border:2px solid #fff;box-shadow:0 1px 0 rgba(0,0,0,.25)}
+.lg-dot.is-done{background:#f3b400}.lg-dot.is-open{background:#0a84ff;font-size:10px}.lg-dot.is-lock{background:#6f839b;font-size:10px}
+.level-captain{position:fixed;left:max(4px,calc(50% - 760px));bottom:0;width:170px;height:auto;pointer-events:none;filter:drop-shadow(0 6px 10px rgba(0,30,60,.35));z-index:0}
+#level-screen .level-foot{color:#fff;text-shadow:0 1px 3px rgba(0,30,60,.7)}
+@media (max-width:1460px){.level-captain{display:none}}
+@media (max-width:900px){
+  .sea-area{grid-template-columns:1fr;padding:10px!important}
+  .area-island{grid-template-columns:72px 1fr;min-height:72px}
+  .island-img{width:72px;height:72px}
+  .area-badge{left:44px;width:44px;height:44px}
+}
+@media (max-width:600px){
+  #level-screen{padding:10px 8px 20px;background-attachment:scroll}
+  #level-screen .level-head{grid-template-columns:auto 1fr auto;gap:6px}
+  #level-screen .level-head h1{font-size:20px;padding:6px 10px}
+  #level-screen .level-back,#level-screen .level-teacher-btn{padding:6px 10px;font-size:13px}
+  .station-route{gap:2px!important}
+  .station-route::before{top:30px}
+  .station-disc{width:58px;height:58px}
+  .station-disc .mission-icon{width:40px;height:40px}
+  #level-screen .level-node .status{width:22px;height:22px;font-size:11px;left:calc(50% + 14px);border-width:2px}
+  #level-screen .level-node .num{font-size:14px}
+  #level-screen .level-node .node-label{font-size:11px}
+  #level-screen .level-node .st-text{display:none}
+  .area-name{font-size:19px}
+}
+/* ---- 遊戲主畫面：明亮海洋配色（只改外觀，不改尺寸與排版） ---- */
+body:has(#game-screen:not([hidden])){background:linear-gradient(180deg,rgba(214,244,255,.80),rgba(190,234,252,.88)),url("../assets/stage5/ocean_background.webp") center/cover fixed,#bfe9fb}
+#game-screen .top,body[data-theme] #game-screen .top{background:linear-gradient(120deg,#0a6fd1 0%,#00aeef 62%,#38d0ff 100%);border:3px solid var(--s5-navy);box-shadow:0 5px 0 var(--s5-navy),0 12px 24px rgba(8,42,82,.18)}
+body[data-theme="current"] #game-screen .top{background:linear-gradient(120deg,#0a6fd1 0%,#00a6c8 62%,#2fd6d0 100%)}
+body[data-theme="weather"] #game-screen .top,body[data-theme="wind"] #game-screen .top{background:linear-gradient(120deg,#2a56c6 0%,#2f8fe0 62%,#6fc6ff 100%)}
+#game-screen .brand h1{text-shadow:0 3px 0 var(--s5-navy)!important;-webkit-text-stroke:.5px var(--s5-navy)}
+#game-screen .level-pill{background:linear-gradient(180deg,#ffe16a,#ffb320)!important;color:var(--s5-deep)!important;border:2px solid var(--s5-navy)!important;box-shadow:0 3px 0 var(--s5-navy)!important}
+#game-screen .more-btn{border:2px solid var(--s5-navy);box-shadow:0 3px 0 var(--s5-navy)}
+#game-screen .mapcard,#game-screen .box,#game-screen .prog,#game-screen .guide,#game-screen .fold{border-color:#2d7fbf;box-shadow:0 4px 0 rgba(11,58,110,.35),0 10px 22px rgba(8,64,91,.10)}
+#game-screen .box h2,#game-screen .prog h2,#game-screen .guide>summary{color:var(--s5-navy)}
+#game-screen .run{background:linear-gradient(180deg,#ffd84d,#ff9f1c);color:#4a2600;border-color:var(--s5-navy);box-shadow:0 5px 0 var(--s5-navy),0 10px 18px rgba(255,150,30,.22)}
+#game-screen .run:disabled{filter:saturate(.45) brightness(1.05)}
+#game-screen .turn-badge{border-color:var(--s5-navy)}
+#game-screen .ship-img{filter:drop-shadow(0 3px 3px rgba(0,30,60,.45))}
+/* 教學提示卡：女船長頭像（不遮操作，跟著卡片） */
+.coach-captain{float:left;width:58px;height:58px;object-fit:contain;margin:-6px 8px 2px -6px;border-radius:50%;background:radial-gradient(circle at 50% 40%,#e6f8ff 0 58%,#bfe9fb 59% 100%);border:2px solid var(--s5-navy);shape-outside:circle(50%)}
+.coach-captain[hidden]{display:none}
+.coach{border-color:var(--s5-navy)!important;box-shadow:0 4px 0 var(--s5-navy)!important}
+.coach-ok{background:linear-gradient(180deg,#ffd84d,#ffaa22)!important;border-color:var(--s5-navy)!important;box-shadow:0 3px 0 var(--s5-navy)!important;color:#3c2200!important}
+@media (max-width:600px){.coach-captain{width:44px;height:44px}}
+/* Stage 5.0：地圖依實際可用高度縮小（--board-fit 由 fitBoard() 設定），修正 1366×768 教師模式 3-4、3-5 地圖底部超出 */
+@media (min-width:861px){
+  body[data-layout="split"] #game-screen .board-stage,
+  body[data-layout="split"] #game-screen .board-cols,
+  body[data-layout="split"] .main-col .board,
+  body[data-layout="split"] .main-col .shore{max-width:min(clamp(420px,calc(100vh - 410px),600px),var(--board-fit,600px)) !important}
+}
+/* Stage 5.0：1024 寬度任務進度區過高 → 進度項目在同一列內換行，不再一項一行 */
+.mission-progress .mp-row{flex:1 1 100%;flex-wrap:nowrap}
+.mission-progress .mp-row > ul{flex:1 1 0;min-width:0}
+.mission-progress .mp-bonus{flex-wrap:wrap}
+.mission-progress .mp-bonus > ul{flex:0 1 auto}
+@media (max-width:1180px){.mission-progress .mp-note{font-size:11px}}
+/* Stage 5.0：820／390 單欄版面減少不必要的捲動：地圖依視窗高度限制大小，面板內距縮小 */
+@media (max-width:860px) and (min-width:601px){
+  #game-screen .board-stage,#game-screen .board-cols,.main-col .board,.main-col .shore{max-width:min(100%,calc(100vh - 640px),560px)!important;margin-left:auto;margin-right:auto}
+  #game-screen .mapcard{padding:10px 12px}
+}
+@media (max-width:600px){
+  #game-screen .mapcard{padding:8px 8px 8px 22px}
+  #game-screen .box,#game-screen .prog{padding:8px 10px}
+  #game-screen.wrap{padding-top:8px}
+}
+@media (max-width:600px){
+  #game-screen .top{flex-wrap:nowrap;gap:6px}
+  #game-screen .brand{min-width:0;gap:6px}
+  #game-screen .brand h1{font-size:21px!important;white-space:nowrap}
+  #game-screen .more-btn{padding:6px 10px;white-space:nowrap}
+}
+/* ---- 結算：等級徽章與最終任務慶祝（簡單 CSS 效果） ---- */
+.settle-badge{display:flex;align-items:center;gap:12px;margin:0 0 12px;padding:8px 12px;border-radius:14px;background:linear-gradient(180deg,#fff7d6,#ffe9a3);border:2px solid #e0a800;color:#4a3300;animation:badgePop .5s ease-out}
+.settle-badge[hidden]{display:none}
+.settle-badge img{width:72px;height:72px;object-fit:contain;flex:none}
+.confetti{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:0}
+.confetti[hidden]{display:none}
+.confetti i{position:absolute;top:-20px;left:var(--x);width:10px;height:16px;border-radius:3px;background:var(--c);animation:confFall 2.8s ease-in var(--d) 2 both}
+@keyframes confFall{0%{transform:translateY(-20px) rotate(0)}100%{transform:translateY(105vh) rotate(540deg);opacity:.2}}
+#settle-dlg .dlg{position:relative;z-index:1}
+#settle-dlg.is-finale .dlg{border:4px solid var(--s5-gold);box-shadow:0 0 0 6px rgba(255,200,61,.35),0 8px 0 var(--s5-navy)}
+@media (prefers-reduced-motion:reduce){.confetti i{animation:none;display:none}}
+/* Stage 5.0：關卡選擇微調 */
+.sea-area{grid-template-columns:270px 1fr!important;margin:8px 0!important;padding:6px 14px 6px 8px!important}
+.area-name{white-space:nowrap}
+#level-screen .level-sub{margin:4px 0 6px}
+@media (max-width:900px){.sea-area{grid-template-columns:1fr!important}}
+/* ---- Stage 5.1：海洋情報卡（沿用教學提示卡） ---- */
+.coach.is-info{background:linear-gradient(180deg,#f2fbff,#fffdf6)!important}
+.coach.is-info .coach-tag{color:#0a6fb5}
+.info-fig{margin:4px 0 6px;display:flex;justify-content:center;background:radial-gradient(ellipse at center,#dff5ff 0,#f2fbff 70%);border-radius:12px;clear:both}
+.info-fig img{max-width:100%;max-height:120px;object-fit:contain}
+.info-think{margin:4px 0 0!important;padding:4px 8px;border-radius:8px;background:#fff4cf;color:#5a3c00}
+.info-model{display:block;margin-top:4px;color:var(--ink-soft);font-size:11.5px;line-height:1.45}
+@media (max-width:600px){.info-fig img{max-height:90px}}
+/* ---- Stage 5.1：聲音設定 ---- */
+.sound-toggle{position:absolute;z-index:5;width:46px;height:46px;border-radius:50%;border:3px solid var(--s5-navy);background:#fff;box-shadow:0 3px 0 var(--s5-navy);font-size:20px;cursor:pointer;display:grid;place-items:center}
+.sound-toggle:focus-visible{outline:4px solid var(--s5-gold);outline-offset:2px}
+.sound-toggle.on-home{top:14px;right:14px}
+#level-screen .level-head{position:relative}
+.sound-toggle.on-levels{right:0;top:calc(100% + 4px)}
+.sound-dlg{max-width:440px}
+.snd-row{display:grid;grid-template-columns:110px 1fr 44px;align-items:center;gap:10px;margin:10px 0;font-weight:700;color:var(--s5-navy)}
+.snd-row input[type=range]{width:100%;accent-color:#0a84ff;min-height:32px}
+.snd-row b{font-family:var(--f-num);text-align:right}
+.snd-check{display:flex;grid-template-columns:none;gap:8px;flex-wrap:wrap}
+.snd-check input{width:22px;height:22px;accent-color:#0a84ff}
+.snd-check small{font-weight:500;color:var(--ink-soft)}
+.sound-ask{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:60;display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:center;max-width:calc(100vw - 24px);padding:10px 14px;border-radius:18px;background:#fff;border:3px solid var(--s5-navy);box-shadow:0 4px 0 var(--s5-navy);font-weight:700;color:var(--s5-navy)}
+.sound-ask button{min-height:44px;padding:6px 14px}
+.sound-toggle.on-levels{top:50%;right:auto;left:calc(100% - 170px);transform:translateY(-50%)}
+@media (max-width:600px){.sound-toggle.on-levels{left:auto;right:0;top:calc(100% + 6px);transform:none;width:40px;height:40px;font-size:17px}}
+@media (max-width:600px){.sound-ask{width:calc(100vw - 24px);box-sizing:border-box;bottom:10px;gap:8px}.sound-ask span{flex-basis:100%;text-align:center}}
+/* Stage 5.0：小船右側作業格（只是提示外觀） */
+#game-screen .cell.work-side:not(.pred-target-cell)::before{content:"";position:absolute;inset:3px;border:2.5px dashed rgba(255,200,61,.95);border-radius:8px;pointer-events:none;z-index:1}
+/* RC2-B：預判降頻——學生主動開啟 */
+.pred-offer{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin:4px 0 0;font-size:13.5px;color:var(--s5-navy,#0b3a6e);font-weight:700}
+.pred-offer small{display:block;font-weight:500;color:var(--ink-soft);font-size:12px}
+.pred-optin{min-height:40px;padding:6px 14px;border-radius:12px;border:2px solid #6b4bd1;background:#f1ecff;color:#4a2fa8;font-weight:800;cursor:pointer}
+.pred-optin:hover{background:#e6dcff}
+.pred-optin:focus-visible{outline:3px solid #ffc83d;outline-offset:2px}
+/* RC2-B：Level 3 每回合 8 個單位，程式裡有迴圈時指令格較多；平板與小筆電寬度縮小指令格，讓 RUN 留在畫面內 */
+@media (min-width:601px) and (max-width:1180px){
+  body[data-input="buttons"] .track.has-loop{gap:12px 6px;padding-left:6px;padding-right:4px}
+  body[data-input="buttons"] .track.has-loop .bslot{flex-basis:46px}
+  body[data-input="buttons"] .track.has-loop .bloop{gap:12px 5px;padding:12px 5px 5px 9px}
+}
+/* ===================== RC2-C：互動練習 ===================== */
+.mission-practice{min-height:36px;padding:4px 12px;border-radius:999px;border:2px solid var(--s5-navy,#0b3a6e);background:#e9f8ff;color:var(--s5-navy,#0b3a6e);font-weight:800;cursor:pointer;box-shadow:0 2px 0 var(--s5-navy,#0b3a6e)}
+.mission-practice[hidden]{display:none}
+.mission-practice:hover{background:#d6f1ff}
+.practice-back{z-index:80}
+.dlg.practice{max-width:min(860px,96vw);width:100%;padding:16px 18px;max-height:94vh;overflow:auto}
+.pr-head{display:grid;grid-template-columns:auto 1fr auto;gap:12px;align-items:center;margin-bottom:10px}
+.pr-captain{width:92px;height:92px;object-fit:contain;border-radius:50%;background:radial-gradient(circle at 50% 40%,#e6f8ff 0 58%,#bfe9fb 59% 100%);border:3px solid var(--s5-navy,#0b3a6e)}
+.pr-tag{margin:0;font-size:12px;font-weight:800;color:#0a6fb5}
+.pr-head h2{margin:0 0 2px;font-size:22px;color:var(--s5-navy,#0b3a6e)}
+.pr-say{margin:0;font-size:16px;line-height:1.55;color:#123}
+.pr-x{width:44px;height:44px;border-radius:50%;border:2px solid var(--s5-navy,#0b3a6e);background:#fff;font-size:18px;cursor:pointer;align-self:start}
+.pr-body{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:16px;align-items:start}
+.pr-board{position:relative;aspect-ratio:var(--pc)/var(--pr);display:grid;grid-template-columns:repeat(var(--pc),1fr);grid-template-rows:repeat(var(--pr),1fr);border-radius:14px;overflow:hidden;border:3px solid var(--s5-navy,#0b3a6e);background:linear-gradient(160deg,#3cc3f0,#1689d6)}
+.pr-cell{border:1px solid rgba(255,255,255,.35)}
+.pr-obj{position:absolute;object-fit:contain;padding:6%;box-sizing:border-box;transition:left .6s ease-in-out,top .6s ease-in-out;pointer-events:none}
+.pr-ship{filter:drop-shadow(0 3px 3px rgba(0,30,60,.45));z-index:2}
+.pr-mark{position:absolute;display:grid;place-items:center;font-size:12px;font-weight:800;color:#fff;text-shadow:0 1px 2px #000;border:2px dashed rgba(255,255,255,.8);border-radius:8px;box-sizing:border-box}
+.pr-flow{position:absolute;left:6px;top:6px;padding:3px 10px;border-radius:999px;background:rgba(255,255,255,.92);font-weight:800;font-size:14px;color:var(--s5-navy,#0b3a6e);z-index:3}
+.pr-flow-wind{background:#fff7d6}
+.pr-side{display:flex;flex-direction:column;gap:8px;font-size:15px}
+.pr-h{margin:0;font-weight:800;color:var(--s5-navy,#0b3a6e)}
+.pr-cards{display:flex;gap:10px}
+.pr-card{display:flex;flex-direction:column;align-items:center;gap:2px;width:84px;padding:4px;border:2px solid var(--s5-navy,#0b3a6e);border-radius:12px;background:#fff;font-weight:800;font-size:13px;cursor:pointer;min-height:44px}
+.pr-card img{width:56px;height:auto}
+.pr-prog{min-height:56px;padding:6px;border-radius:12px;border:2px dashed #8fb3d3;background:#f6fbff;display:flex;align-items:center}
+.pr-loop{display:flex;align-items:center;gap:6px;padding:6px 8px;border-radius:10px;background:#efe9ff;border:2px solid #7d5cd6;color:#4a2fa8}
+.pr-chip{padding:3px 10px;border-radius:999px;background:#fff;border:2px solid var(--s5-navy,#0b3a6e);font-weight:800;color:var(--s5-navy,#0b3a6e)}
+.pr-empty{color:#6a8aa5;font-size:13px}
+.pr-run-row{display:flex;gap:8px;flex-wrap:wrap}
+.pr-run{min-height:44px;padding:6px 18px;border-radius:14px;border:3px solid var(--s5-navy,#0b3a6e);background:linear-gradient(180deg,#ffd84d,#ff9f1c);color:#4a2600;font-weight:900;font-size:16px;cursor:pointer;box-shadow:0 3px 0 var(--s5-navy,#0b3a6e)}
+.pr-run:disabled{filter:saturate(.3);cursor:not-allowed}
+.pr-clear{min-height:44px;padding:6px 14px;border-radius:14px;border:2px solid #8fb3d3;background:#fff;cursor:pointer;font-weight:700}
+.pr-pass{margin:0;min-height:1.6em;font-size:15px;line-height:1.55}
+.pr-forecast{padding:8px 10px;border-radius:12px;background:#e9f8ff;border:2px solid #6cc3ec}
+.pr-fc{margin:2px 0;font-size:15px}
+.pr-phases{margin:0;padding-left:4px;list-style:none;display:flex;flex-direction:column;gap:2px;font-weight:700;color:#6a8aa5}
+.pr-phases li.now{color:var(--s5-navy,#0b3a6e)}
+.pr-phases li.done{color:#1e8a4c}
+.pr-phases li.done::after{content:" ✓"}
+.pr-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:12px;flex-wrap:wrap}
+.pr-actions button{min-height:44px}
+@media (max-width:700px){.pr-body{grid-template-columns:1fr}.pr-captain{width:64px;height:64px}.pr-say{font-size:15px}}
+@media (prefers-reduced-motion:reduce){.pr-obj{transition:none}}
+/* RC2-C：預判目標＝實線框＋「預判目標」標籤，柔和呼吸三次後停住（不持續閃爍）；作業格＝黃色虛線（不混用） */
+.cell.pred-target-cell::before{border:3px solid #ff9f1c!important;animation:targetBreath 2.6s ease-in-out 3!important;box-shadow:0 0 8px rgba(255,159,28,.55)}
+@keyframes targetBreath{0%,100%{box-shadow:0 0 4px rgba(255,159,28,.45)}50%{box-shadow:0 0 14px rgba(255,159,28,.85)}}
+.pred-tag{position:absolute;left:50%;top:-11px;transform:translateX(-50%);z-index:4;white-space:nowrap;font-size:10.5px;font-weight:800;line-height:1;padding:3px 6px;border-radius:999px;background:#ff9f1c;color:#3c1f00;border:1.5px solid #fff;pointer-events:none}
+@media (prefers-reduced-motion:reduce){.cell.pred-target-cell::before{animation:none!important}}
+/* RC2-C：Level 3 環境預報（和 Level 2 相同的格式） */
+.forecast.fc-weather .fc.next.fc-wind{border-style:solid;border-color:#d9a400;background:#fff8dc;color:#5a4300}
+.forecast.fc-weather .fc.vis{border-color:#7f97b0;background:#f1f5fa;color:#2c4258}
+.forecast .fc[hidden]{display:none}
+/* RC2-C：航海搭檔 */
+.cap-say{display:flex;align-items:center;gap:8px;margin-top:4px;padding:4px 10px 4px 4px;border-radius:14px;background:#fff8e1;border:2px solid #ffd27a;color:#4a3300;font-weight:700;font-size:14px}
+.cap-say img{width:40px;height:40px;object-fit:contain;border-radius:50%;background:#e6f8ff;flex:none}
+.coach-captain{width:72px!important;height:72px!important}
+@media (max-width:600px){.coach-captain{width:52px!important;height:52px!important}}
+.level-captain{width:210px}
+@media (max-width:1460px){.level-captain{display:block!important;position:fixed;left:6px;bottom:0;width:150px;z-index:0;opacity:1}}
+@media (max-width:1100px){.level-captain{display:none!important}}
+/* ===================== RC2-D：美術與操作 ===================== */
+/* D-3 海洋情報：畫面中央的放大卡片 */
+.coach.center{position:fixed!important;left:50%!important;top:50%!important;transform:translate(-50%,-50%);width:min(600px,94vw)!important;max-width:none!important;max-height:92vh;overflow:auto;z-index:90!important;box-shadow:0 0 0 100vmax rgba(4,28,56,.45),0 8px 0 var(--s5-navy,#0b3a6e)!important;padding:18px 22px!important}
+.coach.center .coach-captain{width:96px!important;height:96px!important}
+.coach.center .coach-title{font-size:22px}
+.coach.center #coach-text,.coach.center .coach-text{font-size:17px;line-height:1.65}
+.coach.center .info-fig img{height:200px;width:auto;max-width:100%;max-height:none;object-fit:contain}
+.coach.center .info-think{font-size:16px}
+.coach.center .info-model{font-size:13px}
+.coach.center .coach-ok{min-height:48px;font-size:17px;padding:8px 22px}
+@media (max-width:600px){.coach.center{padding:14px!important;width:94vw!important}.coach.center .info-fig img{max-height:150px}.coach.center #coach-text,.coach.center .coach-text{font-size:16px}.coach.center .coach-captain{width:64px!important;height:64px!important}}
+/* D-2 文字層級：任務與額外挑戰、預報、重要說明、棋盤座標放大（標題 > 重要內容 > 補充說明） */
+.mission-progress{font-size:14px}
+.mission-progress .mp-note{font-size:12.5px}
+#game-screen .mission-txt,#game-screen #mission-student,#game-screen .b-mission > p{font-size:15.5px;line-height:1.55}
+.forecast .fc small{font-size:12px}
+.forecast .fc b{font-size:16px}
+#current-text{font-size:15px}
+.ax{font-size:15px;font-weight:700;color:#2c4f6e}
+.coord{font-size:11px}
+.coach-text{font-size:15px;line-height:1.6}
+#hint-msg{font-size:14.5px}
+.pred-why{font-size:14px}
+/* D-7：棋盤紋理降低一點對比，格線清楚；小船依方向辨識 */
+#game-screen .board{filter:saturate(.92)}
+#game-screen .board .cell{box-shadow:inset 0 0 0 1px rgba(255,255,255,.32)}
+#game-screen .ship-img{width:96%!important;height:96%!important}
+/* D-4 霧：輕量霧層（半透明漸層，緩慢飄移），降低海面對比；看不見的海廢本來就沒有畫在地圖上（只有 🌫️），霧層不會透露它們。
+   霧層很淡，小船方向仍清楚；按鈕與文字不在霧層下。減少動畫時不飄移。 */
+#game-screen .board-stage{position:relative}
+body[data-fog="1"] #game-screen .board-stage::after{content:"";position:absolute;inset:0;pointer-events:none;z-index:5;border-radius:12px;
+  background:radial-gradient(ellipse 60% 40% at 20% 30%,rgba(255,255,255,.42),transparent 70%),radial-gradient(ellipse 55% 45% at 80% 70%,rgba(240,246,252,.40),transparent 70%),linear-gradient(180deg,rgba(225,235,245,.28),rgba(225,235,245,.18));
+  background-size:200% 200%,200% 200%,100% 100%;animation:fogDrift 18s ease-in-out infinite alternate}
+@keyframes fogDrift{from{background-position:0% 0%,100% 100%,0 0}to{background-position:100% 60%,0% 30%,0 0}}
+body[data-fog="1"] #game-screen .board{filter:saturate(.75) contrast(.9)}
+body[data-fog="1"] #game-screen .ship-img{filter:drop-shadow(0 0 4px #fff) drop-shadow(0 3px 3px rgba(0,30,60,.45))}
+@media (prefers-reduced-motion:reduce){body[data-fog="1"] #game-screen .board-stage::after{animation:none}}
+/* D-5 解纏成功：纏繞標記鬆開淡出 → 海廢彈一下 → 礁石上方短暫提示 */
+#game-screen .cell.entangled.untangling{transition:box-shadow .35s ease;box-shadow:inset 0 0 0 2px rgba(107,91,214,0),0 0 0 8px rgba(107,91,214,0)}
+#game-screen .cell.entangled.untangling > *:not(.coord){animation:untangleLoose .38s ease-out}
+@keyframes untangleLoose{0%{transform:rotate(0)}30%{transform:rotate(-8deg) scale(1.05)}60%{transform:rotate(6deg)}100%{transform:rotate(0) scale(1)}}
+#game-screen .cell.untangled-pop img:not(.ship-img),#game-screen .cell.untangled-pop svg{animation:untanglePop .6s ease-out}
+@keyframes untanglePop{0%{transform:scale(.7)}60%{transform:scale(1.15)}100%{transform:scale(1)}}
+.untangle-tip{position:absolute;transform:translate(-50%,-100%);z-index:8;white-space:nowrap;padding:3px 8px;border-radius:999px;background:#2ecc71;color:#fff;font-weight:800;font-size:12px;border:2px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.25);pointer-events:none;animation:tipRise 1.6s ease-out forwards}
+@keyframes tipRise{0%{opacity:0;transform:translate(-50%,-60%)}15%{opacity:1;transform:translate(-50%,-100%)}80%{opacity:1}100%{opacity:0;transform:translate(-50%,-140%)}}
+@media (prefers-reduced-motion:reduce){.untangle-tip{animation:none}#game-screen .cell.untangled-pop img,#game-screen .cell.entangled.untangling > *{animation:none}}
+/* D-8 品牌署名 */
+.brand-sign{margin:0;font-family:var(--f-num);font-size:11.5px;font-weight:600;letter-spacing:.18em;color:rgba(11,58,110,.62);pointer-events:none;user-select:none}
+.brand-sign.on-home{position:absolute;left:50%;bottom:6px;transform:translateX(-50%);color:rgba(255,255,255,.85);text-shadow:0 1px 3px rgba(0,30,60,.6);z-index:2}
+.brand-sign.on-levels{text-align:center;margin-top:4px;color:rgba(255,255,255,.85);text-shadow:0 1px 3px rgba(0,30,60,.7)}
+.brand-sign.on-game{text-align:center;margin:10px 0 4px;grid-column:1 / -1}
+/* D-7 關卡地圖島嶼放大 */
+.sea-area{grid-template-columns:300px 1fr!important}
+.area-island{grid-template-columns:148px 1fr!important}
+.island-img{width:148px!important;height:148px!important;margin:-18px 0!important}
+@media (max-width:900px){.sea-area{grid-template-columns:1fr!important}.area-island{grid-template-columns:96px 1fr!important}.island-img{width:96px!important;height:96px!important;margin:-6px 0!important}}
+#game-screen .current-banner:has(.forecast.fc-weather:not([hidden])) #current-text{display:none}
+/* RC2-D：手機上程式排成兩列（Level 2 上限 6）時，「已滿」提示改放在程式區下方，不蓋住第二列的指令 */
+@media (max-width:600px){body[data-input="buttons"] .track-wrap .cap-note:not([hidden]){position:static;margin:6px 0 0}}
+
+/* ===================== RC2-E：故事與成就 ===================== */
+.settle-head{display:flex;align-items:center;gap:12px;margin-bottom:6px}
+.settle-captain{width:84px;height:84px;object-fit:contain;flex:none;border-radius:50%;background:radial-gradient(circle at 50% 40%,#fff7d6 0 58%,#ffe9a3 59% 100%);border:3px solid var(--s5-navy,#0b3a6e);animation:capHop .6s ease-out}
+.settle-head h2{margin:0}
+.settle-cheer{margin:2px 0 0;font-weight:800;color:#8a5a00;font-size:15px}
+#settle-dlg.is-level-done .settle-captain{width:130px;height:130px;animation:capHop .7s ease-out 2}
+#settle-dlg.is-level-done .settle-badge{font-size:16px}
+#settle-dlg.is-level-done .settle-badge img{width:96px;height:96px}
+@keyframes capHop{0%{transform:scale(.6) translateY(10px);opacity:0}60%{transform:scale(1.08)}100%{transform:none;opacity:1}}
+.ending-back{z-index:95;background:radial-gradient(circle at 50% 35%,rgba(0,174,239,.55),rgba(4,28,56,.85))}
+.dlg.ending{position:relative;max-width:min(640px,94vw);text-align:center;padding:22px 24px 14px;overflow:hidden;border:4px solid var(--s5-gold,#ffc83d);animation:capHop .7s ease-out}
+.ending-rays{position:absolute;inset:-40%;background:repeating-conic-gradient(from 0deg,rgba(255,200,61,.16) 0 10deg,transparent 10deg 20deg);animation:raysSpin 30s linear infinite;pointer-events:none;z-index:0}
+@keyframes raysSpin{to{transform:rotate(360deg)}}
+.dlg.ending > *:not(.ending-rays){position:relative;z-index:1}
+.ending-captain{width:150px;height:150px;object-fit:contain;margin:0 auto -4px;display:block}
+.ending-count{margin:0;font-family:var(--f-num);font-size:18px;font-weight:700;color:#0a6fb5;letter-spacing:.06em}
+.dlg.ending h2{margin:4px 0 10px;font-size:26px;color:var(--s5-navy,#0b3a6e)}
+.ending-badges{display:flex;justify-content:center;gap:14px;margin:6px 0 10px}
+.ending-badges figure{margin:0;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:12px;font-weight:800;color:#6a4b00}
+.ending-badges img{width:88px;height:88px;object-fit:contain;filter:drop-shadow(0 4px 4px rgba(0,0,0,.25))}
+.ending-msg{font-size:17px;line-height:1.6;margin:4px 0}
+.ending-next{font-size:20px;font-weight:900;color:#e07800;margin:6px 0 10px}
+.ending-brand{margin-top:10px!important;text-align:center}
+.ending-confetti{z-index:0}
+@media (max-width:600px){.ending-captain{width:110px;height:110px}.ending-badges img{width:64px;height:64px}.dlg.ending h2{font-size:21px}.settle-captain{width:64px;height:64px}#settle-dlg.is-level-done .settle-captain{width:96px;height:96px}}
+@media (prefers-reduced-motion:reduce){.ending-rays,.settle-captain,.dlg.ending{animation:none}}
+/* RC2-E-4：開場劇情 */
+.story-back{z-index:96;background:linear-gradient(180deg,rgba(4,40,82,.55),rgba(4,28,56,.8)),url("../assets/stage5/ocean_background.webp") center/cover}
+.dlg.story{max-width:min(720px,94vw);padding:18px 20px 12px;text-align:center}
+.story-stage{min-height:340px;display:grid;place-items:center}
+.story-scene{animation:storyIn .6s ease-out;display:flex;flex-direction:column;align-items:center;gap:12px;width:100%}
+@keyframes storyIn{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+.story-img{max-width:100%;max-height:200px;object-fit:contain;border-radius:14px;animation:storyFloat 4s ease-in-out infinite alternate}
+.story-img.big{max-height:230px}
+@keyframes storyFloat{from{transform:translateY(0)}to{transform:translateY(-8px)}}
+.story-islands{display:flex;gap:10px;justify-content:center}
+.story-islands img{width:min(180px,28vw);height:auto;animation:storyFloat 3.5s ease-in-out infinite alternate}
+.story-islands img:nth-child(2){animation-delay:.6s}.story-islands img:nth-child(3){animation-delay:1.2s}
+.story-caption{display:flex;align-items:center;gap:12px;text-align:left;background:#f2fbff;border:2px solid #6cc3ec;border-radius:16px;padding:10px 14px;width:100%;box-sizing:border-box}
+.story-cap{width:72px;height:72px;object-fit:contain;flex:none;border-radius:50%;background:#e6f8ff;border:2px solid var(--s5-navy,#0b3a6e)}
+.story-caption h2{margin:0 0 4px;font-size:20px;color:var(--s5-navy,#0b3a6e)}
+.story-caption p{margin:0;font-size:16.5px;line-height:1.6}
+.story-dots{display:flex;justify-content:center;gap:6px;margin:10px 0 4px}
+.story-dots i{width:10px;height:10px;border-radius:50%;background:#b9d6ea}.story-dots i.on{background:#0a84ff}
+.level-story-btn{margin-left:10px;min-height:34px;padding:3px 12px;border-radius:999px;border:2px solid #fff;background:rgba(255,255,255,.2);color:#fff;font-weight:800;cursor:pointer}
+.level-story-btn:hover{background:rgba(255,255,255,.35)}
+@media (prefers-reduced-motion:reduce){.story-scene,.story-img,.story-islands img{animation:none}}
+/* RC2-F：Level 3 霧天預報多了「視野」卡，手機寬度時改成可以換行，不撐出橫向捲動 */
+@media (max-width:600px){
+  body[data-layout] #game-screen .current-banner .forecast{flex-wrap:wrap;flex:1 1 100%;min-width:0;max-width:100%}
+  #game-screen .forecast .fc{min-width:0}
+}
+/* RC2-F：字級放大後，Level 2 預報的「🌊 洋流預報」標籤在 1024px 被截成「洋流…」→ 標籤不縮小（預報卡可以換行） */
+body[data-layout="split"] #game-screen .current-banner #current-text:not(.env-wrap){flex:0 0 auto;overflow:visible;text-overflow:clip}
+/* ===== RC3-A1：載入畫面 ===== */
+.boot{position:fixed;inset:0;z-index:200;display:grid;place-items:center;background:#0b4f8a url("../assets/rc3/loading/background.webp") center/cover no-repeat;transition:opacity .45s ease}
+.boot.done{opacity:0;pointer-events:none}
+.boot-card{width:min(560px,90vw);padding:22px 26px 18px;border-radius:22px;background:rgba(255,255,255,.88);box-shadow:0 12px 40px rgba(0,40,90,.35);text-align:center;color:#0b3a6e}
+.boot-title{margin:0;font:600 34px/1.1 Fredoka,"Noto Sans TC",sans-serif;letter-spacing:.06em;color:#0a6fc2}
+.boot-msg{margin:6px 0 18px;font-size:19px;font-weight:700}
+.boot-track{position:relative;height:18px;border-radius:999px;background:#cfe9f8;border:2px solid #7cc6ef;margin:30px 0 8px}
+.boot-bar{height:100%;width:0;border-radius:999px;background:linear-gradient(90deg,#33c1ff,#0a84ff);transition:width .25s ease-out}
+.boot-turtle{position:absolute;left:0;top:-38px;width:56px;height:auto;transform:scaleX(-1);transition:left .25s ease-out;filter:drop-shadow(0 2px 2px rgba(0,0,0,.25))}
+.boot-row{display:flex;justify-content:space-between;gap:12px;margin:6px 0 0;font-size:15px}
+.boot-row b{font-size:17px;color:#0a6fc2}
+.boot-retry{margin-top:12px;min-height:44px;padding:6px 22px;border-radius:999px;border:0;background:#ff8a00;color:#fff;font-weight:800;font-size:17px;cursor:pointer}
+.boot.error .boot-msg{color:#c0392b}
+@media (prefers-reduced-motion:reduce){.boot,.boot-bar,.boot-turtle{transition:none}}
+/* RC3-A2：進度提示、最佳紀錄、清除確認 */
+.progress-notice{margin:4px auto 8px;max-width:720px;padding:6px 12px;border-radius:12px;background:rgba(255,255,255,.9);color:#0b3a6e;font-weight:700;text-align:center}
+.settle-best{margin:-6px 0 12px;font-weight:800;color:#0a6fc2}
+.dlg-ok.danger{background:#c0392b;border-color:#a93226;color:#fff}
+/* ===== RC3-C：4×4 互動練習（board_4x4.webp；物件放在量到的格子中心） ===== */
+.dlg.practice{max-width:min(940px,96vw);max-height:96vh;overflow:auto}
+.pr-body{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr)}
+.pr-board-wrap{min-width:0}
+.pr-board4{position:relative;width:100%;max-width:min(480px,60vh);margin:0 auto;aspect-ratio:1024/1018}
+.pr-bg{position:absolute;inset:0;width:100%;height:100%;user-select:none}
+.pr-layer{position:absolute;inset:0}
+.pr-axis{display:flex;max-width:min(480px,60vh);margin:2px auto 0;font-weight:800;color:#0b3a6e;font-size:13px}
+.pr-axis span{flex:1;text-align:center}
+.pr-board4 .pr-obj{position:absolute;padding:0;object-fit:contain;transition:left var(--pr-dur,.45s) linear,top var(--pr-dur,.45s) linear,opacity .35s,transform .35s;pointer-events:none}
+.pr-board4 .pr-reef{z-index:1;opacity:.95}
+.pr-board4 .pr-waste{z-index:3;filter:drop-shadow(0 2px 2px rgba(0,30,60,.4))}
+.pr-board4 .pr-waste.ent{filter:drop-shadow(0 0 4px #ff8a00) drop-shadow(0 2px 2px rgba(0,30,60,.4))}
+.pr-board4 .pr-waste.freed{animation:prFreed .6s ease-out}
+.pr-board4 .pr-waste.picked{opacity:0;transform:scale(.3) translateY(-30%)}
+@keyframes prFreed{0%{transform:translateY(0) rotate(0)}40%{transform:translateY(-22%) rotate(-12deg)}70%{transform:translateY(-8%) rotate(8deg)}100%{transform:none}}
+.pr-board4 .pr-ship{z-index:4;filter:drop-shadow(0 3px 3px rgba(0,30,60,.45))}
+.pr-work{position:absolute;z-index:2;border:3px dashed #ffd84d;border-radius:12px;box-shadow:0 0 0 2px rgba(11,58,110,.55) inset;transition:left var(--pr-dur,.45s) linear,top var(--pr-dur,.45s) linear;pointer-events:none}
+.pr-board4 .pr-mark{position:absolute;z-index:2;border-radius:12px;display:grid;place-items:center;font-size:12px;font-weight:800;color:#fff;text-shadow:0 1px 2px #000;pointer-events:none}
+.pr-mark.from{border:2px dotted rgba(255,255,255,.85);background:rgba(255,255,255,.12)}
+.pr-mark.guess{border:3px solid #ff8a00;background:rgba(255,138,0,.18)}
+.pr-pick{position:absolute;z-index:6;border:2px solid transparent;border-radius:12px;background:transparent;cursor:pointer}
+.pr-pick:hover,.pr-pick:focus-visible{border-color:#ff8a00;background:rgba(255,138,0,.15);outline:none}
+.pr-fx{position:absolute;left:2%;top:2%;z-index:5;display:flex;align-items:center;gap:6px;pointer-events:none}
+.pr-fx-img{width:72px;height:auto;filter:drop-shadow(0 1px 2px rgba(0,0,0,.3))}
+.pr-fx-label{padding:3px 10px;border-radius:999px;background:rgba(255,255,255,.95);font-weight:800;font-size:14px;color:#0b3a6e}
+.pr-cards{flex-wrap:wrap}
+.pr-card:disabled{opacity:.45;cursor:not-allowed}
+.pr-units{font-weight:700;color:#5a3fb0;margin-left:6px}
+.pr-prog{flex-wrap:wrap;gap:6px}
+.pr-loop.open{outline:3px dashed #7d5cd6;outline-offset:2px}
+.pr-nextbtn{margin-top:2px}
+@media (max-width:700px){.pr-body{grid-template-columns:1fr}.pr-board4,.pr-axis{max-width:min(360px,88vw)}}
+@media (prefers-reduced-motion:reduce){.pr-board4 .pr-obj,.pr-work{transition:none}.pr-board4 .pr-waste.freed{animation:none}}
+/* ===== RC3-D：美術與介面 ===== */
+/* 新橫幅：圖片當背景層（cover＝等比例，不變形），文字、Level 標籤、「更多」仍是真的 DOM；左側加深一點讓標題看得清楚 */
+#game-screen .top,body[data-theme] #game-screen .top{
+  background:linear-gradient(90deg,rgba(6,58,120,.78) 0%,rgba(6,58,120,.35) 34%,rgba(6,58,120,0) 60%),url("../assets/rc3/ui/header.webp") center 55%/cover no-repeat,linear-gradient(120deg,#0a6fd1,#38d0ff)}
+#game-screen .top .brand h1{text-shadow:0 2px 0 rgba(4,32,70,.75),0 0 8px rgba(4,32,70,.5)}
+#game-screen .top .more-btn,#game-screen .top .level-pill{box-shadow:0 2px 0 rgba(4,32,70,.45)}
+/* 關卡地圖：三座島放大約 15%、左下女船長放大約 20%；完成只有一個勾勾（拿掉舊的 ::before 勾勾，避免雙勾殘影） */
+.area-island{grid-template-columns:170px 1fr!important}
+.island-img{width:170px!important;height:170px!important;margin:-22px 0!important}
+#level-screen .level-node .status::before,#level-screen .level-node .status::after{content:none!important;display:none!important}
+.level-captain{width:250px}
+@media (max-width:1460px){.level-captain{width:180px}}
+@media (max-width:860px){.area-island{grid-template-columns:84px 1fr!important}.island-img{width:84px!important;height:84px!important;margin:-6px 0!important}}
+/* 開場第四幕三島放大約 30% */
+.story-islands img{width:min(234px,30vw)}
+/* 正式地圖：座標、作業格、預判目標更清楚（作業格＝黃色虛線；預判目標＝橘色實線＋「預判目標」文字，不只靠顏色） */
+.coord{opacity:.72;color:#0b3a6e;font-weight:700;text-shadow:0 0 2px #fff,0 0 2px #fff}
+#game-screen .cell.work-side:not(.pred-target-cell)::before{border:3px dashed #ffd84d;box-shadow:0 0 0 1.5px rgba(11,58,110,.6) inset,0 0 0 1.5px rgba(11,58,110,.6)}
+.board .path-label{font-size:11.5px}
+/* 字體層級：教學標題、正文、補充 */
+.coach-title,#coach .coach-h{font-size:clamp(20px,1.6vw,24px)}
+#coach-text{font-size:clamp(16px,1.15vw,17px);line-height:1.6}
+#hint-title{font-size:clamp(18px,1.4vw,20px)}
+#hint-msg{font-size:16px;line-height:1.6}
+#hint-msg small{font-size:14px}
+/* 找回程式：需要確認時明顯提示 */
+#pt-undo.armed{background:#fff3d6;border-color:#ff9f1c;color:#7a3b00;font-weight:800}
+/* 海洋情報：高清圖片用 contain，不裁切、不變形（霧圖 4:3） */
+.coach.center .info-fig img{height:clamp(180px,30vh,260px);width:auto;max-width:100%;object-fit:contain}   /* 新的高清圖：等比例縮放，不裁切 */
+.pr-raxis{position:absolute;inset:0;pointer-events:none}
+.pr-raxis span{position:absolute;left:-15px;transform:translateY(-50%);font-weight:800;color:#0b3a6e;font-size:13px}
+.pr-board-wrap{padding-left:14px}
+/* RC3-B：迴圈裡的指令不佔外部單位 → 程式可以比 RC2 長；程式區最多長高約 30px（手機 60px），更長就在程式區裡捲動，RUN 不會被推走 */
+body[data-input="buttons"] .track.has-loop{max-height:152px;overflow-y:auto;overflow-x:hidden}
+@media (max-width:600px){body[data-input="buttons"] .track.has-loop{max-height:190px}}
