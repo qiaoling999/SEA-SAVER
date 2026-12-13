@@ -28,7 +28,9 @@ function turnRightDir(dir) { return DIR_ORDER[(DIR_ORDER.indexOf(dir) + 1) % 4];
 function turnLeftDir(dir)  { return DIR_ORDER[(DIR_ORDER.indexOf(dir) + 3) % 4]; }
 
 // ===== collision：碰撞檢查 =====
-function isInsideMap(x, y) { return x >= 1 && x <= MAP_SIZE && y >= 1 && y <= MAP_SIZE; }
+/** RC3-C：互動練習用 4×4 小地圖（LEVEL.mapSize）；正式關卡沒有設定 → 一律 8×8，行為不變 */
+const mapN = () => (typeof LEVEL === "object" && LEVEL && LEVEL.mapSize) || MAP_SIZE;
+function isInsideMap(x, y) { const n = mapN(); return x >= 1 && x <= n && y >= 1 && y <= n; }
 function isReef(x, y) { return has(LEVEL.reefs, x, y); }
 /** 海廢（尚未拾取的寶特瓶）：不能開進去，但不是危險區，不算重大錯誤 */
 function isWaste(x, y) { return has(state.bottles, x, y); }
@@ -196,7 +198,7 @@ function doUntangle(st) {
 const COMMANDS = { pickup: doPickup, unload: doUnload, untangle: doUntangle };
 
 // ===== 環境：洋流方向、天氣序列（固定循環，不隨機） =====
-const wrapCoord = v => ((v - 1 + MAP_SIZE) % MAP_SIZE + MAP_SIZE) % MAP_SIZE + 1;
+const wrapCoord = v => { const n = mapN(); return ((v - 1 + n) % n + n) % n + 1; };
 /** Level 3 環境預報：固定序列，不使用隨機，讓學生可以預測。 */
 function environmentForTurn(turnNo) {
   const seq = LEVEL.weatherSeq;
