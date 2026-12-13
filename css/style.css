@@ -2476,3 +2476,72 @@ body[data-layout="split"] #game-screen .current-banner #current-text:not(.env-wr
 .progress-notice{margin:4px auto 8px;max-width:720px;padding:6px 12px;border-radius:12px;background:rgba(255,255,255,.9);color:#0b3a6e;font-weight:700;text-align:center}
 .settle-best{margin:-6px 0 12px;font-weight:800;color:#0a6fc2}
 .dlg-ok.danger{background:#c0392b;border-color:#a93226;color:#fff}
+/* ===== RC3-C：4×4 互動練習（board_4x4.webp；物件放在量到的格子中心） ===== */
+.dlg.practice{max-width:min(940px,96vw);max-height:96vh;overflow:auto}
+.pr-body{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr)}
+.pr-board-wrap{min-width:0}
+.pr-board4{position:relative;width:100%;max-width:min(480px,60vh);margin:0 auto;aspect-ratio:1024/1018}
+.pr-bg{position:absolute;inset:0;width:100%;height:100%;user-select:none}
+.pr-layer{position:absolute;inset:0}
+.pr-axis{display:flex;max-width:min(480px,60vh);margin:2px auto 0;font-weight:800;color:#0b3a6e;font-size:13px}
+.pr-axis span{flex:1;text-align:center}
+.pr-board4 .pr-obj{position:absolute;padding:0;object-fit:contain;transition:left var(--pr-dur,.45s) linear,top var(--pr-dur,.45s) linear,opacity .35s,transform .35s;pointer-events:none}
+.pr-board4 .pr-reef{z-index:1;opacity:.95}
+.pr-board4 .pr-waste{z-index:3;filter:drop-shadow(0 2px 2px rgba(0,30,60,.4))}
+.pr-board4 .pr-waste.ent{filter:drop-shadow(0 0 4px #ff8a00) drop-shadow(0 2px 2px rgba(0,30,60,.4))}
+.pr-board4 .pr-waste.freed{animation:prFreed .6s ease-out}
+.pr-board4 .pr-waste.picked{opacity:0;transform:scale(.3) translateY(-30%)}
+@keyframes prFreed{0%{transform:translateY(0) rotate(0)}40%{transform:translateY(-22%) rotate(-12deg)}70%{transform:translateY(-8%) rotate(8deg)}100%{transform:none}}
+.pr-board4 .pr-ship{z-index:4;filter:drop-shadow(0 3px 3px rgba(0,30,60,.45))}
+.pr-work{position:absolute;z-index:2;border:3px dashed #ffd84d;border-radius:12px;box-shadow:0 0 0 2px rgba(11,58,110,.55) inset;transition:left var(--pr-dur,.45s) linear,top var(--pr-dur,.45s) linear;pointer-events:none}
+.pr-board4 .pr-mark{position:absolute;z-index:2;border-radius:12px;display:grid;place-items:center;font-size:12px;font-weight:800;color:#fff;text-shadow:0 1px 2px #000;pointer-events:none}
+.pr-mark.from{border:2px dotted rgba(255,255,255,.85);background:rgba(255,255,255,.12)}
+.pr-mark.guess{border:3px solid #ff8a00;background:rgba(255,138,0,.18)}
+.pr-pick{position:absolute;z-index:6;border:2px solid transparent;border-radius:12px;background:transparent;cursor:pointer}
+.pr-pick:hover,.pr-pick:focus-visible{border-color:#ff8a00;background:rgba(255,138,0,.15);outline:none}
+.pr-fx{position:absolute;left:2%;top:2%;z-index:5;display:flex;align-items:center;gap:6px;pointer-events:none}
+.pr-fx-img{width:72px;height:auto;filter:drop-shadow(0 1px 2px rgba(0,0,0,.3))}
+.pr-fx-label{padding:3px 10px;border-radius:999px;background:rgba(255,255,255,.95);font-weight:800;font-size:14px;color:#0b3a6e}
+.pr-cards{flex-wrap:wrap}
+.pr-card:disabled{opacity:.45;cursor:not-allowed}
+.pr-units{font-weight:700;color:#5a3fb0;margin-left:6px}
+.pr-prog{flex-wrap:wrap;gap:6px}
+.pr-loop.open{outline:3px dashed #7d5cd6;outline-offset:2px}
+.pr-nextbtn{margin-top:2px}
+@media (max-width:700px){.pr-body{grid-template-columns:1fr}.pr-board4,.pr-axis{max-width:min(360px,88vw)}}
+@media (prefers-reduced-motion:reduce){.pr-board4 .pr-obj,.pr-work{transition:none}.pr-board4 .pr-waste.freed{animation:none}}
+/* ===== RC3-D：美術與介面 ===== */
+/* 新橫幅：圖片當背景層（cover＝等比例，不變形），文字、Level 標籤、「更多」仍是真的 DOM；左側加深一點讓標題看得清楚 */
+#game-screen .top,body[data-theme] #game-screen .top{
+  background:linear-gradient(90deg,rgba(6,58,120,.78) 0%,rgba(6,58,120,.35) 34%,rgba(6,58,120,0) 60%),url("../assets/rc3/ui/header.webp") center 55%/cover no-repeat,linear-gradient(120deg,#0a6fd1,#38d0ff)}
+#game-screen .top .brand h1{text-shadow:0 2px 0 rgba(4,32,70,.75),0 0 8px rgba(4,32,70,.5)}
+#game-screen .top .more-btn,#game-screen .top .level-pill{box-shadow:0 2px 0 rgba(4,32,70,.45)}
+/* 關卡地圖：三座島放大約 15%、左下女船長放大約 20%；完成只有一個勾勾（拿掉舊的 ::before 勾勾，避免雙勾殘影） */
+.area-island{grid-template-columns:170px 1fr!important}
+.island-img{width:170px!important;height:170px!important;margin:-22px 0!important}
+#level-screen .level-node .status::before,#level-screen .level-node .status::after{content:none!important;display:none!important}
+.level-captain{width:250px}
+@media (max-width:1460px){.level-captain{width:180px}}
+@media (max-width:860px){.area-island{grid-template-columns:84px 1fr!important}.island-img{width:84px!important;height:84px!important;margin:-6px 0!important}}
+/* 開場第四幕三島放大約 30% */
+.story-islands img{width:min(234px,30vw)}
+/* 正式地圖：座標、作業格、預判目標更清楚（作業格＝黃色虛線；預判目標＝橘色實線＋「預判目標」文字，不只靠顏色） */
+.coord{opacity:.72;color:#0b3a6e;font-weight:700;text-shadow:0 0 2px #fff,0 0 2px #fff}
+#game-screen .cell.work-side:not(.pred-target-cell)::before{border:3px dashed #ffd84d;box-shadow:0 0 0 1.5px rgba(11,58,110,.6) inset,0 0 0 1.5px rgba(11,58,110,.6)}
+.board .path-label{font-size:11.5px}
+/* 字體層級：教學標題、正文、補充 */
+.coach-title,#coach .coach-h{font-size:clamp(20px,1.6vw,24px)}
+#coach-text{font-size:clamp(16px,1.15vw,17px);line-height:1.6}
+#hint-title{font-size:clamp(18px,1.4vw,20px)}
+#hint-msg{font-size:16px;line-height:1.6}
+#hint-msg small{font-size:14px}
+/* 找回程式：需要確認時明顯提示 */
+#pt-undo.armed{background:#fff3d6;border-color:#ff9f1c;color:#7a3b00;font-weight:800}
+/* 海洋情報：高清圖片用 contain，不裁切、不變形（霧圖 4:3） */
+.coach.center .info-fig img{height:clamp(180px,30vh,260px);width:auto;max-width:100%;object-fit:contain}   /* 新的高清圖：等比例縮放，不裁切 */
+.pr-raxis{position:absolute;inset:0;pointer-events:none}
+.pr-raxis span{position:absolute;left:-15px;transform:translateY(-50%);font-weight:800;color:#0b3a6e;font-size:13px}
+.pr-board-wrap{padding-left:14px}
+/* RC3-B：迴圈裡的指令不佔外部單位 → 程式可以比 RC2 長；程式區最多長高約 30px（手機 60px），更長就在程式區裡捲動，RUN 不會被推走 */
+body[data-input="buttons"] .track.has-loop{max-height:152px;overflow-y:auto;overflow-x:hidden}
+@media (max-width:600px){body[data-input="buttons"] .track.has-loop{max-height:190px}}
