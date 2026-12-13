@@ -12,7 +12,7 @@
 | RC3-B | `bd12db2` | 迴圈整組 1 個外部單位（裡面 1～5 個）、解纏改額外挑戰、預判只保留「我想預判」、「找回程式」 |
 | RC3-C | `0fe9c38` | 四個 4×4 互動練習（用正式引擎）、教學精簡 |
 | RC3-D | `0939178` | 新橫幅、新卸載圖、高清情報圖、霧不洩漏、依階段的位置標籤、地圖與版面修飾 |
-| RC3-F | F_COMMIT | 全面回歸、截圖、報告 |
+| RC3-F | `df1e001` | 全面回歸、截圖、報告 |
 
 B、C、D 是交錯開發的：`js/script.js`、`js/tutorial.js` 在 B 的 commit 裡也包含 C／D 的文字與教學修改，`css/style.css` 在 D 的 commit 裡也包含 A～C 的樣式。各項修改的歸屬寫在 `docs/dev/RC3-progress.md`。
 
@@ -131,4 +131,7 @@ B、C、D 是交錯開發的：`js/script.js`、`js/tutorial.js` 在 B 的 commi
 
 ## 分支狀態
 
-BRANCH
+- `level2-current-forecast`：RC3 測試完成點 `df1e00197ff85a28d8daef258c8f14fd364b39cb`（之後只多一個更新本報告的 commit），遠端與本機一致，工作樹乾淨。
+- `main`：`166da8b`，**沒有變動**，等待創作者人工驗收與明確批准。
+- 固定試玩網址：https://raw.githack.com/qiaoling999/SEA-SAVER/df1e00197ff85a28d8daef258c8f14fd364b39cb/index.html
+- 回到 RC2：`git checkout 255c2c3`；回到 RC1：`git checkout 0cf5ec7`
