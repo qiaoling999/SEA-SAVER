@@ -348,7 +348,7 @@ completeText: "2 個可回收海廢、2 個一般垃圾都分類正確！",
     rulesFull:["延續前面的聚集規則，並加入風、霧、塑膠袋纏繞、拆分與「解纏」指令。","環境條件採固定循環，確保每次挑戰可預測。"],   // 階段 4.5B-6：Level 2 沒有纏繞與解纏
     intro:[{sel:".current-banner",title:"環境綜合挑戰",text:"從這關開始，要一起看洋流、風向、風力與霧。<br>環境不是隨機的，先看預報再規劃。"}],
     deck:{forward:8,backward:4,turnLeft:5,turnRight:5,loop:3}, openingGuarantee:false,
-    goalTotal:6, goalKinds:{plastic:1}, missionStudent:"正確處理 <b>6 個海廢</b>，至少包含 <b>1 個塑膠袋</b>。塑膠袋被礁石纏住時，可以用「解纏」解開再拾取（額外挑戰）。",
+    goalTotal:6, goalKinds:{plastic:1}, missionStudent:"正確處理 <b>6 個海廢</b>，至少包含 <b>1 個塑膠袋</b>。",
     completeText:"你已經能綜合判斷洋流、風、霧與纏繞！",
   },
   "3-5": {
@@ -370,7 +370,7 @@ completeText: "2 個可回收海廢、2 個一般垃圾都分類正確！",
     rulesFull:["Level 3-5 不新增規則，整合前面所有機制。","環境循環固定為弱風→強風→霧→弱風。"],
     intro:[{sel:".current-banner",title:"SEA SAVER 最終任務",text:"沒有新規則了。<br>先觀察、再預判、安排程式，運用你前面學到的所有方法完成任務。"}],
     deck:{forward:8,backward:4,turnLeft:5,turnRight:5,loop:3}, openingGuarantee:false,
-    goalTotal:7, goalKinds:{plastic:2}, missionStudent:"SEA SAVER 最終任務！正確處理 <b>7 個海廢</b>，至少包含 <b>2 個塑膠袋</b>。被纏住的塑膠袋可以先解纏再拾取（額外挑戰）。",
+    goalTotal:7, goalKinds:{plastic:2}, missionStudent:"SEA SAVER 最終任務！正確處理 <b>7 個海廢</b>，至少包含 <b>2 個塑膠袋</b>。",
     completeText:"SEA SAVER 最終任務完成！你成功運用預測、規劃與除錯處理複雜環境。",
   },
 };

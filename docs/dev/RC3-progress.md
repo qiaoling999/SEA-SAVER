@@ -15,8 +15,8 @@
 | RC3-B 核心規則 | 完成 | 見 git log | rc3-check B 各節、editor、level1、level3、completion、rc2-ui 通過 |
 | RC3-C 練習與教學 | 完成 | 見 git log | rc3-check practice 全部通過（連跑 2 次） |
 | RC3-D 美術介面動畫 | 完成 | 見 git log | rc3-check visual、info-img、layout（6 種視窗）通過 |
-| RC3-F 驗收交付 | 未開始 | | |
-| RC3-E 選做 | 未開始 | | |
+| RC3-F 驗收交付 | 完成 | 見 git log | 全面回歸全部通過；報告 `docs/dev/RC3-final-report.md` |
+| RC3-E 選做 | 未實作（後續工作） | — | 沒有入口、沒有載入 storm 素材 |
 
 ## RC3-A 紀錄
 - **A1 載入畫面**（`js/boot.js`，放在 HTML 最前面）：背景 `assets/rc3/loading/background.webp`，海龜沿進度條移動（水平翻轉朝右）。

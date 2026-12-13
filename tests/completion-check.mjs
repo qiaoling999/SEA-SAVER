@@ -392,7 +392,7 @@ console.log("6. 最後一關、教師說明、任務文字");
   const t = await pg.evaluate(() => { renderLevelTexts(); renderMissionStatus(); return { teacher: document.getElementById("mission-teacher").textContent, info: document.getElementById("mission-info").innerText, progress: document.getElementById("mission-progress").innerText.replace(/\s+/g, " "), sub: document.getElementById("pred-sub").textContent, next: nextLevelId() }; });
   ok(t.next === null, "3-5 沒有下一關");
   ok(/額外挑戰\s*答對霧天預判 1 次/.test(t.info) && /不影響通關與解鎖/.test(t.info) && !/至少成功霧天預判/.test(t.info) && !/預判/.test(t.teacher), `教師詳細資訊有「額外挑戰」、完成條件不含預判：「${t.info.match(/額外挑戰[^\n]*\n?[^\n]*/)}」`);
-  ok(/額外挑戰.*答對霧天預判 0／1.*答錯或略過不影響通關/.test(t.progress) && t.sub === "額外挑戰・不影響通關", `任務進度與預判卡：「${t.progress}」「${t.sub}」`);
+  ok(/額外挑戰.*答對霧天預判 0／1.*不影響通關/.test(t.progress) && t.sub === "額外挑戰・不影響通關", `任務進度與預判卡：「${t.progress}」「${t.sub}」`);
   const tipSrc = fs.readFileSync(path.join(root, "js/tutorial.js"), "utf8");
   ok(tipSrc.includes("預判是額外挑戰，答錯或略過不影響通關。"), "第一次預判提示（tip-l3-pj）寫明「預判是額外挑戰，答錯或略過不影響通關。」");
   const texts = await pg.evaluate(() => LEVEL_ORDER.map(id => LEVELS[id].missionStudent));

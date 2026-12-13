@@ -1842,7 +1842,7 @@ function renderMissionProgress() {
   const { main, bonus } = missionProgress();
   const item = i => `<li class="mp-item${i.done ? " done" : ""}" data-key="${i.key}"><span class="mp-mark" aria-hidden="true">${i.done ? "✓" : "○"}</span>${i.label} <b class="mp-n">${i.have}／${i.need}</b><span class="sr-only">${i.done ? "（已完成）" : "（未完成）"}</span></li>`;
   host.innerHTML = `<div class="mp-row mp-main"><span class="mp-h">主要任務</span><ul>${main.map(item).join("")}</ul></div>`
-    + (bonus.length ? `<div class="mp-row mp-bonus"><span class="mp-h">⭐ 額外挑戰</span><ul>${bonus.map(item).join("")}</ul><span class="mp-note">${(bonusDef() || {}).note || "（答錯或略過不影響通關）"}</span></div>` : "");
+    + (bonus.length ? `<div class="mp-row mp-bonus"><span class="mp-h">⭐ 額外挑戰</span><ul>${bonus.map(item).join("")}</ul><span class="mp-note">${bonus.length > 1 ? "（都不影響通關）" : (bonusDef() || {}).note || "（答錯或略過不影響通關）"}</span></div>` : "");
   // 下一關入口：本關完成過（重新開始也不撤銷）而且下一關已解鎖
   const next = nextLevelId(), btn = document.getElementById("mission-next");
   const show = !!next && (state.completed || completedLevelIds.has(LEVEL.id));

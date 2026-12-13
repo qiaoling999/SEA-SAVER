@@ -2545,3 +2545,8 @@ body[data-layout="split"] #game-screen .current-banner #current-text:not(.env-wr
 /* RC3-B：迴圈裡的指令不佔外部單位 → 程式可以比 RC2 長；程式區最多長高約 30px（手機 60px），更長就在程式區裡捲動，RUN 不會被推走 */
 body[data-input="buttons"] .track.has-loop{max-height:152px;overflow-y:auto;overflow-x:hidden}
 @media (max-width:600px){body[data-input="buttons"] .track.has-loop{max-height:190px}}
+/* RC3-D：任務說明＋練習入口同一列 */
+.b-mission > .mission-line{display:flex;align-items:center;justify-content:space-between;gap:10px;grid-column:1 / -1}
+.b-mission > .mission-line > p{margin:0;flex:1;min-width:0}
+body[data-layout="split"] .b-mission > .mission-line > p{font-size:13.5px;line-height:1.5}
+.b-mission > .mission-line > .mission-practice{flex:none}

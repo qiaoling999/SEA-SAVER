@@ -12,6 +12,7 @@ const pg = await b.newPage({ viewport: { width: +w, height: +h } });
 const errs = []; pg.on("pageerror", e => errs.push(e.message));
 await pg.goto(`http://127.0.0.1:${srv.address().port}/index.html${extra}`);
 await pg.waitForTimeout(400);
+await pg.waitForFunction(() => !document.getElementById("boot") || document.getElementById("boot").hidden, null, { timeout: 15000 }).catch(() => {});   // RC3-A：等真實載入畫面結束
 if (scene !== "home") await pg.evaluate(() => { const a = document.getElementById("sound-ask-off"); if (a) a.click(); });
 if (scene !== "home") {
   if (scene.includes("teacher")) await pg.evaluate(() => { document.body.dataset.mode = "teacher"; refreshLevelOptions(); });
