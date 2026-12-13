@@ -65,7 +65,7 @@ console.log("1. 關卡選擇：三大海域 × 五個任務站");
 console.log("2. 三枚等級徽章");
 {
   const { ctx, pg, errs } = await open();
-  await pg.evaluate(() => { document.body.dataset.mode = "teacher"; refreshLevelOptions(); setMainScreen("levels"); });
+  await pg.evaluate(() => { LEVEL_ORDER.forEach(x => unlockedLevelIds.add(x)); refreshLevelOptions();   /* RC3-A2：教師模式的通關不計入學生進度 → 用學生模式（全部解鎖）測徽章與結局 */ setMainScreen("levels"); });
   const settle = id => pg.evaluate(id => { switchLevel(id); setMainScreen("game"); state.completed = true; state.completedAtRun = 2; state.completedStats = { turns: 4, swaps: 0, execs: 12 }; openSettlement();
     const r = { badge: !document.getElementById("settle-badge").hidden, text: document.getElementById("settle-badge").textContent, conf: !document.getElementById("settle-confetti").hidden, finale: document.getElementById("settle-dlg").classList.contains("is-finale") };
     document.getElementById("settle-dlg").hidden = true; return r; }, id);

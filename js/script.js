@@ -111,7 +111,16 @@ let LEVEL = LEVELS["1-1"];
 const LEVEL_ORDER = ["1-1","1-2","1-3","1-4","1-5","2-1","2-2","2-3","2-4","2-5","3-1","3-2","3-3","3-4","3-5"];
 const unlockedLevelIds = new Set(["1-1"]);
 const completedLevelIds = new Set();
-const badgeShown = new Set();   // Stage 5.0：已頒發過的等級徽章（這次開啟的網頁）
+const badgeShown = new Set();   // Stage 5.0：已頒發過的等級徽章
+// RC3-A2：從本機進度（js/progress.js）還原已完成、已解鎖與徽章；教師模式的遊玩不會寫回
+(function restoreProgress() {
+  const P = window.SeaProgress; if (!P) return;
+  P.data.unlocked.forEach(id => unlockedLevelIds.add(id));
+  P.data.completed.forEach(id => completedLevelIds.add(id));
+  P.data.badges.forEach(t => badgeShown.add(t));
+})();
+/** RC3-A2：學生模式才記錄正式進度（教師選關、測試不污染學生紀錄） */
+const recordsProgress = () => !isTeacherMode();
 function isLevelUnlocked(id) { return isTeacherMode() || unlockedLevelIds.has(id); }
 function highestUnlockedLevel() {
   let id = "1-1";
@@ -1610,7 +1619,7 @@ async function runProgram() {
     // Stage 4.5C-1：第一次答對額外挑戰時在結果欄補一行（不換掉本回合結果）
     const fbLine = learningFeedback(fb, loopResults, steps);
     if (fbLine) appendHintNote(captainSay(fbLine, /^🔍/.test(fbLine) ? "think" : "cheer"));
-    if (bonusJustDone) { appendHintNote(`⭐ 額外挑戰完成：${bonusDef().label}（第 ${state.turns} 回合）！`); if (!justCompleted) updateSessionBonus(); }
+    if (bonusJustDone) { appendHintNote(`⭐ 額外挑戰完成：${bonusDef().label}（第 ${state.turns} 回合）！`); if (!justCompleted) updateSessionBonus(); if (recordsProgress() && window.SeaProgress) SeaProgress.recordBonus(LEVEL.id, bonusDef().label, state.turns); }
     if (justCompleted) openSettlement();
     else if (isFreePlayRun) appendHintNote("🧹 繼續清理紀錄：不會改變正式通關成績。");   // 不換掉本回合結果（洋流、風、預判說明都保留）
     tutEmit("runEnd", { no, turn: state.turns, fatal: !!fatal, completed: justCompleted, statuses: steps.map(st => st.status), loopsValid: !!state.loopsValid, loops: loopResults });
@@ -1623,7 +1632,8 @@ async function runProgram() {
 // ===== 任務結算 =====
 const settleDlg = document.getElementById("settle-dlg");
 function openSettlement() {
-  completedLevelIds.add(LEVEL.id);
+  const student = recordsProgress();
+  if (student) completedLevelIds.add(LEVEL.id);   // RC3-A2：教師模式的通關不算進學生進度（也不會因為直接玩 3-5 得到 15/15）
   const newlyUnlocked = unlockNextLevel(LEVEL.id);
   renderLevelMap();
   if (newlyUnlocked && window.SeaSound) setTimeout(() => SeaSound.sfx("unlock"), 900);   // Stage 5.1：在「任務完成」音效之後
@@ -1635,10 +1645,19 @@ function openSettlement() {
     : LEVEL.completeText;
   document.getElementById("settle-title").textContent = `${LEVEL.name} 任務完成`;
   const st = state.completedStats || { turns: state.turns, swaps: isBtnMode() ? state.waitCount : state.swapCount, execs: state.execCount };
+  // RC3-A2：保存首次完成與最佳紀錄（回合＝RUN＋等待；較差的成績不覆寫最佳）
+  const saved = student && window.SeaProgress ? SeaProgress.recordCompletion(LEVEL.id, { turns: st.turns, runs: st.turns - (st.swaps || 0), waits: st.swaps || 0, units: st.units || 0, actions: st.execs || 0 }) : null;
   // RC2-E：統計定義寫清楚——「完成回合」＝RUN 次數＋等待次數（兩者都算 1 回合）
   document.getElementById("settle-run").textContent = isBtnMode() && LEVEL.current
     ? `在第 ${state.completedAtRun} 次 RUN 完成（共 ${st.turns} 回合＝RUN ${st.turns - st.swaps} 次＋等待 ${st.swaps} 次）`
     : `在第 ${state.completedAtRun} 次 RUN 完成（共 ${st.turns} 回合）`;
+  const bestEl = document.getElementById("settle-best");
+  if (bestEl) {
+    bestEl.hidden = !saved;
+    if (saved) bestEl.textContent = !saved.prev ? "📒 已記錄：第一次完成這個任務站！"
+      : saved.improved ? `🎉 新紀錄！從 ${saved.prev.turns} 回合進步到 ${saved.best.turns} 回合。`
+      : `📒 本關最佳紀錄：${saved.best.turns} 回合（這次 ${st.turns} 回合，最佳紀錄保留）。`;
+  }
   // RC2-E：女船長的一句肯定（依實際情況選一句，不評分）
   const cheers = state.completedWithFatal ? ["完成了！下次先在心裡走一遍，就能避開那一步。"]
     : st.swaps > 0 ? ["你懂得等待時機，讓海廢自己靠過來，很聰明！", "觀察預報再出手，做得好！"]
@@ -1676,10 +1695,12 @@ function openSettlement() {
   // Stage 5.0：等級徽章（該 Level 五關全部完成時頒發；只顯示，不新增解鎖條件或評分）與最終任務慶祝
   const tier = Math.floor(LEVEL_ORDER.indexOf(LEVEL.id) / 5) + 1, area = SEA_AREAS[tier - 1];
   const badgeEl = document.getElementById("settle-badge");
-  const badgeNow = !!area && areaComplete(tier) && !badgeShown.has(tier);   // 第一次五關全部完成時頒發一次
+  const badgeNow = student && !!area && areaComplete(tier) && !badgeShown.has(tier);   // 第一次五關全部完成時頒發一次（RC3：重新整理後也不重複）
   badgeEl.hidden = !badgeNow;
   if (badgeNow) {
     badgeShown.add(tier);
+    if (window.SeaProgress) SeaProgress.recordBadge(tier);
+    if (window.SeaSound) setTimeout(() => SeaSound.sfx("prediction"), 1500);   // RC3-A：海域完成多一層亮音（在完成、解鎖音效之後；音量仍受音效設定控制）
     badgeEl.innerHTML = `<img src="assets/stage5/badges/${area.badge}.webp" alt="" width="96" height="96" onerror="this.remove()"><div><b>🏅 獲得「${area.badgeName}」！</b><br><small>${area.title} ${area.name} 五個任務站全部完成。</small></div>`;
   }
   // RC2-E：Level 完成：較大的歡呼女船長＋徽章＋往下一個海域的一句話
@@ -1692,7 +1713,7 @@ function openSettlement() {
   }
   // RC2-E：最終結局只在 15 關全部完成時出現（不是單純完成 3-5）
   const allDone = LEVEL_ORDER.every(id => completedLevelIds.has(id));
-  const finale = allDone && !endingShown;
+  const finale = student && allDone && !endingShown;
   const conf = document.getElementById("settle-confetti");
   conf.hidden = !(finale || badgeNow);
   if (!conf.hidden) conf.innerHTML = Array.from({ length: finale ? 36 : 18 }, (_, i) => `<i style="--x:${(i * 37) % 100}%;--d:${(i % 7) * .18}s;--c:${["#ffc83d", "#00aeef", "#ff8a00", "#2ecc71", "#73e0ff"][i % 5]}"></i>`).join("");
@@ -1700,10 +1721,10 @@ function openSettlement() {
   if (finale) document.getElementById("settle-title").textContent = "🌊 SEA SAVER 最終任務完成！";
   settleDlg.hidden = false;
   document.getElementById("settle-free").focus();   // 預設停在「繼續清理」：誤按 Enter 也不會離開本關
-  if (finale) { endingShown = true; setTimeout(showEnding, 1200); }
+  if (finale) { endingShown = true; if (window.SeaProgress) SeaProgress.recordEnding(); setTimeout(showEnding, 1200); }
 }
 // ===== RC2-E：最終冒險結局（15 關全部完成時一次） =====
-let endingShown = false;
+let endingShown = !!(window.SeaProgress && SeaProgress.data.ending);   // RC3-A2：已看過結局，重新整理後不再重播
 function showEnding() {
   let d = document.getElementById("ending-dlg");
   if (!d) {
@@ -2658,6 +2679,37 @@ levelSelect.addEventListener("change", () => {
 moreBtn.addEventListener("click", e => { e.stopPropagation(); setMenu(moreMenu.hidden); });
 document.addEventListener("click", e => { if (!moreMenu.hidden && !e.target.closest(".more")) setMenu(false); });
 document.getElementById("menu-restart").addEventListener("click", openRestartDialog);
+// ===== RC3-A2：清除遊戲紀錄（二次確認；只清本遊戲進度，聲音設定保留） =====
+const clearDlg = document.getElementById("clear-dlg");
+document.getElementById("menu-clear-progress").addEventListener("click", () => {
+  setMenu(false); if (running) return;
+  clearDlg.hidden = false; document.getElementById("clear-cancel").focus();
+});
+document.getElementById("clear-cancel").addEventListener("click", () => { clearDlg.hidden = true; moreBtn.focus(); });
+clearDlg.addEventListener("keydown", e => { if (e.key === "Escape") { clearDlg.hidden = true; moreBtn.focus(); } });
+function clearAllProgress() {
+  if (window.SeaProgress) SeaProgress.clear();
+  unlockedLevelIds.clear(); unlockedLevelIds.add("1-1"); completedLevelIds.clear(); badgeShown.clear();
+  completedSessions.length = 0; endingShown = false;
+  if (window.SeaStory && SeaStory.resetSeen) SeaStory.resetSeen();
+  if (window.SeaTutorial && SeaTutorial.reset) SeaTutorial.reset();   // 教學紀錄（含保存的「跳過」）也回到初始
+  refreshLevelOptions();
+  switchLevel("1-1");
+  setMainScreen("levels");
+  showProgressNotice("遊戲紀錄已清除，從 Level 1-1 重新開始。");
+}
+document.getElementById("clear-ok").addEventListener("click", () => { clearDlg.hidden = true; clearAllProgress(); });
+/** 進度狀態的提示（壞掉、舊版本、不能保存）：放在關卡地圖上方，不擋操作 */
+function showProgressNotice(msg) {
+  let el = document.getElementById("progress-notice");
+  if (!el) { el = document.createElement("p"); el.id = "progress-notice"; el.className = "progress-notice"; el.setAttribute("role", "status"); document.querySelector("#level-screen .level-sub").after(el); }
+  el.textContent = msg; el.hidden = !msg;
+}
+(function progressStatusNotice() {
+  const st = window.SeaProgress && SeaProgress.status;
+  const msg = { corrupt: "⚠️ 這台電腦上的遊戲紀錄無法讀取，已從 Level 1-1 開始。", old: "ℹ️ 已沿用舊版本的遊戲紀錄。", blocked: "ℹ️ 這個瀏覽器不允許保存紀錄：關閉網頁後進度不會保留。" }[st];
+  if (msg) showProgressNotice(msg);
+})();
 
 // ===== 操作導覽（逐步聚焦；只是 UI 教學層，不抽牌、不動船、不改程式／預判／紀錄） =====
 const TOUR_STEPS = [
@@ -2814,6 +2866,8 @@ const SEA_AREAS = [
   { tier: 3, title: "LEVEL 3", name: "氣象觀測島", sub: "洋流、風與霧的綜合挑戰", island: "weather", badge: "weather", badgeName: "氣象觀測徽章" },
 ];
 const areaIds = tier => LEVEL_ORDER.slice((tier - 1) * 5, tier * 5);
+/** RC3-A2：關卡地圖上顯示本機保存的最佳紀錄（教師模式不顯示學生紀錄以外的東西） */
+const bestTxt = id => { const b = window.SeaProgress && completedLevelIds.has(id) && SeaProgress.data.best[id]; return b ? `・最佳 ${b.turns} 回合` : ""; };
 const areaComplete = tier => areaIds(tier).every(id => completedLevelIds.has(id));
 function renderLevelMap() {
   const host = document.getElementById("level-map");
@@ -2833,7 +2887,7 @@ function renderLevelMap() {
       return `<li><button type="button" class="level-node ${unlocked ? "unlocked" : "locked"} ${completed ? "completed" : ""} ${current ? "current" : ""}" data-level="${id}" data-tier="${g.tier}" data-st="${st}" ${unlocked ? "" : "disabled"} aria-label="${id} ${STATION_NAMES[id]}，${stText}">
         <span class="station-disc" aria-hidden="true"><img class="mission-icon" src="assets/stage5/missions/${id}.webp" alt="" width="192" height="192" loading="lazy" onerror="this.remove()"></span>
         <span class="status" aria-hidden="true">${completed ? "✓" : unlocked ? "▶" : "🔒"}</span>
-        <span class="num">${id}</span><span class="node-label">${STATION_NAMES[id]}</span><span class="st-text">${stText}</span></button></li>`;
+        <span class="num">${id}</span><span class="node-label">${STATION_NAMES[id]}</span><span class="st-text">${stText}${bestTxt(id)}</span></button></li>`;
     }).join("")}</ol>
   </section>`; }).join("");
 }

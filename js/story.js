@@ -14,7 +14,7 @@
     { img: "assets/stage5/islands/weather.webp", cap: "cheer", title: "第四幕：冒險開始", islands: true,
       text: "三大海域、十五項任務——海洋救援冒險，正式開始！" },
   ];
-  let seen = false, idx = 0;
+  let seen = !!(window.SeaProgress && SeaProgress.data.story), idx = 0;   // RC3-A2：看過就記在本機進度
   const $ = id => document.getElementById(id);
   function build() {
     if ($("story-dlg")) return;
@@ -41,7 +41,7 @@
     $("story-next").textContent = idx < SCENES.length - 1 ? "下一幕 ▶" : "出發！";
     $("story-next").focus();
   }
-  function open() { build(); idx = 0; seen = true; render(); $("story-dlg").hidden = false; }
+  function open() { build(); idx = 0; seen = true; if (window.SeaProgress) SeaProgress.setStorySeen(); render(); $("story-dlg").hidden = false; }
   function close() { const d = $("story-dlg"); if (d) d.hidden = true; }
   /** 第一次按 START：先到關卡地圖，再播故事（測試中不自動播放） */
   function maybeAuto() { if (seen || (TEST && !window.__TEST_CONFIG.story)) return; open(); }
@@ -57,5 +57,5 @@
     head.appendChild(b);
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", addReplayButton); else addReplayButton();
-  window.SeaStory = { open, close, isOpen: () => !!($("story-dlg") && !$("story-dlg").hidden) };
+  window.SeaStory = { open, close, resetSeen() { seen = false; }, isOpen: () => !!($("story-dlg") && !$("story-dlg").hidden) };
 })();

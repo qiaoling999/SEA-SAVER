@@ -134,7 +134,7 @@ if (section("fog", "D-4／D-5／D-8. 霧、解纏動畫、品牌署名")) {
 
 if (section("ending", "E. 通關角色、Level 完成、最終結局（15 關都完成才出現）、開場劇情")) {
   const { ctx, pg, errs } = await open();
-  await pg.evaluate(() => { document.body.dataset.mode = "teacher"; refreshLevelOptions(); });
+  await pg.evaluate(() => { LEVEL_ORDER.forEach(x => unlockedLevelIds.add(x)); refreshLevelOptions();   /* RC3-A2：教師模式的通關不計入學生進度 → 用學生模式（全部解鎖）測徽章與結局 */ });
   const settle = id => pg.evaluate(id => { switchLevel(id); setMainScreen("game"); state.completed = true; state.completedAtRun = 3; state.completedStats = { turns: 5, swaps: 2, execs: 12 }; openSettlement();
     const r = { cheer: document.getElementById("settle-cheer").textContent, cap: !!document.getElementById("settle-captain"), run: document.getElementById("settle-run").textContent, levelDone: document.getElementById("settle-dlg").classList.contains("is-level-done") };
     document.getElementById("settle-dlg").hidden = true; return r; }, id);

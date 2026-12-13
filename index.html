@@ -4,7 +4,7 @@
 
 
 
-  <link rel="stylesheet" href="css/style.css?v=443b86c976">
+  <link rel="stylesheet" href="css/style.css?v=b69bd5096c">
 </head><body>
 <title>SEA SAVER｜海洋思考與問題解決挑戰</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -17,6 +17,29 @@
 
 
 
+
+<!-- RC3-A2：清除遊戲紀錄（二次確認） -->
+<div class="dlg-back" id="clear-dlg" hidden>
+  <div class="dlg" role="alertdialog" aria-modal="true" aria-labelledby="clear-title" aria-describedby="clear-desc">
+    <h2 id="clear-title">清除遊戲紀錄？</h2>
+    <p id="clear-desc">這台電腦上 SEA SAVER 的闖關進度、徽章、最佳紀錄和額外挑戰都會清除，回到 Level 1-1 重新開始。<br><small>聲音設定會保留。這個動作不能復原。</small></p>
+    <div class="dlg-actions"><button type="button" class="dlg-cancel" id="clear-cancel">不要清除</button><button type="button" class="dlg-ok danger" id="clear-ok">確定清除</button></div>
+  </div>
+</div>
+<!-- RC3-A1：真實載入畫面（進度＝實際完成的資源數；失敗會降級或提供重新載入） -->
+<div class="boot" id="boot" role="status" aria-live="polite">
+  <div class="boot-card">
+    <h1 class="boot-title">SEA SAVER</h1>
+    <p class="boot-msg">正在準備海洋任務…</p>
+    <div class="boot-track" role="progressbar" aria-label="載入進度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+      <div class="boot-bar" id="boot-bar"></div>
+      <img class="boot-turtle" id="boot-turtle" src="assets/rc3/loading/turtle.webp" alt="" width="56" height="50">
+    </div>
+    <p class="boot-row"><span id="boot-stage">正在啟動…</span><b id="boot-pct">0%</b></p>
+    <button type="button" class="boot-retry" id="boot-retry" hidden>重新載入</button>
+  </div>
+</div>
+<script src="js/boot.js?v=b69bd5096c"></script>
 
 <!-- SEA SAVER 主畫面 -->
 <section class="front-screen" id="home-screen" aria-label="SEA SAVER 主畫面">
@@ -82,6 +105,7 @@
           <button type="button" role="menuitem" id="menu-tour">操作說明<small>重新看一次基本操作</small></button>
           <button type="button" role="menuitem" id="menu-review">教學回顧<small>重新看本關與學過的提示</small></button>
           <button type="button" role="menuitem" id="menu-sound">聲音設定<small>背景音樂、音效、專注模式、靜音</small></button>
+          <button type="button" role="menuitem" id="menu-clear-progress">清除遊戲紀錄<small>清除這台電腦上的闖關進度（聲音設定保留）</small></button>
           <button type="button" role="menuitem" id="menu-restart">重新開始本關<small id="menu-restart-sub">從 Level 1-1 第一步重新玩</small></button>
           <button type="button" role="menuitem" id="menu-tut-toggle" class="teacher-only" aria-pressed="true">教學提示：開<small>按一下關閉自動提示</small></button>
           <button type="button" role="menuitem" id="menu-tut-reset" class="teacher-only">重設教學紀錄<small>讓看過的提示可以再出現</small></button>
@@ -395,6 +419,7 @@
       <div><h2 id="settle-title">任務完成</h2><p class="settle-cheer" id="settle-cheer"></p></div></div>
     <p id="settle-msg"></p>
     <p class="muted" id="settle-run" style="margin:-8px 0 12px"></p>
+    <p class="settle-best" id="settle-best" hidden></p>
     <p class="unlock-msg" id="settle-unlock" hidden></p>
     <dl class="settle-stats">
       <div><dt>完成回合</dt><dd id="stat-turns">0</dd></div>
@@ -516,11 +541,12 @@
 
 
 
-  <script src="js/levels.js?v=443b86c976"></script>
-  <script src="js/engine.js?v=443b86c976"></script>
-  <script src="js/script.js?v=443b86c976"></script>
-  <script src="js/tutorial.js?v=443b86c976"></script>
-  <script src="js/sound.js?v=443b86c976"></script>
-  <script src="js/practice.js?v=443b86c976"></script>
-  <script src="js/story.js?v=443b86c976"></script>
+  <script src="js/progress.js?v=b69bd5096c"></script>
+  <script src="js/levels.js?v=b69bd5096c"></script>
+  <script src="js/engine.js?v=b69bd5096c"></script>
+  <script src="js/script.js?v=b69bd5096c"></script>
+  <script src="js/tutorial.js?v=b69bd5096c"></script>
+  <script src="js/sound.js?v=b69bd5096c"></script>
+  <script src="js/practice.js?v=b69bd5096c"></script>
+  <script src="js/story.js?v=b69bd5096c"></script>
 </body></html>

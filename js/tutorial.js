@@ -122,6 +122,8 @@
   const newState = () => ({ status: "idle", step: 0, facts: freshFacts(), auto: [], completed: [], dismissed: [], skippedAt: null, restoredSpec: null, runAfterModify: false });
   const GS = Object.fromEntries(GUIDES.map(gd => [gd.id, newState()]));
   const g = GS[GUIDE11.id];   // 1-1 的狀態（測試沿用）
+  // RC3-A2：學生按過「跳過教學」的選擇保存在本機進度（教師模式不保存）；重新開啟網頁後仍尊重
+  if (window.SeaProgress) SeaProgress.data.tutSkipped.forEach(id => { if (GS[id]) GS[id].status = "skipped"; });
   // 三種紀錄分開：看過（mem.seen，實際顯示時）／完成（completed，學生按了繼續或真的做到）／跳過（status = "skipped"，skippedAt＝在第幾步跳過）
   // status：idle（還沒開始）→ active（進行中）→ done（主流程完成）／skipped（跳過）→ complete（之後的步驟也結束）
 
@@ -459,6 +461,7 @@
     const st = GS[gd.id];
     if (st.status !== "active") return;
     st.status = "skipped"; st.skippedAt = st.step + 1; log("guide", gd.id + " skip", how);   // 跳過不會把剩下的步驟記成完成
+    if (window.SeaProgress && !(document.body.dataset.mode === "teacher")) SeaProgress.setTutSkipped(gd.id, true);
   }
   /** 學生操作 → 更新「做過的事」（只記錄目前關卡的引導；不論在哪一步、有沒有跳過都記錄） */
   function guideObserve(name, data) {
@@ -948,6 +951,7 @@
   function reset() {   // 只重設教學紀錄，不動遊戲進度、程式或關卡完成狀態
     mem.seen.clear(); queue = []; suspended = null;
     for (const gd of GUIDES) Object.assign(GS[gd.id], newState());
+    if (window.SeaProgress) GUIDES.forEach(gd => SeaProgress.setTutSkipped(gd.id, false));   // RC3-A2：保存的「跳過」選擇也一起重設
     Object.assign(l2, { runs: 0, waited: false, stepReef: false, envReef: false, deferOpen: null });
     l3Reset(); errReset();   // Level 2：重設後「第一次 RUN／等待」的提示可以再出現
     if (current) { current = null; hide(); }

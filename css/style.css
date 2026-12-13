@@ -2458,3 +2458,21 @@ body[data-fog="1"] #game-screen .ship-img{filter:drop-shadow(0 0 4px #fff) drop-
 }
 /* RC2-F：字級放大後，Level 2 預報的「🌊 洋流預報」標籤在 1024px 被截成「洋流…」→ 標籤不縮小（預報卡可以換行） */
 body[data-layout="split"] #game-screen .current-banner #current-text:not(.env-wrap){flex:0 0 auto;overflow:visible;text-overflow:clip}
+/* ===== RC3-A1：載入畫面 ===== */
+.boot{position:fixed;inset:0;z-index:200;display:grid;place-items:center;background:#0b4f8a url("../assets/rc3/loading/background.webp") center/cover no-repeat;transition:opacity .45s ease}
+.boot.done{opacity:0;pointer-events:none}
+.boot-card{width:min(560px,90vw);padding:22px 26px 18px;border-radius:22px;background:rgba(255,255,255,.88);box-shadow:0 12px 40px rgba(0,40,90,.35);text-align:center;color:#0b3a6e}
+.boot-title{margin:0;font:600 34px/1.1 Fredoka,"Noto Sans TC",sans-serif;letter-spacing:.06em;color:#0a6fc2}
+.boot-msg{margin:6px 0 18px;font-size:19px;font-weight:700}
+.boot-track{position:relative;height:18px;border-radius:999px;background:#cfe9f8;border:2px solid #7cc6ef;margin:30px 0 8px}
+.boot-bar{height:100%;width:0;border-radius:999px;background:linear-gradient(90deg,#33c1ff,#0a84ff);transition:width .25s ease-out}
+.boot-turtle{position:absolute;left:0;top:-38px;width:56px;height:auto;transform:scaleX(-1);transition:left .25s ease-out;filter:drop-shadow(0 2px 2px rgba(0,0,0,.25))}
+.boot-row{display:flex;justify-content:space-between;gap:12px;margin:6px 0 0;font-size:15px}
+.boot-row b{font-size:17px;color:#0a6fc2}
+.boot-retry{margin-top:12px;min-height:44px;padding:6px 22px;border-radius:999px;border:0;background:#ff8a00;color:#fff;font-weight:800;font-size:17px;cursor:pointer}
+.boot.error .boot-msg{color:#c0392b}
+@media (prefers-reduced-motion:reduce){.boot,.boot-bar,.boot-turtle{transition:none}}
+/* RC3-A2：進度提示、最佳紀錄、清除確認 */
+.progress-notice{margin:4px auto 8px;max-width:720px;padding:6px 12px;border-radius:12px;background:rgba(255,255,255,.9);color:#0b3a6e;font-weight:700;text-align:center}
+.settle-best{margin:-6px 0 12px;font-weight:800;color:#0a6fc2}
+.dlg-ok.danger{background:#c0392b;border-color:#a93226;color:#fff}
