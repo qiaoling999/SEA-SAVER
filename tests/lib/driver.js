@@ -33,7 +33,7 @@
       T.refused = 0;   // 階段 3.1：超過每回合上限而沒有加入的張數（和學生在畫面上點第 6 張的結果相同）
       for (const t of spec) {
         if (isObj(t)) {
-          if (typeof cardCount === "function" && cardCount(program) + 1 + t.loop.length > cmdLimit()) { T.refused += 1 + t.loop.length; continue; }
+          if (typeof cardCount === "function" && (cardCount(program) + 1 > cmdLimit() || t.loop.length > (typeof LOOP_MAX_INNER === "number" ? LOOP_MAX_INNER : 99))) { T.refused += 1 + t.loop.length; continue; }   /* RC3-B：迴圈整組 1 個外部單位、裡面最多 5 個 */
           const id = btnSeq++; btnCards.set(id, { id, type: "loop" });
           program.push({ kind: "loop", id, body: t.loop.map(x => makeBtnItem(x)) });
           continue;

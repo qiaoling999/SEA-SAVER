@@ -5,3 +5,19 @@
 | 測試 | 變動 | 原因（規格） |
 |---|---|---|
 | `stage5-check` 2、`rc2-ui-check` ending | 徽章與最終結局改用「學生模式＋全部解鎖」測試，不再切到教師模式 | RC3-A2：教師模式的通關不寫入學生進度，也不能因直接玩 3-5 取得 15/15 |
+| `editor-check` 2～4、7 | 計數改成「迴圈整組 1 個單位」；迴圈裡上限 5；只剩 1 個單位也能開迴圈；外層滿了仍可編輯迴圈；「復原」相關步驟改成「找回程式停用」 | RC3-B 迴圈額度、找回程式 |
+| `level1-check` 3、5、版面 | 迴圈＋拾取＝2 單位；剩下空間可再開迴圈；預判不自動出題、沒有預判鎖（移除測試中強制打開 predLockFirst 的段落）；「排滿 5 個單位」改用 RC3 的滿額程式（前進、迴圈(3)、左轉、右轉、拾取） | RC3-B |
+| `level3-check` 2、3、6、10、11 | 迴圈＋拾取＝2 單位；沒有自動出題與第一次預判鎖；送達足夠不需要解纏就完成 | RC3-B |
+| `completion-check` 4 | 3-4「沒有解纏 → 不能通關」改成「沒有解纏也能通關、解纏列在額外挑戰」 | RC3-B 解纏額外挑戰 |
+| `rc2-ui-check` pred、practice | 第一次也不自動出題，按「我想預判」才出題；RC2 三個練習的檢查由 `rc3-check practice` 取代（舊版只在 `--only practice-rc2` 執行） | RC3-B、RC3-C |
+| `tutorial-check` 10、12 | predShown 的 `locked` 一律 false；「RUN 前的復原」改成「找回程式停用」；「找回後加入又復原」改成「加入又刪除」 | RC3-B |
+| `run.mjs` l2v3 UI 情境 | 「清除 → 復原」「復原刪除」「連續復原」改成找回程式的新規則（還沒 RUN 時停用、草稿要確認） | RC3-B 找回程式 |
+| `route-search.mjs` | 新增 `--prefix`（先照指定回合執行再搜尋）、`--no-untangle` | RC3-B 驗證工具 |
+| `stage5-check`、`rc2-ui-check` ending | （RC3-A）見上 | RC3-A |
+
+## run.mjs 基準更新（舊檔封存在 `tests/baseline/history/rc2-before-rc3/`）
+
+| 基準 | 差異 | 原因 |
+|---|---|---|
+| `l1b-1-1-play`、`l1b-1-5-play`、`1-1-rules`、`1-4-loop-rules` | 只有 `outcome.hintTitle`：「重大錯誤」→「撞到礁石了！」／「差點開出地圖！」 | RC3-C 用語：學生看到具體事件（底層 fatal 狀態不變） |
+| `l1b-1-4-play` | 第 11 回合的迴圈原本因「標頭 1＋裡面各 1」超過 5 個單位被拒，現在整個迴圈只算 1 個單位而被接受 → 之後的步驟、預判題目、hintTitle 隨之不同 | RC3-B 迴圈額度 |

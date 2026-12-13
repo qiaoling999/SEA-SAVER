@@ -52,24 +52,25 @@ console.log("2. 五個單位上限與迴圈（A2）");
   await click(pg, "backward"); u = await ui(pg); ok(u.spec.length === 8, "第 9 個不加入");
   await pg.evaluate(() => { program = []; openLoop = null; invalidatePendingPrediction(); renderCards(); });
   await click(pg, "loop"); await click(pg, "turnLeft"); await click(pg, "turnRight"); await pg.click('[data-loopact="close"]'); await click(pg, "pickup");
-  u = await ui(pg); ok(J(u.spec) === J([{ loop: ["turnLeft", "turnRight"] }, "pickup"]) && u.units === 4, `迴圈 3＋拾取 1＝4 單位：${u.count}`);
+  u = await ui(pg); ok(J(u.spec) === J([{ loop: ["turnLeft", "turnRight"] }, "pickup"]) && u.units === 2, `RC3-B：迴圈（整組 1）＋拾取 1＝2 單位：${u.count}`);
   await skipPred(pg); await run(pg);
   const steps = await pg.evaluate(() => records.runHistory.find(h => !h.wait).steps.map(s => `${s.n}:${s.status}`));
   ok(steps.slice(0, 5).join() === "1-1:ok,1-2:ok,1-1:ok,1-2:ok,1:ok", `迴圈執行 2 次：${J(steps)}`);
   await ctx.close();
 }
 
-// ── 3. 第一次預判鎖（3-1～3-3 原本就有）、改程式清掉未送出的預判 ──
-console.log("3. 第一次預判鎖與改程式清預判");
+// ── 3. RC3-B：取消第一次預判鎖與自動出題；學生按「我想預判」才出題；改程式清掉未送出的預判 ──
+console.log("3. 預判不自動出題、不鎖 RUN；改程式清預判");
 for (const lv of ["3-1", "3-2", "3-3"]) {
   const { ctx, pg } = await open(lv);
   await click(pg, "forward");
   let u = await ui(pg);
-  ok(u.predCard && !u.run && u.lockText, `${lv} 排了移動指令 → 出現出航前預判（嵌在程式區）、RUN 鎖定、卡片內有鎖定說明`);
-  await skipPred(pg); u = await ui(pg); ok(u.run, `${lv} 略過後可以 RUN`);
+  ok(!(await pg.evaluate(() => !!currentPrediction())) && u.run && !u.lockText && await pg.isVisible("#pred-optin"), `${lv} 排了移動指令 → 不自動出題、RUN 可以按、只顯示「我想預判」（RC3-B；舊預期：出題並鎖定）`);
+  await pg.click("#pred-optin"); await pg.waitForTimeout(80);
+  ok(await pg.evaluate(() => !!currentPrediction() && currentPrediction().answer === null), `${lv} 按「我想預判」才出題`);
   await click(pg, "turnLeft");
   const p = await pg.evaluate(() => currentPrediction() ? currentPrediction().answer : "none");
-  u = await ui(pg); ok(p === null && !u.run, `${lv} 加入指令 → 未送出的預判清掉、重新鎖定`);
+  u = await ui(pg); ok(p === null && u.run, `${lv} 加入指令 → 未送出的預判清掉（依新程式重新出題）、RUN 仍可按`);
   await skipPred(pg); await run(pg);
   const r = await pg.evaluate(() => ({ preds: records.predictions.length, turns: state.turns }));
   ok(r.preds === 1 && r.turns === 1, `${lv} RUN 後記錄 1 次預判（略過）`);
@@ -126,7 +127,7 @@ console.log("6. Level 3 完成條件（Stage 4.5C-1：預判是額外挑戰、3-
   const { ctx, pg } = await open("3-4");
   const g = await pg.evaluate(() => { state.delivered = 99; state.deliveredByZone = { A: 9, B: 9 }; state.deliveredByKind = Object.fromEntries(Object.keys(LEVEL.goalKinds || {}).map(k => [k, 9]));
     const del = deliveriesDone(); const a = isLevelGoalMet(); state.untangles = 1; const b = isLevelGoalMet(); records.predictions.push({ status: "answered", match: true, fog: false }); const c = isLevelGoalMet(); return { del, a, b, c, req: { bonus: LEVEL.bonusPrediction, old: "requirePredictionMatch" in LEVEL, unt: !!LEVEL.requireUntangle } }; });
-  ok(g.del && !g.a && g.b && g.c && g.req.bonus === "env" && !g.req.old && g.req.unt, `送達足夠 → 還要解纏；不需要答對預判（預判是額外挑戰）${J(g)}`);
+  ok(g.del && g.a && g.b && g.c && g.req.bonus === "env" && !g.req.old && !g.req.unt, `RC3-B：送達足夠就完成（解纏改為額外挑戰；舊預期：還要解纏）；不需要答對預判 ${J(g)}`);
   await ctx.close();
 }
 
@@ -161,12 +162,12 @@ console.log("10. 等待不清除也不繞過預判；只拾取、只卸載的 RU
 for (const lv of ["3-1", "3-3"]) {
   const { ctx, pg } = await open(lv);
   await click(pg, "forward"); let u = await ui(pg);
-  ok(u.predCard && !u.run, `${lv} 第一次預判出現、RUN 鎖定`);
+  ok(u.run && !u.lockText, `${lv} RC3-B：不自動出題、RUN 不鎖（舊預期：第一次預判出現、RUN 鎖定）`);
   await pg.click("#btn-wait"); await pg.click("#wait-ok"); await pg.waitForFunction(() => !running, null, { timeout: 20000 });
   const w = await pg.evaluate(() => ({ turns: state.turns, waits: state.waitCount, preds: records.predictions.length, matched: records.predictions.filter(p => p.match).length, spec: __T.programSpec() }));
   ok(w.turns === 1 && w.waits === 1 && w.preds === 0 && w.matched === 0, `${lv} 等待一回合：算 1 回合，不產生預判紀錄、不算答對 ${J(w)}`);
   u = await ui(pg);
-  ok(J(w.spec) === J(["forward"]) && u.predCard && !u.run && u.lockText, `${lv} 等待後程式保留，第一次預判鎖仍在（等待不能繞過）`);
+  ok(J(w.spec) === J(["forward"]) && u.run && !u.lockText, `${lv} 等待後程式保留（RC3-B：沒有預判鎖）`);
   const met = await pg.evaluate(() => { state.delivered = 99; state.deliveredByZone = { A: 9, B: 9 }; state.deliveredByKind = Object.fromEntries(Object.keys(LEVEL.goalKinds || {}).map(k => [k, 9])); return isLevelGoalMet(); });
   ok(met, `${lv} Stage 4.5C-1：沒有答對預判，送達足夠也會完成（預判是額外挑戰；舊預期：不會完成）`);
   await ctx.close();
@@ -204,7 +205,7 @@ for (const lv of ["3-1", "3-3"]) {
 // ── 11. 階段 4.4B 修正：RUN 當下的預判必須依「這回合」的天氣判定，學生的答案不能被換題洗掉 ──
 console.log("11. 預判紀錄：RUN 時不換題（下一回合風向不同）");
 const build = (pg, spec) => pg.evaluate(x => __T.buildProgram(x), spec);
-const predNow = pg => pg.evaluate(() => { const p = currentPrediction(); return p && { id: p.targetId, label: p.targetLabel, answer: p.answer, runNo: p.runNo }; });
+const predNow = pg => pg.evaluate(() => { if (!predOptIn) { predOptIn = true; renderCards(); }   /* RC3-B：學生按「我想預判」才出題 */ const p = currentPrediction(); return p && { id: p.targetId, label: p.targetLabel, answer: p.answer, runNo: p.runNo }; });
 // 舊流程會選到的題目：回合數先 +1 再選（只用來證明這個情境確實會觸發原本的問題；選完還原）
 const oldFlowTarget = pg => pg.evaluate(() => { state.turns++; clearSimCache(); const c = chooseCurrentTarget(); state.turns--; clearSimCache(); return c && c.id; });
 async function runWatch(pg) {   // RUN，同時在執行中（寫入本回合紀錄之前）抽查題目有沒有被換掉
@@ -241,9 +242,9 @@ for (const mode of ["correct", "wrong", "none"]) {
 for (const [lv, first] of [["3-1", ["forward", "forward", "turnLeft", "backward", "pickup"]], ["3-2", ["forward", "forward", "turnLeft", "pickup", "turnLeft"]], ["3-3", [{ loop: ["turnLeft", "backward", "backward", "backward"] }]]]) {
   const { ctx, pg } = await open(lv);
   await build(pg, first); let u = await ui(pg);
-  ok(!u.run && u.lockText, `${lv} 第一次預判未作答時 RUN 鎖定`);
+  ok(u.run && !u.lockText, `${lv} RC3-B：沒有作答也能 RUN（舊預期：第一次預判未作答時 RUN 鎖定）`);
   const ans = await pg.evaluate(() => __T.answerCorrect()); u = await ui(pg);
-  ok(u.run, `${lv} 作答後 RUN 解鎖`);
+  ok(u.run, `${lv} 按「我想預判」作答後可以 RUN`);
   await runWatch(pg); const r = await lastRec(pg);
   ok(r.status === "answered" && r.predicted === ans && r.match === true && r.no === 1, `${lv} 第一題記成已作答、答對 ${J(r)}`);
   await ctx.close();

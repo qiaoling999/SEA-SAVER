@@ -64,8 +64,10 @@ for (const lv of ["1-4", "1-5"]) {
   ok(J(u.spec) === J([{ loop: [] }]) && u.units === 1 && !u.run && u.loopLock, `${lv} 空迴圈：佔 1 單位、不能 RUN、顯示原因`);
   await click(pg, "forward"); await click(pg, "turnLeft"); await pg.click('[data-loopact="close"]'); await click(pg, "pickup");
   u = await ui(pg);
-  ok(J(u.spec) === J([{ loop: ["forward", "turnLeft"] }, "pickup"]) && u.units === 4 && u.run && !u.loopLock, `${lv} 迴圈＋拾取共 4 單位、可以 RUN：${u.count}`);
-  await click(pg, "loop"); u = await ui(pg); ok(u.spec.length === 2, `${lv} 剩 1 個單位不能開新迴圈`);
+  // RC3-B：整個迴圈只算 1 個外部單位 → 迴圈＋拾取＝2 個單位
+  ok(J(u.spec) === J([{ loop: ["forward", "turnLeft"] }, "pickup"]) && u.units === 2 && u.run && !u.loopLock, `${lv} 迴圈＋拾取共 2 單位（RC3-B）、可以 RUN：${u.count}`);
+  await click(pg, "loop"); u = await ui(pg); ok(u.spec.length === 3 && !u.run && u.loopLock, `${lv} 外部還有空間：可以再開迴圈；空迴圈不能 RUN`);
+  await pg.click('#program [data-path="2"]'); await pg.click("#pt-del"); u = await ui(pg); ok(u.spec.length === 2 && u.run, `${lv} 刪掉空迴圈後可以 RUN`);
   await run(pg);
   const steps = await pg.evaluate(() => records.runHistory[0].steps.map(s => `${s.n}:${s.status}`));
   ok(steps.slice(0, 5).join() === "1-1:ok,1-2:ok,1-1:ok,1-2:ok,1:ok", `${lv} 迴圈照現有方式執行 2 次：${J(steps)}`);
@@ -90,31 +92,25 @@ console.log("4. 只有拾取或只有卸載也能 RUN");
 console.log("5. 預判：第一次預判鎖、改程式清掉尚未送出的預判");
 {
   const { ctx, pg } = await open("1-2");
-  // 正式資料：Level 1 沒有 predLockFirst → 預判可略過，未作答也能 RUN（和抽牌版相同）
+  // RC3-B：預判不自動出題、沒有第一次預判鎖；學生按「我想預判」才出題。改程式仍會清掉尚未送出的預判
   for (const t of ["forward", "unload"]) await click(pg, t);
-  let p = await pg.evaluate(() => ({ has: !!currentPrediction(), card: !document.getElementById("pred-card").hidden }));
-  ok(p.has && p.card, "1-2 程式有卸載 → 出現預判卡");
-  ok((await ui(pg)).run, "Level 1 正式資料沒有「第一次預判必答」→ 未作答也能 RUN（沿用原規則）");
-  // 測試用：記憶體中打開 predLockFirst（不改 levels.js）
-  await pg.evaluate(() => { LEVEL.predLockFirst = true; renderCards(); });
-  let u = await ui(pg); ok(!u.run && u.runLock, "第一次預判還沒作答：RUN 停用並顯示原因");
+  let p = await pg.evaluate(() => ({ has: !!currentPrediction(), offer: !!document.getElementById("pred-optin"), card: !document.getElementById("pred-card").hidden }));
+  ok(!p.has && p.offer && p.card, `1-2 程式有卸載 → 不自動出題，只顯示「我想預判」${J(p)}`);
+  ok((await ui(pg)).run, "沒有作答也能 RUN");
+  await pg.click("#pred-optin");
+  p = await pg.evaluate(() => ({ has: !!currentPrediction() }));
+  ok(p.has, "按「我想預判」後出題");
   await pg.evaluate(() => answerPrediction("A")); await pg.evaluate(() => renderCards());
-  u = await ui(pg); ok(u.run && !u.runLock, "作答後可以 RUN");
   await click(pg, "turnLeft");
   p = await pg.evaluate(() => ({ answer: currentPrediction() ? currentPrediction().answer : "none" }));
-  ok(p.answer === null && !(await ui(pg)).run, "加入指令後，尚未送出的預判被清掉，需要重新作答");
+  ok(p.answer === null && (await ui(pg)).run, "加入指令後，尚未送出的預判被清掉（RUN 不鎖）");
   await pg.evaluate(() => answerPrediction("skip")); await pg.evaluate(() => renderCards());
   await pg.click('#program [data-path="2"]'); await pg.click("#pt-del");
   p = await pg.evaluate(() => ({ answer: currentPrediction() ? currentPrediction().answer : "none" }));
   ok(p.answer === null, "刪除指令後也會清掉（沿用 invalidatePendingPrediction）");
-  await pg.evaluate(() => answerPrediction("skip")); await pg.evaluate(() => renderCards());
-  await pg.click("#pt-undo");
-  p = await pg.evaluate(() => ({ answer: currentPrediction() ? currentPrediction().answer : "none" }));
-  ok(p.answer === null, "復原後也會清掉");
   await pg.evaluate(() => answerPrediction("A")); await run(pg);
   const last = await pg.evaluate(() => records.predictions.at(-1));
   ok(last && last.status === "answered" && last.predicted === "A", `送出的預判照原規則記錄：${J({ status: last && last.status, predicted: last && last.predicted, match: last && last.match })}`);
-  await pg.evaluate(() => { delete LEVEL.predLockFirst; });
   await ctx.close();
 }
 
@@ -247,7 +243,8 @@ console.log("10. 1366／1024／390 版面");
 for (const [w, h, m] of [[1366, 768, false], [1024, 768, false], [390, 844, true]]) for (const lv of ["1-1", "1-4"]) {
   const o = await open(lv, { width: w, height: h }, m);
   const top0 = await o.pg.evaluate(() => document.getElementById("btn-run").getBoundingClientRect().top + scrollY);
-  if (lv === "1-4") { await click(o.pg, "forward"); await click(o.pg, "loop"); await click(o.pg, "forward"); await click(o.pg, "turnLeft"); await click(o.pg, "forward"); }
+  // RC3-B：迴圈整組只算 1 個單位 → 「排滿 5 個單位」＝前進、迴圈（前進、左轉、前進）、左轉、右轉、拾取
+  if (lv === "1-4") { await click(o.pg, "forward"); await click(o.pg, "loop"); await click(o.pg, "forward"); await click(o.pg, "turnLeft"); await click(o.pg, "forward"); await o.pg.click('.loop-act[data-loopact="close"]'); for (const t of ["turnLeft", "turnRight", "pickup"]) await click(o.pg, t); }
   else for (const t of ["forward", "forward", "turnLeft", "forward", "pickup"]) await click(o.pg, t);
   const g = await o.pg.evaluate(() => { const r = s => document.querySelector(s).getBoundingClientRect(); const run = r("#btn-run"), tools = r("#prog-tools"), track = r("#program");
     const lp = document.querySelector(".bloop"); const l = lp && lp.getBoundingClientRect();

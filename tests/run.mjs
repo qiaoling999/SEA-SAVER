@@ -518,7 +518,7 @@ async function uiScenario(page) {
     capNote: !document.getElementById("cap-note").hidden, nextSlot: !!document.querySelector("#program .bslot.next"),
     waitVisible: !!document.getElementById("btn-wait").offsetParent,
     cardsDisabled: [...document.querySelectorAll("#btn-cards .bcard")].some(b => b.disabled),
-    undoMax: window.__undoMax || 0,
+    undoMax: window.__undoMax || 0, undoArmed: document.getElementById("pt-undo").classList.contains("armed"),
     imgs: [...document.querySelectorAll("#btn-cards img")].map(i => i.complete && i.naturalWidth === 400 && i.naturalHeight === 460).every(Boolean),
   }));
   const card = t => page.click(`#btn-cards [data-btn="${t}"]`);
@@ -541,16 +541,16 @@ async function uiScenario(page) {
   await step("進入關卡：指令卡、沒有手牌與預判", null, { program: [], runEnabled: false, waitEnabled: true, predHidden: true, runLockHidden: true, picking: false,
     handVisible: false, cardsVisible: true, swapVisible: false, progInSide: true, imgs: true, "tools.undo": false, "tools.clear": false, "tools.del": false });
   await step("只放 1 個拾取也可以 RUN", () => card("pickup"), { program: ["pickup"], runEnabled: true });
-  await step("清除全部 → 不能 RUN", () => tool("clear"), { program: [], runEnabled: false, "tools.undo": true });
-  await step("復原 → 拾取回來", () => tool("undo"), { program: ["pickup"], runEnabled: true });
-  await step("同一張卡可以重複點", async () => { await tool("clear"); for (const t of ["forward", "forward", "turnRight", "forward", "unload"]) await card(t); },
+  // RC3-B：「復原」改為「找回程式」＝只取回上一次 RUN 的程式（不是編輯步驟的復原）→ 還沒 RUN 時一律停用
+  await step("清除全部 → 不能 RUN；還沒 RUN 過，「找回程式」停用", () => tool("clear"), { program: [], runEnabled: false, "tools.undo": false });
+  await step("同一張卡可以重複點", async () => { for (const t of ["forward", "forward", "turnRight", "forward", "unload"]) await card(t); },
     { program: ["forward", "forward", "turnRight", "forward", "unload"], slots: 5 });
   await step("選取第 3 個（右轉）", () => slot(2), { sel: 2, "tools.up": true, "tools.down": true, "tools.del": true });
   await step("往前移", () => tool("up"), { program: ["forward", "turnRight", "forward", "forward", "unload"], sel: 1 });
   await step("往前移到第 1 個 → 不能再往前", () => tool("up"), { program: ["turnRight", "forward", "forward", "forward", "unload"], sel: 0, "tools.up": false });
   await step("往後移", () => tool("down"), { program: ["forward", "turnRight", "forward", "forward", "unload"], sel: 1 });
   await step("刪除", () => tool("del"), { program: ["forward", "forward", "forward", "unload"], sel: 1 });
-  await step("復原刪除", () => tool("undo"), { program: ["forward", "turnRight", "forward", "forward", "unload"], sel: 1 });
+  await step("刪除後「找回程式」仍停用（RC3-B：不是編輯復原）", null, { program: ["forward", "forward", "forward", "unload"], "tools.undo": false });
   await step("再點一次取消選取", () => slot(1), { sel: null, "tools.del": false, "tools.up": false });
   await step("改成要測的程式", async () => { await tool("clear"); for (const t of ["turnLeft", "turnRight"]) await card(t); }, { program: ["turnLeft", "turnRight"] });
   // 等待一回合：取消 → 沒變；確認 → 回合 +1、程式保留、預報換下一回合
@@ -561,7 +561,7 @@ async function uiScenario(page) {
   // 第一次 RUN：不需要預判
   await step("第一次 RUN（不需要預判）→ 執行完程式清空", async () => { await page.click("#btn-run"); await waitTurn(page); },
     { turn: before.turn + 2, runs: 1, waits: 1, program: [], runEnabled: false, predHidden: true, "tools.undo": true });
-  await step("復原 → 找回剛剛執行的程式", () => tool("undo"), { program: ["turnLeft", "turnRight"], runEnabled: true });
+  await step("找回程式 → 取回剛剛執行的程式（船不回溯）", () => tool("undo"), { program: ["turnLeft", "turnRight"], runEnabled: true, turn: before.turn + 2 });
   // 階段 3.1：每回合最多 5 張
   await tool("clear"); await card("turnLeft");
   const r0 = await st();
@@ -578,10 +578,8 @@ async function uiScenario(page) {
   await step("重新排序不消耗額度", () => tool("down"), { program: ["forward", "turnLeft", "turnRight", "forward", "pickup", "backward"], sel: 3, count: "本回合指令 6/6 已滿" });
   await step("刪除一張 → 5/6（已滿提示收起、出現下一格）", () => tool("del"), { program: ["forward", "turnLeft", "turnRight", "pickup", "backward"], count: "本回合指令 5/6", countFull: false, capNote: false, nextSlot: true });
   await step("刪除後可以重新加入", () => card("unload"), { program: ["forward", "turnLeft", "turnRight", "pickup", "backward", "unload"], count: "本回合指令 6/6 已滿" });
-  await step("連續復原：每一步都不超過 6 張", async () => {
-    await page.evaluate(() => { window.__undoMax = 0; });
-    for (let k = 0; k < 40; k++) { if (await page.isDisabled("#pt-undo")) break; await tool("undo"); await page.evaluate(() => { window.__undoMax = Math.max(window.__undoMax, cardCount(program)); }); }
-  }, { undoMax: 6 });
+  await step("已有草稿時按「找回程式」：先要求確認、不直接覆寫", async () => { await tool("undo"); },
+    { program: ["forward", "turnLeft", "turnRight", "pickup", "backward", "unload"], undoArmed: true });
   await step("排回 6 張", async () => { if (!(await page.isDisabled("#pt-clear"))) await tool("clear"); for (const t of ["turnLeft", "turnRight", "turnLeft", "turnRight", "turnLeft", "turnRight"]) await card(t); }, { count: "本回合指令 6/6 已滿" });
   const w0 = await st();
   await step("6 張時等待一回合 → 6 張保留、可編輯、回合 +1、洋流 1 次、預報更新", async () => { await page.click("#btn-wait"); await page.click("#wait-ok"); await waitTurn(page); },
@@ -590,7 +588,7 @@ async function uiScenario(page) {
   if (w1.forecast === w0.forecast) recs.push({ action: { ui: "等待後預報要換到下一回合" }, state: { before: w0.forecast, after: w1.forecast }, expectFail: ["預報沒有更新"] });
   await step("6 張 RUN（從等待後的新位置執行）→ 洋流 1 次、程式清空", async () => { await page.click("#btn-run"); await waitTurn(page); },
     { runs: 3, turn: w0.turn + 2, phases: w0.phases + 2, program: [], count: "本回合指令 0/6" });
-  await step("RUN 後復原找回上一回合程式：6 張，不超過上限", () => tool("undo"), { program: ["turnLeft", "turnRight", "turnLeft", "turnRight", "turnLeft", "turnRight"], count: "本回合指令 6/6 已滿" });
+  await step("RUN 後用「找回程式」取回上一回合程式：6 張，不超過上限", () => tool("undo"), { program: ["turnLeft", "turnRight", "turnLeft", "turnRight", "turnLeft", "turnRight"], count: "本回合指令 6/6 已滿" });
   await step("找回後再點一張 → 仍被擋下", () => card("forward"), { program: ["turnLeft", "turnRight", "turnLeft", "turnRight", "turnLeft", "turnRight"], hintTitle: "本回合指令 6/6 已滿" });
   await step("RUN 後按停止執行 → 後面不執行、回合 +1、洋流只作用 1 次", async () => {
     // 階段 4.5B-8：測試平常用 20 倍速（每一步約 32ms），電腦忙時「停止執行」常在 RUN 已經跑完後才按到（偶發失敗）。

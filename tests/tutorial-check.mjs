@@ -371,7 +371,7 @@ console.log("9. 事件時機");
   const ev = await pg.evaluate(() => window.__evs);
   const names = ev.map(x => x.n);
   const ps = ev.find(x => x.n === "predShown"), pa = ev.find(x => x.n === "predAnswered"), pr = ev.find(x => x.n === "predResult"), we = ev.find(x => x.n === "waitEnd");
-  ok(ps && ps.d.locked === true && !ps.running, `predShown：預判卡出現、第一次預判鎖住 ${J(ps && ps.d)}`);
+  ok(ps && ps.d.locked === false && !ps.running, `predShown：學生按「我想預判」後預判卡出現、RUN 不鎖（RC3-B；舊預期：第一次預判鎖住）${J(ps && ps.d)}`);
   ok(pa && !pa.running && pa.d.answer, "predAnswered：作答後");
   ok(pr && pr.preds === 1 && pr.d.status === "answered", `predResult：預判紀錄已寫入 ${J(pr && pr.d)}`);
   ok(names.filter(n => n === "envEvent").length >= 2 && ev.filter(x => x.n === "envEvent").map(x => x.d.phase).includes("wind"), "envEvent：洋流、風各一段");
@@ -451,14 +451,15 @@ console.log("12. 復原與真正修改分開辨識");
 {
   const { ctx, pg } = await open("1-1", { guide: true });
   await pg.evaluate(() => SeaTutorial.act("skip"));
-  await btn(pg, "forward"); await btn(pg, "turnLeft"); await pg.click("#pt-undo"); await pg.waitForTimeout(60);
+  await btn(pg, "forward"); await btn(pg, "turnLeft");
+  ok(await pg.isDisabled("#pt-undo"), "RC3-B：還沒 RUN 時「找回程式」停用（不是編輯復原）");
   let f = (await G(pg)).facts;
-  ok(!f.undoAfterRun, "RUN 之前編輯中的「復原」不算復原程式");
+  ok(!f.undoAfterRun, "RUN 之前沒有找回程式的紀錄");
   await runToEnd(pg); await pg.waitForTimeout(80);
   await pg.click("#pt-undo"); await pg.waitForTimeout(60); f = (await G(pg)).facts;
   ok(f.undoAfterRun && !f.modified && !f.reRun, `RUN 後按復原：已成功復原程式，但還沒修改 ${J(f)}`);
-  await btn(pg, "turnRight"); await pg.click("#pt-undo"); await pg.waitForTimeout(60); f = (await G(pg)).facts;
-  ok(f.modified, "復原後加入指令（之後又復原掉）：記為已實際改變過排列");
+  await btn(pg, "turnRight"); await pg.click('#program [data-path="2"]'); await pg.click("#pt-del"); await pg.waitForTimeout(60); f = (await G(pg)).facts;
+  ok(f.modified, "找回後加入指令（之後又刪掉）：記為已實際改變過排列");
   await runToEnd(pg); await pg.waitForTimeout(80); f = (await G(pg)).facts;
   ok(f.reRun, "改過之後再 RUN：記為再次 RUN");
   // 另一個情況：復原後原封不動再 RUN → 沒有修改、也不算「改過再 RUN」
@@ -629,7 +630,7 @@ console.log("18. 教學文案：不洩漏路線、不用舊用語、觸控範圍
   ok(T.length === 9 && leaks.length === 0, `九步文字不含座標、回合編號、指令順序或次數、舊抽牌用語 ${J(leaks)}`);
   const lens = T.flatMap(t => [t.text, t.textIssue].filter(Boolean).map(x => x.replace(/<[^>]+>/g, "").length));
   ok(lens.every(n => n <= 75), `每一段說明簡短（≤75 字）${J(lens)}`);
-  ok(["指令", "程式排列", "RUN", "復原"].every(w => all.join("").includes(w)), "使用目前介面用語：指令、程式排列、RUN、復原");
+  ok(["指令", "程式排列", "RUN", "找回程式"].every(w => all.join("").includes(w)) && !all.join("").includes("復原"), "使用目前介面用語：指令、程式排列、RUN、找回程式（RC3-B：「復原」改名）");
   // 觸控範圍：教學卡上所有可點的按鈕 ≥ 44×44
   const sz = await pg.evaluate(() => [...document.querySelectorAll("#coach button")].filter(b => b.offsetParent).map(b => { const r = b.getBoundingClientRect(); return [b.textContent.trim() || b.id, Math.round(r.width), Math.round(r.height)]; }));
   ok(sz.length >= 3 && sz.every(([, w, h]) => w >= 44 && h >= 44), `教學卡按鈕觸控範圍 ≥ 44×44 ${J(sz)}`);
@@ -800,13 +801,13 @@ console.log("22. 1-1 小預測：主教學進行中不出現；結束或跳過�
   // 排隊時題目已經不在：作廢、不記為看過（1-2：程式裡有卸載才出題，所以可以讓題目消失）
   const { ctx, pg } = await open("1-2", { tips: true });
   await pg.evaluate(() => { document.getElementById("restart-dlg").hidden = false; });   // 有視窗開著 → 提示只能排隊
-  await pg.evaluate(() => document.querySelector('#btn-cards [data-btn="unload"]').click()); await pg.waitForTimeout(80);
+  await pg.evaluate(() => { document.querySelector('#btn-cards [data-btn="unload"]').click(); predOptIn = true; renderCards(); }); await pg.waitForTimeout(80);   // RC3-B：學生按「我想預判」才出題
   let s = await snap(pg);
   const queued = s.queue.includes("tip-pred-first") && await pg.isVisible("#pred-card");
   await pg.evaluate(() => { __T.buildProgram([]); document.getElementById("restart-dlg").hidden = true; }); await pg.waitForTimeout(300);   // 程式清空 → 題目消失，再關掉視窗
   s = await snap(pg);
   ok(queued && !(await pg.isVisible("#pred-card")) && !s.visible && !s.seen.includes("tip-pred-first") && !s.queue.includes("tip-pred-first"), `排隊中題目消失：說明作廢、不記為看過 ${J({ queued, s: { cur: s.current, q: s.queue } })}`);
-  await btn(pg, "unload"); await pg.waitForTimeout(200);
+  await btn(pg, "unload"); if (await pg.isVisible("#pred-optin")) await pg.click("#pred-optin"); await pg.waitForTimeout(200);   // 這次 RUN 已經選了「我想預判」就不會再問
   ok(await tipShown(pg, "tip-pred-first"), "下一次出題時才出現");
   await ctx.close();
 }
@@ -818,8 +819,10 @@ console.log("23. 1-2 跟程式有關的預測：第一次真正需要時才出�
   await turnsOnly(pg); await pg.waitForTimeout(100);
   let s = await snap(pg); ok(!(await pg.isVisible("#pred-card")) && !s.visible, "1-2：程式裡沒有卸載 → 不出題，也沒有說明");
   await btn(pg, "unload"); await pg.waitForTimeout(120);
+  ok(await pg.isVisible("#pred-optin") && !(await snap(pg)).visible, "RC3-B：程式裡有卸載 → 第一次也只提供「我想預判」，不自動出題、不跳說明");
+  await pg.click("#pred-optin"); await pg.waitForTimeout(120);
   s = await snap(pg);
-  ok(await pg.isVisible("#pred-card") && s.current === "tip-pred-first", `程式裡有卸載 → 第一次出題：先說明「小預測」（這個網頁還沒看過）${J({ cur: s.current })}`);
+  ok(await pg.isVisible("#pred-card") && s.current === "tip-pred-first", `按「我想預判」→ 第一次出題：先說明「小預測」（這個網頁還沒看過）${J({ cur: s.current })}`);
   await ok1(pg); await runToEnd(pg); await pg.waitForTimeout(100);
   if ((await snap(pg)).current === "tip-pred-result") await ok1(pg);
   // 4.5B-7：這次 RUN 的卸載失敗（右側不是處理區）→ RUN 結束出現錯誤引導；先關掉，再看下一次出題
@@ -837,10 +840,10 @@ console.log("23. 1-2 跟程式有關的預測：第一次真正需要時才出�
 {
   // 已在 1-1 看過「小預測」的學生：1-2 第一次出題直接說明跟程式有關
   const { ctx, pg } = await open("1-1", { tips: true });
-  await turnsOnly(pg); await runToEnd(pg); await turnsOnly(pg); await pg.waitForTimeout(120);
+  await turnsOnly(pg); await runToEnd(pg); await turnsOnly(pg); await pg.click("#pred-optin"); await pg.waitForTimeout(120);   // RC3-B：學生按「我想預判」才出題
   ok(await tipShown(pg, "tip-pred-first"), "1-1 先看過「小預測」"); await ok1(pg);
   await pg.evaluate(() => { switchLevel("1-2"); enterSelectedLevel("1-2"); }); await pg.waitForTimeout(150);
-  await btn(pg, "unload"); await pg.waitForTimeout(120);
+  await btn(pg, "unload"); await pg.click("#pred-optin"); await pg.waitForTimeout(120);
   ok(await tipShown(pg, "tip-pred-program"), "到 1-2 第一次出題：直接出現「跟程式有關的預測」，不重複講「小預測」");
   await ctx.close();
 }
@@ -863,153 +866,40 @@ console.log("24. 每回合 5 個單位：區分「放進程式的指令」和「
   const { ctx, pg } = await open("1-4", { tips: true });   // guide:false：只看單位說明
   await btn(pg, "loop"); await btn(pg, "turnLeft"); await btn(pg, "turnRight"); await pg.click('.loop-act[data-loopact="close"]');
   if ((await snap(pg)).current === "tip-pred-first") await ok1(pg);   // 有迴圈的程式會出題，先看完「小預測」
-  await btn(pg, "turnLeft"); await btn(pg, "turnRight"); await btn(pg, "turnLeft"); await pg.waitForTimeout(100);
+  for (const x of ["turnLeft", "turnRight", "turnLeft", "turnRight", "turnLeft"]) await btn(pg, x); await pg.waitForTimeout(100);   // RC3-B：迴圈 1＋外部 4＝5，第 6 個外部指令才超過
   const t = await pg.evaluate(() => (SeaTutorial.snapshot().current === "tip-limit") && document.getElementById("coach-text").textContent);
-  ok(t && t.includes("迴圈本身算 1 個") && t.includes("迴圈會做兩輪，但只算一次"), `有迴圈的關卡：多說明迴圈怎麼算單位、做兩輪只算一次 ${J(t)}`);
+  ok(t && t.includes("整個迴圈只算 1 個單位") && t.includes("迴圈會做兩輪"), `有迴圈的關卡：多說明迴圈怎麼算單位（RC3-B：整個迴圈 1 個單位）、會做兩輪 ${J(t)}`);
   await ctx.close();
 }
 
-console.log("25. 1-4 迴圈 ×2 動手教學");
-const LOOP_STILL = [{ loop: ["turnLeft", "turnRight"] }];   // 迴圈前後位置相同 → 引擎判定不算數（測試用）
-const LOOP_OK = [{ loop: ["forward", "turnLeft", "backward", "backward"] }];   // 與 run.mjs 的 L1_ROUTES["1-4"] 第 1 回合相同（測試用）
+console.log("25. 1-4 迴圈：RC3-C 改成獨立的 4×4 練習；正式關卡不再自動跑多步迴圈教學（可從教學回顧重看）");
 const G14 = async pg => (await snap(pg)).guides["guide-1-4"];
 {
   const { ctx, pg, errs } = await open("1-4", { guide: true, tips: true });
   let s = await snap(pg);
-  ok(s.current === "guide-1-4:1" && (await G14(pg)).status === "active" && await pg.evaluate(() => document.getElementById("coach-tag").textContent.includes("1／5")), "進入 1-4：迴圈教學自動開始（1／5：新的指令）");
-  ok(await pg.evaluate(() => document.getElementById("coach-text").textContent.includes("重複做兩次")), "說明迴圈 ×2 會把裡面的指令重複做兩次");
-  await ok1(pg); s = await snap(pg);
-  ok(s.current === "guide-1-4:2" && !(await pg.isVisible("#coach-ok")), "第 2 步（打開迴圈）是動手步驟");
-  await btn(pg, "loop"); await pg.waitForTimeout(80); s = await snap(pg);
-  const h = await pg.evaluate(() => document.getElementById("hint-title").textContent);
-  ok(s.current === "guide-1-4:3" && h !== "第一次使用迴圈", `按迴圈 ×2 → 第 3 步；舊的「第一次使用迴圈」提示沒有同時出現（提示區是「${h}」）`);
-  ok(await pg.evaluate(() => { const t = document.getElementById("coach-text").textContent; return t.startsWith("把至少 1 個移動指令放進迴圈。") && t.includes("迴圈本身算 1 個單位，裡面每個指令各算 1 個，「結束迴圈」不算。"); }), "第 3 步（精簡版）：把至少 1 個移動指令放進迴圈；迴圈本身 1 個單位、裡面各 1 個、結束迴圈不算");
-  await btn(pg, "turnLeft"); await pg.waitForTimeout(80); s = await snap(pg);
-  ok(s.current === "guide-1-4:4", "C-3：放 1 個移動指令 → 第 4 步（結束迴圈）");
-  await btn(pg, "turnRight"); await pg.waitForTimeout(60);
-  await pg.click('.loop-act[data-loopact="close"]'); await pg.waitForTimeout(80); s = await snap(pg);
-  const f = (await G14(pg)).facts;
-  ok(s.current === "guide-1-4:5" && f.loopClosed && f.loopRuns === 0 && !f.loopValid, `結束迴圈 → 第 5 步；迴圈操作教學完成，但還沒有「有效迴圈」（分開記錄）${J({ closed: f.loopClosed, valid: f.loopValid })}`);
-  await ok1(pg); s = await snap(pg);
-  ok((await G14(pg)).status === "done" && J((await G14(pg)).auto) === J([2, 3, 4]), "主流程完成；第 2～4 步都是學生真的做到才完成");
-  // 不算數的迴圈
-  const fpA = await pg.evaluate(() => state.loopsValid);
-  await runToEnd(pg); await pg.waitForTimeout(120); s = await snap(pg);
-  const t1 = await pg.evaluate(() => document.getElementById("coach-text").textContent);
-  const engineValid = await pg.evaluate(() => state.loopsValid);
-  const still = await pg.evaluate(() => LOOP_NOT_VALID.still), hintTxt = await pg.evaluate(() => document.getElementById("hint").textContent);
-  ok(s.current === "guide-1-4:6" && engineValid === fpA && t1.includes("還不算有效迴圈") && t1.includes("RUN 結果") && t1.includes("重複執行") && t1.includes("每次都成功移動"), `迴圈不算數（引擎判定，RC2-B-2 文字）：引導學生看 RUN 結果並提出問題 ${J(t1)}`);
-  ok(await okLabel(pg) === "我來試試", "C-4：迴圈不算數時按鈕是「我來試試」");
-  ok(!t1.includes(still) && hintTxt.includes(still), `不重複完整錯誤原因：原因只留在 RUN 結果裡（引擎資訊保留）${J(hintTxt)}`);
-  ok(await pg.evaluate(() => { const c = document.getElementById("coach"); return c.classList.contains("inline") && c.previousElementSibling && c.previousElementSibling.id === "hint"; }), "迴圈結果嵌入在 RUN 結果下面");
-  await ok1(pg);
-  // 有效迴圈
-  await pg.evaluate(x => __T.buildProgram(x), LOOP_OK); await runToEnd(pg); await pg.waitForTimeout(120);
-  s = await snap(pg);
-  ok(s.current === "guide-1-4:7" && (await pg.evaluate(() => state.loopsValid)) >= 1 && (await G14(pg)).facts.loopValid, "之後第一次迴圈算數（引擎判定）：出現「迴圈算數了！」");
-  ok(await okLabel(pg) === "繼續任務", "C-4：迴圈算數了！按鈕是「繼續任務」");
-  await ok1(pg); s = await snap(pg);
-  ok((await G14(pg)).status === "complete" && !s.visible, "迴圈教學全部完成");
+  ok(!/^guide-1-4/.test(s.current || "") && (await G14(pg)).status === "idle", `進入 1-4：迴圈多步教學不自動開始（RC3-C；舊預期：自動開始 1／5）${J(s.current)}`);
+  ok(await pg.isVisible("#mission-practice"), "任務欄有「🎓 練習」入口");
+  await btn(pg, "loop"); await pg.waitForTimeout(80);
+  const h = await pg.evaluate(() => ({ t: document.getElementById("hint-title").textContent, m: document.getElementById("hint-msg").textContent }));
+  ok(h.t === "第一次使用迴圈" && /1 個單位/.test(h.m) && /練習/.test(h.m) && !(await snap(pg)).visible, `第一次打開迴圈：只有一句不擋操作的提醒（整個迴圈 1 個單位、可以去練習）${J(h)}`);
+  // 單一內部指令的迴圈：可以正常結束、執行（不再卡在「放 2 個以上」）
+  await btn(pg, "forward"); await pg.click('.loop-act[data-loopact="close"]'); await pg.waitForTimeout(60);
+  ok(await pg.evaluate(() => !openLoop && program.length === 1 && program[0].body.length === 1 && !document.getElementById("btn-run").disabled), "迴圈裡只放 1 個前進：可以結束迴圈並 RUN");
+  // 教學回顧仍可以重看迴圈教學，而且單一內部指令就能前進到下一步
+  await pg.evaluate(() => SeaTutorial.openReview()); await pg.waitForTimeout(100);
+  const items = await pg.evaluate(() => [...document.querySelectorAll("#tut-review .tut-item")].map(b => b.textContent));
+  ok(items.some(t => /迴圈 ×2 的用法/.test(t)), `教學回顧裡有「迴圈 ×2 的用法」${J(items.slice(0, 6))}`);
+  await pg.evaluate(() => SeaTutorial.closeReview());
   ok(errs.length === 0, `沒有頁面錯誤 ${errs.join(" ")}`);
   await ctx.close();
 }
 {
-  // 第一次就算數：第 7 步不需要
+  // 教學層的「結束迴圈」：1 個內部指令就算完成（舊規則要 2 個以上，會卡在 4／5）
   const { ctx, pg } = await open("1-4", { guide: true, tips: true });
-  await ok1(pg); await btn(pg, "loop"); for (const t of ["forward", "turnLeft", "backward", "backward"]) await btn(pg, t);
-  await pg.click('.loop-act[data-loopact="close"]'); await pg.waitForTimeout(60); await ok1(pg);
-  await runToEnd(pg); await pg.waitForTimeout(120);
-  const t = await pg.evaluate(() => document.getElementById("coach-text").textContent);
-  ok((await snap(pg)).current === "guide-1-4:6" && t.includes("算數"), `第一次就算數：第 6 步顯示「這次的迴圈算數！」${J(t)}`);
-  ok(await okLabel(pg) === "繼續任務", "C-4：迴圈第一次就算數：按鈕是「繼續任務」");
-  await ok1(pg); const g = await G14(pg);
-  ok(g.status === "complete" && !g.completed.includes(7) && !(await snap(pg)).visible, "第 7 步不需要（不出現，也不記成完成）");
+  await pg.evaluate(() => SeaTutorial.replay("guide-1-4")); await pg.waitForTimeout(100);
+  await btn(pg, "loop"); await btn(pg, "forward"); await pg.click('.loop-act[data-loopact="close"]'); await pg.waitForTimeout(80);
+  ok((await G14(pg)).facts.loopClosed, "回顧中：迴圈裡 1 個前進就算「結束迴圈」完成（不會卡在 4／5）");
   await ctx.close();
-}
-{
-  // 學生提前操作：還在第 1 步時就已經做好迴圈
-  const { ctx, pg } = await open("1-4", { guide: true, tips: true });
-  await btn(pg, "loop"); await btn(pg, "turnLeft"); await btn(pg, "turnRight"); await pg.click('.loop-act[data-loopact="close"]'); await pg.waitForTimeout(80);
-  ok((await snap(pg)).current === "guide-1-4:1", "第 1 步是說明，不會被跳過");
-  await ok1(pg); await pg.waitForTimeout(60);
-  const g = await G14(pg);
-  ok((await snap(pg)).current === "guide-1-4:5" && J(g.auto) === J([2, 3, 4]), `按「知道了」後直接到第 5 步（第 2～4 步早已做到）${J(g.auto)}`);
-  await ctx.close();
-}
-{
-  // 跳過；舊提示；教學停用時原本的行為
-  const { ctx, pg } = await open("1-4", { guide: true, tips: true });
-  await pg.click("#coach-x"); await pg.waitForTimeout(60);
-  let g = await G14(pg);
-  ok(g.status === "skipped" && g.skippedAt === 1 && g.completed.length === 0, "按 ✕：跳過迴圈教學（跳過≠完成）");
-  await btn(pg, "loop"); await pg.waitForTimeout(60);
-  ok(!/^guide-1-4/.test((await snap(pg)).current || "") && (await pg.evaluate(() => document.getElementById("hint-title").textContent)) !== "第一次使用迴圈", "跳過後打開迴圈：沒有迴圈教學卡，也不會跑出舊的「第一次使用迴圈」");
-  if ((await snap(pg)).current === "tip-pred-first") await ok1(pg);
-  await btn(pg, "turnLeft"); await btn(pg, "turnRight"); await pg.click('.loop-act[data-loopact="close"]'); await runToEnd(pg); await pg.waitForTimeout(120);
-  ok((await snap(pg)).current === "guide-1-4:6", "跳過後第一次執行迴圈：仍會告訴學生這次算不算數（和 1-1 第 8、9 步相同的設計）");
-  await ctx.close();
-  const { ctx: c2, pg: p2 } = await open("1-4", { tut: false });
-  await btn(p2, "loop"); await p2.waitForTimeout(60);
-  ok((await p2.evaluate(() => document.getElementById("hint-title").textContent)) === "第一次使用迴圈", "教學層停用（既有測試）：仍顯示原本的「第一次使用迴圈」提示");
-  await c2.close();
-}
-{
-  // 教學層不改變遊戲判定：同一組操作，教學開／關的結果完全相同
-  const play = async tut => {
-    const { ctx, pg } = await open("1-4", { tut, guide: tut, tips: tut });
-    for (const prog of [LOOP_STILL, LOOP_OK]) { await pg.evaluate(x => __T.buildProgram(x), prog); await runToEnd(pg); await pg.waitForTimeout(80); }
-    const r = await pg.evaluate(() => JSON.stringify({ state, runCount: records.runCount, preds: records.predictions, hist: records.runHistory.map(h => h.steps.map(x => x.status + x.reason)) }));
-    await ctx.close(); return r;
-  };
-  ok((await play(true)) === (await play(false)), "教學開與關：船、海廢、迴圈判定（loopsValid）、預測、執行紀錄完全相同");
-}
-
-{
-  // 4.5B-3 最終驗收：RUN 在迴圈做完之前就停止（重大錯誤）→ 不暗示迴圈已經完整執行
-  const LOOP_STOP = [{ loop: ["forward", "forward"] }];   // F8↑ 往前第 2 格是礁石 F6：第一輪就撞礁（測試用）
-  for (const [w, h] of [[1366, 768], [390, 844]]) {
-    const { ctx, pg, errs } = await open("1-4", { guide: true, tips: true, vp: { width: w, height: h }, mobile: w <= 820 });
-    await pg.click("#coach-x"); await pg.waitForTimeout(60);   // 跳過主教學：第 6 步仍要出現
-    await pg.evaluate(x => __T.buildProgram(x), LOOP_STOP);
-    if ((await snap(pg)).current === "tip-pred-first") await ok1(pg);
-    await runToEnd(pg); await pg.waitForTimeout(w <= 820 ? 700 : 150);
-    const s = await snap(pg), f = (await G14(pg)).facts;
-    const t = await pg.evaluate(() => document.getElementById("coach-text").textContent);
-    const hintTxt = await pg.evaluate(() => document.getElementById("hint").textContent);
-    ok(s.current === "guide-1-4:6" && f.lastLoop && f.lastLoop.fatal && !f.lastLoop.valid, `${w}：迴圈中撞礁（引擎判定 fatal），跳過主教學後仍出現「迴圈的結果」${J(f.lastLoop)}`);
-    ok(t.includes("之前") && t.includes("沒有完整執行") && t.includes("RUN 結果") && !t.includes("重複執行了") && !t.includes("算數"), `${w}：重大錯誤的引導符合實際情況，不暗示迴圈做完兩輪 ${J(t)}`);
-    ok(hintTxt.length > 0 && !t.includes(hintTxt.trim().slice(0, 12)), `${w}：RUN 結果的錯誤資訊保留，教學卡不重複它`);
-    await pg.waitForTimeout(500);
-    const L = await layoutCheck(pg, "#hint");
-    ok(L.hits.length === 0 && L.hscroll === 0, `${w}：沒有遮住地圖、貨艙、RUN 結果等 ${J(L.hits)}`);
-    const ringFit = await pg.evaluate(() => { const r = document.getElementById("coach-ring").getBoundingClientRect(), a = document.getElementById("hint").getBoundingClientRect();
-      return Math.max(Math.abs(r.left - (a.left - 4)), Math.abs(r.top - (a.top - 4)), Math.abs(r.right - (a.right + 4)), Math.abs(r.bottom - (a.bottom + 4))); });
-    ok(ringFit <= 2, `${w}：高亮框跟著 RUN 結果最後的位置（偏差 ${Math.round(ringFit)}px）`);
-    if (SHOTS) await pg.screenshot({ path: path.join(SHOTS, `4.5b3-final-loop-stopped-${w}.png`) });
-    // 之後算數 → 第 7 步只出現一次（撞礁後船不在起點：重新開始本關，教學紀錄保留）
-    await ok1(pg); await pg.evaluate(() => restartLevel()); await pg.waitForTimeout(100);
-    await pg.evaluate(x => __T.buildProgram(x), LOOP_OK); await runToEnd(pg); await pg.waitForTimeout(120);
-    ok((await snap(pg)).current === "guide-1-4:7", `${w}：跳過主教學、第一次失敗後再成功：顯示一次「迴圈算數了！」`);
-    await ok1(pg);
-    await pg.evaluate(x => __T.buildProgram(x), LOOP_OK); await runToEnd(pg); await pg.waitForTimeout(120);
-    ok(!/^guide-1-4/.test((await snap(pg)).current || ""), `${w}：再成功一次不會重複出現`);
-    ok(errs.length === 0, `${w}：沒有頁面錯誤 ${errs.join(" ")}`);
-    await ctx.close();
-  }
-}
-{
-  // 4.5B-3 最終驗收：不算數的回饋截圖（1366、390）
-  for (const [w, h] of [[1366, 768], [390, 844]]) {
-    const { ctx, pg } = await open("1-4", { guide: true, tips: true, vp: { width: w, height: h }, mobile: w <= 820 });
-    await pg.click("#coach-x"); await pg.waitForTimeout(60);
-    await pg.evaluate(x => __T.buildProgram(x), LOOP_STILL);
-    if ((await snap(pg)).current === "tip-pred-first") await ok1(pg);
-    await runToEnd(pg); await pg.waitForTimeout(w <= 820 ? 700 : 150);
-    const t = await pg.evaluate(() => document.getElementById("coach-text").textContent);
-    ok((await snap(pg)).current === "guide-1-4:6" && t.includes("還不算有效迴圈"), `${w}：迴圈不算數的回饋（RC2-B-2：迴圈改為額外挑戰） ${J(t)}`);
-    if (SHOTS) await pg.screenshot({ path: path.join(SHOTS, `4.5b3-final-loop-notyet-${w}.png`) });
-    await ctx.close();
-  }
 }
 
 console.log("26. 1-5：不自動播放，可從教學回顧重看迴圈說明");
@@ -1054,18 +944,16 @@ for (const [w, h] of SIZES) {
   const chk = async (label, anchor) => { await pg.waitForTimeout(w <= 820 ? 700 : 150); await settle(); const L = await layoutCheck(pg, anchor);
     const cardIn = await pg.evaluate(() => { const c = document.getElementById("coach").getBoundingClientRect(); return c.top >= -2 && c.bottom <= innerHeight + 2; });
     res.push({ label, cur: (await snap(pg)).current, ...L, cardIn }); };
-  await chk("1", '#btn-cards [data-btn="loop"]'); await ok1(pg); await chk("2", '#btn-cards [data-btn="loop"]');
-  await btn(pg, "loop"); await chk("3", "#program .bloop");
-  if (SHOTS && [1366, 390].includes(w)) await pg.screenshot({ path: path.join(SHOTS, `4.5b3-final-step3-${w}.png`) });
-  await btn(pg, "turnLeft"); await btn(pg, "turnRight"); await chk("4", '.loop-act[data-loopact="close"]');
-  // 第 4 步：「結束迴圈」按鈕必須點得到
-  const closeOk = await pg.evaluate(() => { const b = document.querySelector('.loop-act[data-loopact="close"]'); b.scrollIntoView({ block: "nearest" }); const r = b.getBoundingClientRect(), x = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return !!(x && x.closest(".loop-act")); });
-  await pg.click('.loop-act[data-loopact="close"]'); await chk("5", "#program .bloop");
-  await ok1(pg); await runToEnd(pg); await chk("6", "#hint");
-  if (SHOTS && [1366, 390].includes(w)) await pg.screenshot({ path: path.join(SHOTS, `4.5b3-final-loop-result-${w}.png`) });
-  await ok1(pg);
-  // 單位上限說明
-  for (const t of ["turnLeft", "turnRight", "turnLeft", "turnRight", "turnLeft", "turnRight"]) await btn(pg, t);
+  // RC3-C：迴圈教學改成只在「教學回顧」看 → 逐步檢查回顧卡的版面；「結束迴圈」按鈕仍要點得到
+  await pg.evaluate(() => SeaTutorial.replay("guide-1-4")); 
+  for (let k = 1; k <= 7; k++) { await chk(String(k), '#btn-cards [data-btn="loop"]'); if (k < 7) await pg.evaluate(() => SeaTutorial.act("next")); }
+  if (SHOTS && [1366, 390].includes(w)) await pg.screenshot({ path: path.join(SHOTS, `rc3-loop-review-${w}.png`) });
+  await pg.evaluate(() => SeaTutorial.act("ok")); await pg.waitForTimeout(100);
+  await btn(pg, "loop"); await btn(pg, "turnLeft");
+  const closeOk = await pg.evaluate(() => { const b = document.querySelector('.loop-act[data-loopact="close"]'); b.scrollIntoView({ block: "nearest" }); const r = b.getBoundingClientRect(), x = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return !!(x && x.closest('.loop-act[data-loopact="close"]')); });
+  await pg.click('.loop-act[data-loopact="close"]');
+  // 單位上限說明（RC3-B：迴圈 1＋外部 4＝5，第 6 個外部指令才超過）
+  for (const t of ["turnLeft", "turnRight", "turnLeft", "turnRight", "turnLeft"]) await btn(pg, t);
   await chk("limit", "#prog-count");
   if (SHOTS && [1366, 390].includes(w)) await pg.screenshot({ path: path.join(SHOTS, `4.5b3-last-limit-${w}.png`) });
   const bad = res.filter(r => !r.cur || r.hits.length || r.hscroll > 0 || r.ringPE !== "none" || !r.cardIn);
@@ -1084,6 +972,7 @@ for (const [w, h] of SIZES) {
   await turnsOnly(pg);
   const y0 = await pg.evaluate(() => scrollY);
   await runToEnd(pg);
+  await pg.waitForTimeout(150); if (await pg.isVisible("#pred-optin")) await pg.click("#pred-optin");   // RC3-B：學生按「我想預判」才出題
   await pg.waitForTimeout(w <= 820 ? 700 : 300);
   const L = await layoutCheck(pg, "#pred-card");
   const dy = Math.round((await pg.evaluate(() => scrollY)) - y0);
@@ -1482,26 +1371,28 @@ for (const lv of ["3-1", "3-2", "3-3", "3-4", "3-5"]) {
   await ctx.close();
 }
 
-console.log("39. 預判鎖、出題與完成條件不變");
+console.log("39. 預判（RC3-B：不自動出題、沒有預判鎖）、出題與完成條件");
 {
   const { ctx, pg, errs } = await open("3-1", { tips: true });
   await btn(pg, "forward"); await pg.waitForTimeout(250);
   const a = await snap(pg);
-  ok(a.current === "tip-l3-rules" && !a.queue.includes("tip-l3-pj") && await pg.evaluate(() => document.getElementById("btn-run").disabled), "開場卡還開著時加指令：不會排入預判提示；RUN 仍鎖住");
+  ok(a.current === "tip-l3-rules" && !a.queue.includes("tip-l3-pj") && !(await pg.evaluate(() => document.getElementById("btn-run").disabled)), "開場卡還開著時加指令：不會排入預判提示；RUN 不鎖（RC3-B）");
   await ok1(pg); await pg.waitForTimeout(300);
   ok(!(await snap(pg)).visible, "關掉開場卡：不會立刻接著出現預判提示");
   await btn(pg, "turnLeft"); await pg.waitForTimeout(250);
+  ok(!(await snap(pg)).visible && await pg.isVisible("#pred-optin"), "再動一次程式：不自動出題、不跳提示，只提供「我想預判」");
+  await pg.click("#pred-optin"); await pg.waitForTimeout(250);
   const b = await snap(pg), acts = await pg.evaluate(() => [...document.querySelectorAll("#coach-actions button")].map(x => x.textContent));
-  ok(b.current === "tip-l3-pj" && await pg.evaluate(() => document.getElementById("btn-run").disabled) && acts.length === 1 && acts[0] === "知道了", `學生再動一次程式：出現「預判要分兩段想」；RUN 仍鎖住；卡上只有「知道了」${J(acts)}`);
+  ok(b.current === "tip-l3-pj" && !(await pg.evaluate(() => document.getElementById("btn-run").disabled)) && acts.length === 1 && acts[0] === "知道了", `按「我想預判」：出現「預判要分兩段想」；RUN 不鎖；卡上只有「知道了」${J(acts)}`);
   const tx = await coachText(pg);
   ok(tx.includes("洋流") && tx.includes("風") && tx.includes("地圖上點一格") && !tx.includes("小船不會"), `文案：先洋流、再風，在地圖上點一格（小船不漂移已在開場說明，不重複）${J(tx)}`);
   await ok1(pg);
-  ok(await pg.evaluate(() => document.getElementById("btn-run").disabled) && (await pg.evaluate(() => records.predictions.length)) === 0, "按「知道了」不會作答，也不會解鎖 RUN");
+  ok((await pg.evaluate(() => records.predictions.length)) === 0 && await pg.evaluate(() => !!currentPrediction() && currentPrediction().answer === null), "按「知道了」不會替學生作答");
   await answer(pg, "B2");
-  ok(!(await pg.evaluate(() => document.getElementById("btn-run").disabled)), "學生自己在地圖上作答後才解鎖");
+  ok(!(await pg.evaluate(() => document.getElementById("btn-run").disabled)), "學生自己在地圖上作答後，RUN 照常可以按");
   {
     const { ctx: cx, pg: px } = await open("3-1", { tips: true });
-    await ok1(px); await btn(px, "forward"); await px.waitForTimeout(150); await btn(px, "turnLeft"); await px.waitForTimeout(200);
+    await ok1(px); await btn(px, "forward"); await px.waitForTimeout(150); await btn(px, "turnLeft"); await px.click("#pred-optin"); await px.waitForTimeout(200);
     const shown = (await snap(px)).current === "tip-l3-pj";
     await px.click("#pred-skip"); await px.waitForTimeout(200);
     ok(shown && !(await snap(px)).visible && (await snap(px)).seen.includes("tip-l3-pj"), "按「略過」作答後：預判提示自動收起（已經看過的紀錄不變）");
@@ -1529,16 +1420,17 @@ console.log("39. 預判鎖、出題與完成條件不變");
 
 console.log("40. 第一次預判提示的時機");
 {
-  // 關掉開場後直接作答（沒有再編輯）：這題不出現提示、不記為看過；之後出現新的有效題目時才出現
+  // RC3-B：不自動出題 → 關掉開場後只有「我想預判」；學生按了才出題，第一次出題時出現預判提示；RUN 一直可以按
   const { ctx, pg } = await open("3-1", { tips: true });
   await btn(pg, "forward"); await pg.waitForTimeout(200); await ok1(pg);
-  await answer(pg, "B2"); await pg.waitForTimeout(200);
-  ok(!(await snap(pg)).seen.includes("tip-l3-pj") && !(await pg.evaluate(() => document.getElementById("btn-run").disabled)), "直接作答：不必再編輯程式就能 RUN；預判提示沒有顯示、不記為看過");
+  ok(!(await snap(pg)).seen.includes("tip-l3-pj") && !(await pg.evaluate(() => document.getElementById("btn-run").disabled)), "沒有選預判：不出題、不出現預判提示、RUN 可以直接按");
+  await pg.click("#pred-optin"); await pg.waitForTimeout(250);
+  ok((await snap(pg)).current === "tip-l3-pj", "按「我想預判」第一次出題：出現預判提示");
+  await ok1(pg); await answer(pg, "B2"); await pg.waitForTimeout(200);
   await runToEnd(pg); await pg.waitForTimeout(200); await closeAll(pg);
   await pg.evaluate(x => __T.buildProgram(x), ["turnRight", "forward"]); await pg.waitForTimeout(250);
   const s = await snap(pg);
-  const p = await pg.evaluate(() => { const q = currentPrediction(); return q && q.answer == null; });
-  ok(!p || s.current === "tip-l3-pj", `下一題有效預判出現時：才顯示預判提示 ${J({ open: p, cur: s.current })}`);
+  ok(!s.visible, `之後的題目：預判提示不再重複出現 ${J({ cur: s.current })}`);
   await ctx.close();
 }
 {
@@ -1546,7 +1438,7 @@ console.log("40. 第一次預判提示的時機");
   const { ctx, pg } = await open("3-4", { tips: true });
   await ok1(pg);
   let shown = false;
-  for (const c of ["forward", "turnRight", "forward", "turnLeft"]) { await btn(pg, c); await pg.waitForTimeout(200); if ((await snap(pg)).current === "tip-l3-pj") { shown = true; break; } }
+  for (const c of ["forward", "turnRight", "forward", "turnLeft"]) { await btn(pg, c); await pg.waitForTimeout(200); if (await pg.isVisible("#pred-optin")) { await pg.click("#pred-optin"); await pg.waitForTimeout(200); } if ((await snap(pg)).current === "tip-l3-pj") { shown = true; break; } }
   ok(shown || !(await pg.evaluate(() => { const q = currentPrediction(); return !!q; })), "3-4：第一次出現預判題時也會提示（沒有題目時不出現）");
   await ctx.close();
 }
@@ -1615,6 +1507,7 @@ console.log("43. 纏繞、解纏、拾取");
 {
   const { ctx, pg, errs } = await open("3-4", { tips: true });
   await ok1(pg);
+  await pg.evaluate(() => { SeaTutorial._markSeen("info-entangle"); SeaTutorial._markSeen("info-wind"); });   // RC3-C：情報在解纏說明之前（順序另由 rc3-check tangle-order 檢查）；這裡只測解纏說明本身
   ok(!(await snap(pg)).seen.includes("tip-l3-tangle"), "進入 3-4：還沒纏繞，不提早說明");
   await doWait(pg);
   const s = await snap(pg), ent = await pg.evaluate(() => state.bottles.filter(w => w.entangled).map(w => w[2]));
@@ -1622,7 +1515,7 @@ console.log("43. 纏繞、解纏、拾取");
   ok(await okLabel(pg) === "知道了" && (await pg.evaluate(() => document.getElementById("coach-text").textContent)).includes("解開塑膠袋後，記得在同一回合拾取，否則它可能再次被推向礁石喔！"), "C-4：怎麼解開纏繞含同回合拾取提醒、按鈕「知道了」");
   ok(await pg.evaluate(() => { const r = document.getElementById("coach-ring").getBoundingClientRect(), b = document.querySelector('#btn-cards [data-btn="untangle"]').getBoundingClientRect(); return !document.getElementById("coach-ring").hidden && r.left <= b.left && r.right >= b.right && r.top <= b.top && r.bottom >= b.bottom; }), "高亮框圍住「解纏」指令卡");
   const tx = await coachText(pg);
-  ok(tx.includes("右邊") && tx.includes("解纏") && tx.includes("1 次"), `文案 ${J(tx)}`);
+  ok(tx.includes("右邊") && tx.includes("解纏") && tx.includes("額外挑戰") && !tx.includes("要成功解纏"), `文案（RC3-B：解纏是額外挑戰）${J(tx)}`);
   await ok1(pg);
   await l3run(pg, L3_TO_F7, "skip");
   ok((await snap(pg)).current === "tip-l3-fog" && !(await snap(pg)).queue.length, "同一次回合結束：第一次起霧（只在這個霧天有效）優先，一次只一張");
@@ -1669,6 +1562,7 @@ console.log("43. 纏繞、解纏、拾取");
   // 排隊中的纏繞提示：顯示前纏繞已經全部解除 → 不顯示過時的提醒、不記為看過
   const { ctx, pg } = await open("3-4", { tips: true });
   await closeAll(pg);
+  await pg.evaluate(() => { SeaTutorial._markSeen("info-entangle"); SeaTutorial._markSeen("info-wind"); });   // RC3-C：解纏說明排在「海廢被困住了！」情報之後 → 這裡假設情報已經看過，只測解纏說明本身
   await pg.click("#btn-wait"); await pg.waitForTimeout(80); await pg.click("#wait-ok");
   await pg.evaluate(() => { document.getElementById("more-menu").hidden = false; });   // 回合結束時選單開著（教學卡等待）
   while (await pg.evaluate(() => running)) await pg.waitForTimeout(40); await pg.waitForTimeout(200);
@@ -1736,7 +1630,7 @@ for (const [w, h] of SIZES) {
   };
   const { ctx, pg, errs } = await open("3-1", { tips: true, vp: { width: w, height: h }, mobile });
   await chk(pg, "rules", ".current-banner", "rules"); await closeAll(pg);   // RC2-C-4：共通規則卡改靠近環境預報
-  await btn(pg, "forward"); await pg.waitForTimeout(200);
+  await btn(pg, "forward"); await pg.waitForTimeout(200); if (await pg.isVisible("#pred-optin")) { await pg.click("#pred-optin"); await pg.waitForTimeout(1000); }   // RC3-B（等出題的亮光動畫 0.9 秒結束再量位置）
   const before = await pg.evaluate(() => ["btn-run", "pred-card"].map(id => Math.round(document.getElementById(id).getBoundingClientRect().top + scrollY)));
   await btn(pg, "turnLeft"); await chk(pg, "pj", "#pred-card", "pj");
   const after = await pg.evaluate(() => ["btn-run", "pred-card"].map(id => Math.round(document.getElementById(id).getBoundingClientRect().top + scrollY)));
@@ -1752,6 +1646,7 @@ for (const [w, h] of SIZES) {
   await ctx.close();
   const { ctx: c2, pg: p2 } = await open("3-4", { tips: true, vp: { width: w, height: h }, mobile });
   await chk(p2, "open34", ".current-banner", "open34"); await closeAll(p2);
+  await p2.evaluate(() => { SeaTutorial._markSeen("info-entangle"); SeaTutorial._markSeen("info-wind"); });   // RC3-C：情報先於解纏說明（順序另測）
   await doWait(p2); await chk(p2, "tangle", '#btn-cards [data-btn="untangle"]', "tangle"); await closeAll(p2);
   await l3run(p2, L3_TO_F7, "skip"); await chk(p2, "fog", ".mapcard", "fog"); await closeAll(p2);
   await l3run(p2, ["forward", "untangle"], "skip"); await chk(p2, "untangled", "#hint", "untangled");
@@ -1814,6 +1709,7 @@ console.log("48. Level 1、2 的提示與教學回顧不受影響");
   // 切換關卡與重新開始：清除過時的 Level 3 提示
   const { ctx, pg } = await open("3-4", { tips: true });
   await closeAll(pg);
+  await pg.evaluate(() => { SeaTutorial._markSeen("info-entangle"); SeaTutorial._markSeen("info-wind"); });   // RC3-C：解纏說明排在「海廢被困住了！」情報之後 → 這裡假設情報已經看過，只測解纏說明本身
   await pg.click("#btn-wait"); await pg.waitForTimeout(80); await pg.click("#wait-ok");
   await pg.evaluate(() => { document.getElementById("more-menu").hidden = false; });
   while (await pg.evaluate(() => running)) await pg.waitForTimeout(40); await pg.waitForTimeout(200);
@@ -1839,16 +1735,16 @@ for (const lv of ["1-1", "1-4", "2-1", "3-1", "3-4"]) {
   // RC2-B-1：上限依關卡（Level 1／2／3＝5／6／8，唯一來源 levels.js）。剛好填滿：迴圈（1）＋裡面 2 個（2）＋外面補轉向；沒有迴圈的關卡全用單一指令
   const LIM = await pg.evaluate(() => cmdLimit());
   const fill = n => Array.from({ length: n }, (_, i) => ["turnLeft", "turnRight"][i % 2]);
-  await pg.evaluate(x => __T.buildProgram(x), loop ? [{ loop: ["forward", "forward"] }, ...fill(LIM - 3)] : ["forward", ...fill(LIM - 1)]);
+  await pg.evaluate(x => __T.buildProgram(x), loop ? [{ loop: ["forward", "forward"] }, ...fill(LIM - 1)] : ["forward", ...fill(LIM - 1)]);   // RC3-B：整個迴圈只算 1 個單位
   const units = await pg.evaluate(() => cardCount(program));
   await pg.click('#btn-cards [data-btn="turnLeft"]').catch(() => {}); await pg.waitForTimeout(150);
   const hint = await pg.evaluate(() => document.getElementById("hint").innerText + "\n" + document.getElementById("cap-note").innerText);
-  ok(units === LIM && LIM === ({ "1": 5, "2": 6, "3": 8 })[lv[0]] && hint.includes(`最多 ${LIM} 個指令單位`) && !STALE_RE.test(hint) && (loop ? hint.includes("迴圈本身算 1 個") && hint.includes("「結束迴圈」不算") : !hint.includes("迴圈")), `${lv}：上限說明用「指令單位」${loop ? "，並說明迴圈怎麼算" : ""}（實際 ${units} 個單位）${J(hint.slice(0, 160))}`);
+  ok(units === LIM && LIM === ({ "1": 5, "2": 6, "3": 8 })[lv[0]] && hint.includes(`最多 ${LIM} 個指令單位`) && !STALE_RE.test(hint) && (loop ? hint.includes("整個迴圈只算 1 個單位") && hint.includes("「結束迴圈」也不算") : !hint.includes("迴圈")), `${lv}：上限說明用「指令單位」${loop ? "，並說明迴圈怎麼算" : ""}（實際 ${units} 個單位）${J(hint.slice(0, 160))}`);
   await pg.click("#more-btn"); await pg.click("#menu-tour"); await pg.waitForTimeout(200);
   const steps = [];
   for (let i = 0; i < 10 && await pg.isVisible("#tour"); i++) { steps.push(await pg.evaluate(() => document.getElementById("tour").innerText)); if (await pg.isVisible("#tour-next")) await pg.click("#tour-next"); else break; await pg.waitForTimeout(100); }
   const tt = steps.join("\n");
-  ok(tt.includes(`每回合最多 ${LIM} 個指令單位`) && !STALE_RE.test(tt) && (loop ? tt.includes("迴圈本身算 1 個") : true), `${lv}：操作說明的程式排列區用「指令單位」${loop ? "，含迴圈計算" : ""}`);
+  ok(tt.includes(`每回合最多 ${LIM} 個指令單位`) && !STALE_RE.test(tt) && (loop ? tt.includes("整個迴圈只算 1 個單位") : true), `${lv}：操作說明的程式排列區用「指令單位」${loop ? "，含迴圈計算" : ""}`);
   await ctx.close();
 }
 {
@@ -1865,6 +1761,7 @@ console.log("50. Level 3 預判說明包含洋流與風；Level 1、2 依各自�
 for (const lv of ["3-1", "3-2", "3-3", "3-4", "3-5"]) {
   const { ctx, pg } = await open(lv, { tut: false });
   await pg.evaluate(x => __T.buildProgram(x), ["forward", "turnLeft"]); await pg.waitForTimeout(250);
+  if (await pg.isVisible("#pred-optin")) { await pg.click("#pred-optin"); await pg.waitForTimeout(150); }   // RC3-B：學生按「我想預判」才出題
   const has = await pg.isVisible("#pred-card") && await pg.evaluate(() => { const p = currentPrediction(); return !!(p && p.answer == null); });
   const why = has ? await pg.evaluate(() => document.querySelector("#pred-card .pred-why").innerText) : "";
   ok(!has || (why.includes("洋流和風") && why.includes("哪一格")), `${lv}：預判說明「程式執行後，再受到洋流和風的影響，最後會在哪一格」${J(why)}`);
@@ -1873,7 +1770,7 @@ for (const lv of ["3-1", "3-2", "3-3", "3-4", "3-5"]) {
     if (cell) { await pg.click(`#board .cell[aria-label="${cell}"]`); await pg.waitForTimeout(120); }
     await runToEnd(pg); await pg.waitForTimeout(200);
     const res = await pg.evaluate(() => document.getElementById("pred-card").innerText);
-    ok(res.includes("指令執行後：") && res.includes("受到洋流與風後：") && res.includes("洋流和風") && !res.includes("環境前") && !res.includes("洋流前："), `${lv}：預判結果用「指令執行後／受到洋流與風後」（RC2-C-6 改名；兩個位置：洋流和風之前、之後）${J(res.slice(0, 200))}`);
+    ok(res.includes("指令執行後：") && res.includes("洋流後：") && res.includes("風後：") && res.includes("洋流和風") && !res.includes("環境前") && !res.includes("洋流前："), `${lv}：預判結果依實際階段寫「指令執行後 → 洋流後 → 風後」（RC3-D；RC2 是「受到洋流與風後」）${J(res.slice(0, 200))}`);
   }
   await ctx.close();
 }
@@ -1887,13 +1784,13 @@ for (const lv of ["3-1", "3-2", "3-3", "3-4", "3-5"]) {
   await c2.close();
 }
 
-console.log("51. 預判卡：目標、作答方式、略過、第一次鎖定說明在五種寬度完整可讀");
+console.log("51. 預判卡：目標、作答方式、略過在五種寬度完整可讀（RC3-B：學生按「我想預判」才出題、沒有第一次鎖定說明）");
 for (const [w, h] of SIZES) {
   for (const lv of ["3-1", "3-3"]) {
     const { ctx, pg } = await open(lv, { tut: false, vp: { width: w, height: h }, mobile: w <= 820 });
     if (lv === "3-3") { await doWait(pg); }
     await pg.evaluate(x => __T.buildProgram(x), ["forward", "turnLeft"]); await pg.waitForTimeout(300);
-    await pg.locator("#pred-card").scrollIntoViewIfNeeded(); await pg.waitForTimeout(150);
+    await pg.locator("#pred-card").scrollIntoViewIfNeeded(); await pg.click("#pred-optin"); await pg.waitForTimeout(150);
     const r = await pg.evaluate(() => {
       const card = document.getElementById("pred-card"), cr = card.getBoundingClientRect();
       const t = card.querySelector(".pred-target"), sk = document.getElementById("pred-skip"), lock = card.querySelector(".pred-lock");
@@ -1902,7 +1799,7 @@ for (const [w, h] of SIZES) {
       const skR = sk && sk.getBoundingClientRect(); const top = sk && document.elementFromPoint(skR.left + skR.width / 2, skR.top + skR.height / 2);
       return { target: t && t.innerText, tOk: inside(t) && notCut(t), skip: !!(sk && inside(sk) && top && (top === sk || sk.contains(top))), lock: lock ? lock.innerText : null, lockOk: !lock || inside(lock), how: card.innerText.includes("地圖上點一格") };
     });
-    ok(r.target && /[A-H][1-8] 的/.test(r.target) && r.tOk && r.skip && r.how && r.lockOk && (lv === "3-1" ? !!r.lock : true), `${lv} ${w}×${h}：預判目標「${r.target}」完整（沒有截斷）、作答方式、「略過」可點${lv === "3-1" ? "、第一次鎖定說明" : ""}都在卡內 ${J(r)}`);
+    ok(r.target && /[A-H][1-8] 的/.test(r.target) && r.tOk && r.skip && r.how && r.lockOk && !r.lock, `${lv} ${w}×${h}：預判目標「${r.target}」完整（沒有截斷）、作答方式、「略過」可點${lv === "3-1" ? "、第一次鎖定說明" : ""}都在卡內 ${J(r)}`);
     await ctx.close();
   }
 }

@@ -26,7 +26,8 @@ const enter = async (pg, id) => { await pg.evaluate(l => enterSelectedLevel(l), 
 const shot = async (pg, n) => { if (SHOTS) await pg.screenshot({ path: path.join(SHOTS, n) }); };
 const fp = pg => pg.evaluate(() => JSON.stringify({ s: state, p: __T.programSpec(), r: records, l: LEVEL.id }));
 
-if (section("practice", "C-1. 三個互動練習：不影響正式狀態、可跳過、可重播")) {
+// RC3-C：三個 RC2 練習已改成四個 4×4 練習 → 這一節由 rc3-check.mjs 的 practice 取代（只有 --only practice-rc2 才執行舊版）
+if (ONLY === "practice-rc2" && section("practice-rc2", "C-1.（RC2 舊版）三個互動練習")) {
   const { ctx, pg, errs } = await open({ cfg: ",practice:true" });
   for (const [lv, kind] of [["1-4", "loop"], ["2-1", "current"], ["3-1", "weather"]]) {
     await pg.evaluate(l => enterSelectedLevel(l), lv); await sleep(900);
@@ -72,8 +73,12 @@ if (section("pred", "B-3／C-3／C-5／C-6. 預判降頻、預判目標標籤、
   const { ctx, pg, errs } = await open();
   await enter(pg, "3-4");
   await pg.click('#btn-cards [data-btn="turnLeft"]'); await sleep(150);
-  let r = await pg.evaluate(() => ({ q: !!currentPrediction(), tag: !!document.querySelector("#board .pred-tag"), offer: !!document.getElementById("pred-optin") }));
-  ok(r.q && r.tag && !r.offer, `第一次：自動出題、地圖上有「預判目標」標籤 ${J(r)}`);
+  // RC3-B：取消第一次自動出題 → 第一次也只顯示「我想預判」；按了才出題（地圖上有「預判目標」標籤）
+  let r = await pg.evaluate(() => ({ q: !!currentPrediction(), offer: !!document.getElementById("pred-optin") }));
+  ok(!r.q && r.offer, `第一次：不自動出題，只顯示「我想預判」 ${J(r)}`);
+  await pg.click("#pred-optin"); await sleep(150);
+  r = await pg.evaluate(() => ({ q: !!currentPrediction(), tag: !!document.querySelector("#board .pred-tag") }));
+  ok(r.q && r.tag, `按「我想預判」後出題、地圖上有「預判目標」標籤 ${J(r)}`);
   await pg.click("#pred-skip"); await pg.click("#btn-run");
   for (let k = 0; k < 60 && await pg.evaluate(() => running); k++) await sleep(100);
   await sleep(300); await pg.click('#btn-cards [data-btn="turnRight"]'); await sleep(150);

@@ -40,7 +40,7 @@ console.log("1. 沒有 LEVEL.editor：Level 2 不變");
   const { ctx, pg, errs, natural } = await open("2-1");
   ok(natural === 6, `RC2-B：2-1 正式上限是 6 個單位（${natural}）`);
   const s = await pg.evaluate(() => ({ loop: !document.querySelector('[data-btn="loop"]'), unt: !document.querySelector('[data-btn="untangle"]'),
-    imgs: [...document.querySelectorAll("#btn-cards img")].map(i => i.getAttribute("src").replace(/.*SEA_SAVER_|_poster.*/g, "")),
+    imgs: [...document.querySelectorAll("#btn-cards img")].map(i => i.getAttribute("src").replace(/.*SEA_SAVER_|_poster.*|_RC2\.webp/g, "")),
     visible: [...document.querySelectorAll("#btn-cards .bcard")].filter(b => b.offsetParent).map(b => b.dataset.btn), ext: document.getElementById("btn-cards").classList.contains("ext"),
     count: document.getElementById("prog-count").textContent, lock: document.getElementById("loop-lock").hidden }));
   ok(s.loop && s.unt, "沒有設定時，畫面上沒有迴圈、解纏按鈕");
@@ -60,50 +60,54 @@ console.log("1. 沒有 LEVEL.editor：Level 2 不變");
 const { ctx, pg, errs } = await open("2-1");
 await enable(pg);
 
-// ── 2. 按鈕出現、計數 ──
-console.log("2. A2 計數：標頭 1、裡面每個 1、結束迴圈不計");
+// ── 2. 按鈕出現、計數（RC3-B：整個迴圈只算 1 個外部單位，裡面 1～5 個不另計，結束迴圈不計） ──
+console.log("2. RC3-B 計數：迴圈整組 1、裡面不另計、結束迴圈不計");
 {
   const vis = await pg.evaluate(() => [...document.querySelectorAll("#btn-cards .bcard")].filter(b => b.offsetParent).map(b => b.dataset.btn));
   ok(J(vis) === J(["forward", "backward", "turnLeft", "turnRight", "pickup", "unload", "untangle", "loop"]), `開啟後 8 個按鈕：${J(vis)}`);
   await click(pg, "loop"); let s = await st(pg);
-  ok(s.units === 1 && s.open === 0 && /1\/5・剩 4/.test(s.count), `迴圈標頭佔 1 個單位：${s.count}`);
-  ok(/放入至少 1 個移動指令/.test(s.count), "開啟後提示下一步：放入至少 1 個移動指令");
+  ok(s.units === 1 && s.open === 0 && /1\/5・剩 4/.test(s.count), `迴圈佔 1 個單位：${s.count}`);
+  ok(/放入 1～5 個移動指令/.test(s.count), `開啟後提示下一步：${s.count}`);
   await click(pg, "forward"); s = await st(pg);
-  ok(s.units === 2 && /可以再放，或按「結束迴圈」/.test(s.count), `裡面第 1 個指令 +1：${s.count}`);
+  ok(s.units === 1 && /迴圈裡 1\/5/.test(s.count), `裡面第 1 個指令不佔外部單位：${s.count}`);
   await click(pg, "turnLeft"); s = await st(pg);
-  ok(s.units === 3 && J(s.spec) === J([{ loop: ["forward", "turnLeft"] }]), `裡面第 2 個指令 +1：${s.count}`);
+  ok(s.units === 1 && J(s.spec) === J([{ loop: ["forward", "turnLeft"] }]), `裡面第 2 個指令也不佔：${s.count}`);
   await pg.click('[data-loopact="close"]'); const s2 = await st(pg);
-  ok(s2.units === 3 && s2.open === -1, "按「結束迴圈」不佔單位、迴圈已結束");
+  ok(s2.units === 1 && s2.open === -1, "按「結束迴圈」不佔單位、迴圈已結束");
 }
 
-// ── 3. 五單位上限 ──
-console.log("3. 五單位上限（迴圈裡外都一樣）");
+// ── 3. 外部 5 單位上限；迴圈裡最多 5 個 ──
+console.log("3. 外部上限與迴圈內 5 個上限");
 {
-  await click(pg, "forward"); await click(pg, "pickup"); let s = await st(pg);
-  ok(s.units === 5 && /5\/5 已滿/.test(s.count), `加到 5 個單位：${s.count}`);
+  await click(pg, "forward"); await click(pg, "pickup"); await click(pg, "forward"); await click(pg, "turnLeft"); let s = await st(pg);
+  ok(s.units === 5 && /5\/5 已滿/.test(s.count), `迴圈＋4 個外部指令＝5 個單位：${s.count}`);
   await click(pg, "backward"); s = await st(pg);
-  ok(s.units === 5 && s.spec.length === 3 && s.note, "第 6 個單位不加入，並顯示原因");
-  await reset(pg); await click(pg, "loop"); for (const t of ["forward", "forward", "forward", "forward"]) await click(pg, t);
-  s = await st(pg); ok(s.units === 5 && /請按「結束迴圈」/.test(s.count), `迴圈裡加滿 4 個（共 5）：${s.count}`);
+  ok(s.units === 5 && s.spec.length === 5 && s.note, "第 6 個外部單位不加入，並顯示原因");
+  await reset(pg); await click(pg, "loop"); for (const t of ["forward", "forward", "forward", "forward", "forward"]) await click(pg, t);
+  s = await st(pg); ok(s.units === 1 && /迴圈裡 5\/5：請按「結束迴圈」/.test(s.count), `迴圈裡加滿 5 個（外部仍是 1）：${s.count}`);
   await click(pg, "turnRight"); s = await st(pg);
-  ok(J(s.spec) === J([{ loop: ["forward", "forward", "forward", "forward"] }]), "迴圈裡第 5 個指令不加入");
+  ok(J(s.spec) === J([{ loop: ["forward", "forward", "forward", "forward", "forward"] }]) && /最多放 5 個/.test(s.note), `迴圈裡第 6 個指令不加入，並說明：${s.note}`);
 }
 
-// ── 4. C-3：剩餘不足 2 個單位不能開迴圈 ──
-console.log("4. 剩不到 2 個單位不能開新迴圈（C-3）");
+// ── 4. 外部只剩 1 個也能開迴圈；外部滿了仍可編輯未滿的迴圈 ──
+console.log("4. 剩 1 個單位也能開迴圈；外部滿了仍可在迴圈裡加入、結束");
 {
   await reset(pg); for (const t of ["forward", "forward", "forward", "forward"]) await click(pg, t);
   await click(pg, "loop"); let s = await st(pg);
-  ok(s.spec.length === 4 && s.open === -1 && /只剩 1 個單位/.test(s.note) && /至少要 2 個單位/.test(s.note), `剩 1 個：不開迴圈，原因「${s.note}」`);
-  await reset(pg); for (const t of ["forward", "forward", "forward"]) await click(pg, t);
-  await click(pg, "loop"); s = await st(pg);
-  ok(s.open === 3 && s.units === 4, "剩 2 個：可以開迴圈（標頭 1）");
-  await click(pg, "forward"); s = await st(pg);
-  ok(s.units === 5 && J(s.spec[3]) === J({ loop: ["forward"] }), `迴圈＋1 個移動＝2 單位，總數 5：${J(s.spec)}`);
-  await click(pg, "forward"); s = await st(pg);
-  ok(s.units === 5, "滿 5 個單位後不能再加");
+  ok(s.open === 4 && s.units === 5, `剩 1 個：可以開迴圈（整個迴圈 1 個單位）${s.count}`);
+  await click(pg, "forward"); await click(pg, "forward"); s = await st(pg);
+  ok(s.units === 5 && J(s.spec[4]) === J({ loop: ["forward", "forward"] }), `外部已滿，迴圈裡仍可加入：${J(s.spec)}`);
   await pg.click('[data-loopact="close"]'); s = await st(pg);
-  ok(s.units === 5 && s.open === -1, "結束迴圈不算單位");
+  ok(s.units === 5 && s.open === -1, "外部已滿仍可結束迴圈（結束迴圈不算單位）");
+  await click(pg, "backward"); s = await st(pg);
+  ok(s.units === 5 && s.spec.length === 5, "外部滿了：不能再加外部指令");
+  await click(pg, "loop"); s = await st(pg);
+  ok(s.spec.length === 5 && s.open === -1 && /最多 5 個指令單位/.test(s.note), `外部滿了：不能再開新迴圈「${s.note}」`);
+  await pg.click('[data-loopact="open"]'); s = await st(pg);
+  ok(s.open === 4, "外部滿了仍可按「＋」重新打開未滿的迴圈");
+  await click(pg, "turnLeft"); s = await st(pg);
+  ok(J(s.spec[4]) === J({ loop: ["forward", "forward", "turnLeft"] }) && s.units === 5, "重新打開後加入的指令放進迴圈");
+  await pg.click('[data-loopact="close"]');
 }
 
 // ── 5. 迴圈裡不能放拾取、卸載、解纏；不能巢狀 ──
@@ -151,20 +155,19 @@ console.log("7. 迴圈區塊的編輯");
   ok(J(s.spec) === J([{ loop: ["forward", "turnLeft"] }, "forward"]) && s.sel === 0, "迴圈整塊往前移");
   // 「＋」繼續加入
   await pg.click('[data-loopact="open"]'); s = await st(pg); ok(s.open === 0, "按「＋」重新打開迴圈");
-  await click(pg, "backward"); s = await st(pg); ok(J(s.spec[0]) === J({ loop: ["forward", "turnLeft", "backward"] }) && s.units === 5, "打開後加入的指令放進迴圈");
+  await click(pg, "backward"); s = await st(pg); ok(J(s.spec[0]) === J({ loop: ["forward", "turnLeft", "backward"] }) && s.units === 2, "打開後加入的指令放進迴圈（外部仍是 2 個單位）");
   await pg.click('[data-loopact="close"]');
-  // 刪除迴圈裡的一個、復原
+  // 刪除迴圈裡的一個（RC3-B：「找回程式」只取回上一次 RUN 的程式，不是編輯步驟的復原 → 還沒 RUN 時停用）
   await pg.click('#program [data-path="0.2"]'); await tool(pg, "del"); s = await st(pg);
-  ok(J(s.spec[0]) === J({ loop: ["forward", "turnLeft"] }), "刪除迴圈裡的一個指令");
-  await tool(pg, "undo"); s = await st(pg); ok(J(s.spec[0]) === J({ loop: ["forward", "turnLeft", "backward"] }), "復原找回迴圈裡的指令");
-  await tool(pg, "undo"); s = await st(pg); ok(J(s.spec[0]) === J({ loop: ["forward", "turnLeft"] }) && s.open === 0, "再復原：回到加入前，迴圈恢復編輯中");
+  ok(J(s.spec[0]) === J({ loop: ["forward", "turnLeft"] }) && s.units === 2, "刪除迴圈裡的一個指令（外部單位不變）");
+  ok(await pg.isDisabled("#pt-undo"), "還沒 RUN：「找回程式」停用（RC3-B：不再是編輯復原）");
   // 刪除整個迴圈
-  await pg.click('[data-loopact="close"]'); await pg.click('#program [data-path="0"]'); await tool(pg, "del"); s = await st(pg);
+  await pg.click('#program [data-path="0"]'); await tool(pg, "del"); s = await st(pg);
   ok(J(s.spec) === J(["forward"]), "刪除整個迴圈（連同裡面的指令）");
   await tool(pg, "clear"); s = await st(pg); ok(s.spec.length === 0 && s.open === -1, "清除全部");
 }
 
-// ── 8. RUN：迴圈執行 2 次、RUN 自動結束迴圈、RUN 後可復原 ──
+// ── 8. RUN：迴圈執行 2 次、RUN 自動結束迴圈、RUN 後可找回程式 ──
 console.log("8. RUN 與迴圈");
 {
   await reset(pg); await click(pg, "loop"); await click(pg, "turnLeft"); await click(pg, "turnRight");   // 不按結束迴圈就 RUN
@@ -174,7 +177,7 @@ console.log("8. RUN 與迴圈");
   ok(J(r.steps) === J(["1-1:ok", "1-2:ok", "1-1:ok", "1-2:ok", "1:ok"]), `迴圈裡的指令執行 2 次：${J(r.steps)}`);
   ok(r.prog === 0 && !r.open, "RUN 後程式清空，迴圈不跨 RUN");
   await tool(pg, "undo"); const s = await st(pg);
-  ok(J(s.spec) === J([{ loop: ["turnLeft", "turnRight"] }]) && s.open === -1, "RUN 後可以復原找回迴圈（已結束）");
+  ok(J(s.spec) === J([{ loop: ["turnLeft", "turnRight"] }]) && s.open === -1, "RUN 後可以用「找回程式」找回迴圈（已結束）");
 }
 
 // ── 9. 解纏 ──

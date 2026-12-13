@@ -321,7 +321,6 @@ console.log("4. 錯誤卸載不計；種類、迴圈、解纏不足不通關（�
 for (const [lv, set, want, hintRe] of [
   ["3-4", "delivered=6, plastic=0, untangles=1", "種類不足", null],
   // RC2-B：1-4 的有效迴圈改為額外挑戰（下面另外檢查：送達 4 個、沒有有效迴圈 → 可以通關）
-  ["3-4", "delivered=6, plastic=1, untangles=0", "解纏", /還需要成功解纏 1 次/],
 ]) {
   const { ctx, pg } = await open(lv);
   const g = await pg.evaluate(set => { const kv = Object.fromEntries(set.split(", ").map(p => p.split("=")));
@@ -333,6 +332,13 @@ for (const [lv, set, want, hintRe] of [
     const h = await pg.evaluate(() => ({ t: document.getElementById("hint-title").textContent, m: document.getElementById("hint-msg").innerText.replace(/\s+/g, " "), c: state.completed }));
     ok(!h.c && hintRe.test(h.m) && !/預判/.test(h.m), `${lv} RUN 後提示還差什麼（不提預判）：「${h.t}｜${h.m.slice(-70)}」`);
   }
+  await ctx.close();
+}
+{ // RC3-B：3-4、3-5 的解纏改為額外挑戰 → 送達與種類足夠、沒有解纏也能通關；任務進度把「成功解纏一次」列在額外挑戰
+  const { ctx, pg } = await open("3-4");
+  const g = await pg.evaluate(() => { state.delivered = 6; state.deliveredByKind = { plastic: 1, bottle: 3 }; state.untangles = 0; renderMissionStatus();
+    return { met: isLevelGoalMet(), main: document.querySelector("#mission-progress .mp-main").innerText, bonus: (document.querySelector("#mission-progress .mp-bonus") || {}).innerText || "" }; });
+  ok(g.met && !/解纏/.test(g.main) && /成功解纏一次/.test(g.bonus), `RC3-B：3-4 送達 6（含 1 個塑膠袋）、沒有解纏 → 可以通關；解纏在額外挑戰 ${J(g)}`);
   await ctx.close();
 }
 { // 4e. 剛好達標與超額【人工】：3-2 送達 5 與 7 都完成；4 不完成；預判紀錄是空的

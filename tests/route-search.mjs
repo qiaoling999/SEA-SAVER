@@ -14,14 +14,15 @@ import { createEngine } from "./lib/headless-engine.mjs";
 const arg = (k, d) => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : d; };
 const LEVEL_IDS = arg("--levels", "1-1,1-2,1-3,1-4,1-5,2-1,2-2,2-3,2-4,2-5,3-1,3-2,3-3,3-4,3-5").split(",");
 const BEAM = +arg("--beam", 40), MAX_TURNS = +arg("--turns", 16), OUT = arg("--out", null), LEN = +arg("--len", 5);
+const PREFIX = JSON.parse(arg("--prefix", "[]")), NO_UNTANGLE = process.argv.includes("--no-untangle");   // --no-untangle：不使用解纏（RC3-B 驗證「不解纏也能過關」）   // RC3-B：先照這些回合執行（例如 RC2 報告的 3-5 先撿兩袋案例），再從那個狀態繼續搜尋
 const E = createEngine();
 
 const SEARCH = String.raw`
-(function search(levelId, BEAM, MAX_TURNS, LEN) {
+(function search(levelId, BEAM, MAX_TURNS, LEN, PREFIX, NO_UNTANGLE) {
   LEVEL = LEVELS[levelId];
   state = createInitialState();
   state.bottles = LEVEL.wastes.map((b, i) => { const a = b.slice(); a.id = i; return a; });
-  const T = ["forward", "backward", "turnLeft", "turnRight", "pickup", "unload"].concat(LEVEL.untangleTool ? ["untangle"] : []);
+  const T = ["forward", "backward", "turnLeft", "turnRight", "pickup", "unload"].concat(LEVEL.untangleTool && !NO_UNTANGLE ? ["untangle"] : []);
   const bad = s => { for (let i = 1; i < s.length; i++) { const p = s[i - 1], c = s[i];
       if ((p === "turnLeft" && c === "turnRight") || (p === "turnRight" && c === "turnLeft") || (p === "forward" && c === "backward") || (p === "backward" && c === "forward")) return true;
       if (i >= 2 && c === p && s[i - 2] === c && (c === "turnLeft" || c === "turnRight")) return true; } return false; };
@@ -67,7 +68,15 @@ const SEARCH = String.raw`
     if (targets.length) sc -= 14 * Math.min(...targets.map(t => man(s.ship, t)));
     return sc;
   };
-  let beam = [{ s: clone(Object.assign(state, { turns: 0 })), path: [] }];
+  state.turns = 0;
+  for (const seq of PREFIX || []) {   // 前置回合：用和搜尋相同的方式執行（程式＋本回合洋流與風）
+    cards.clear(); nid = 1;
+    const run = executeProgramSync(seq.map(item), typeOf);
+    if (run.fatal) return { level: levelId, found: false, reason: "前置回合發生重大錯誤" };
+    for (const ph of endOfTurnPhases(state.turns + 1)) commitPhase(ph, computePhase(ph));
+    state.turns++;
+  }
+  let beam = [{ s: clone(state), path: (PREFIX || []).slice() }];
   let expanded = 0;
   for (let turn = 1; turn <= MAX_TURNS; turn++) {
     const next = new Map();
@@ -95,7 +104,7 @@ const fn = E.run(SEARCH);
 const out = [];
 for (const id of LEVEL_IDS) {
   const t0 = Date.now();
-  const r = fn(id, BEAM, MAX_TURNS, LEN);
+  const r = fn(id, BEAM, MAX_TURNS, LEN, PREFIX, NO_UNTANGLE);
   r.ms = Date.now() - t0; r.beam = BEAM;
   if (r.found) { r.runs = r.path.filter(p => p.length).length; r.waits = r.path.filter(p => !p.length).length; r.units = r.path.reduce((n, p) => n + p.length, 0); }
   out.push(r);

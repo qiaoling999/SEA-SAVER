@@ -33,8 +33,9 @@
     steps: [
       { key: "welcome", kind: "info", anchor: ".b-mission", title: "歡迎來到 SEA SAVER！",
         text: "這一關的任務是：把寶特瓶送到<b>回收區</b>。先跟著幾個小步驟，認識怎麼操作。", ok: "開始" },
-      { key: "ship", kind: "info", anchor: ".board .ship-img", title: "這是你的小船",
-        text: "<b>船頭朝哪裡</b>，「前進」就往哪裡走；小船只能用指令移動。<br>小船右側的<b>黃色虛線框</b>是作業範圍：海廢或處理區在框內，才能拾取或卸載。" },
+      // RC3-C：第 2 步的重點是黃色虛線作業格（隨船頭方向改變位置），不是船外框
+      { key: "ship", kind: "info", anchor: ".board .cell.work-side, .board .ship-img", title: "船頭與黃色作業格",
+        text: "<b>船頭朝哪裡，前進就往哪裡走。</b><br><b>黃色虛線框</b>是船右側的作業格，海廢或處理區在框內才能拾取或卸載。" },
       { key: "addCmd", kind: "action", anchor: ".b-btncards", title: "加入一個指令", done: f => f.moveAdded,
         text: "點<b>任何一張</b>移動指令（前進、後退、左轉、右轉），把它加入程式。", wait: "加入後會自動進到下一步。" },
       { key: "program", kind: "info", anchor: ".prog", title: "看懂程式排列區",
@@ -44,8 +45,8 @@
       // 第 6 步：一律嵌入式，放在「RUN 結果」下面（不蓋住任務、地圖、小船、結果、程式排列與按鈕）
       { key: "compare", kind: "info", anchor: "#pt-undo", title: "比較結果，再修改", inlineAfter: "#hint",
         text: f => f && f.lastRunIssue
-          ? "剛剛有一步<b>沒有成功</b>。看看執行結果：那時小船在哪一格、船頭朝哪裡？<br>按「<b>復原</b>」把程式拿回來，再改改看。"
-          : "小船停的位置和你想的一樣嗎？<br>RUN 之後程式會清空。想修改的話，按「<b>復原</b>」把剛剛的程式拿回來，再調整你覺得要改的地方。" },
+          ? "剛剛有一步<b>沒有成功</b>。比較結果，再修改：按「<b>找回程式</b>」取回剛剛的指令；<b>小船不會返回原位</b>。"
+          : "比較結果，再修改。按「<b>找回程式</b>」取回剛剛的指令；<b>小船不會返回原位</b>。" },
       { key: "rightSide", kind: "info", anchor: "#btn-cards [data-btn=\"pickup\"]", title: "小船的右邊是作業側",
         text: "拾取時，寶特瓶要在小船的<b>右邊相鄰格</b>。想一想：怎麼讓寶特瓶出現在小船的右邊？", ok: "自己試試看",
         // 4.5B-8：學生已經成功拾取過，這一步的問題已經用操作回答了 → 記為「透過操作完成」，不顯示（不記為看過）
@@ -64,6 +65,7 @@
   const LOOP_STOPPED = "RUN 在迴圈做完兩輪<b>之前</b>就停止了，所以迴圈沒有完整執行。看看上方的 RUN 結果，想一想：小船在哪一步停下來？那一步為什麼走不過去？";
   const GUIDE14 = {
     id: "guide-1-4", level: "1-4", title: "迴圈 ×2 的用法", reviewSub: "怎麼打開、放指令、結束迴圈",
+    reviewOnly: true,   // RC3-C：1-4 已有獨立的 4×4 迴圈練習 → 正式關卡不再自動跑多步迴圈教學（仍可從「教學回顧」重看）
     tag: (i, n) => `🔁 迴圈教學 ${i}／${n}`, tagAfter: "🔁 迴圈教學", reviewTag: "📘 教學回顧・迴圈 ×2", xLabel: "關閉並跳過迴圈教學",
     note: "按 ✕ 或「跳過教學」會結束迴圈教學，之後仍可從「更多 → 教學回顧」重新查看。",
     steps: [
@@ -72,7 +74,7 @@
       { key: "open", kind: "action", anchor: "#btn-cards [data-btn=\"loop\"]", title: "打開迴圈", done: f => f.loopOpened,
         text: "按「<b>迴圈 ×2</b>」，程式排列區會出現一個迴圈框。", wait: "打開後會自動進到下一步。" },
       { key: "fill", kind: "action", anchor: "#program .bloop", title: "在迴圈裡放指令", done: f => f.loopFilled || f.loopClosed,
-        text: "把至少 <b>1 個移動指令</b>放進迴圈。<br>迴圈本身算 1 個單位，裡面每個指令各算 1 個，「結束迴圈」不算。", wait: "放好後會自動進到下一步。" },
+        text: "把 <b>1～5 個移動指令</b>放進迴圈（1 個也可以）。<br>整個迴圈只算 <b>1 個單位</b>，裡面的指令不另外計算。", wait: "放好後會自動進到下一步。" },
       { key: "close", kind: "action", anchor: ".loop-act[data-loopact=\"close\"]", title: "結束迴圈", done: f => f.loopClosed,
         text: "放好了就按「<b>結束迴圈</b>」。迴圈外面還可以再加其他指令。", wait: "按下後會自動進到下一步。" },
       { key: "think", kind: "info", anchor: "#program .bloop", title: "RUN 時會做兩輪",
@@ -113,7 +115,7 @@
     // 1-4（迴圈）
     loopOpened: false,      // 打開過迴圈
     loopFilled: false,      // 迴圈框裡放了 1 個以上的移動指令
-    loopClosed: false,      // 關上了一個有 2 個以上指令的迴圈（＝迴圈操作教學完成）
+    loopClosed: false,      // 關上了一個有指令的迴圈（＝迴圈操作教學完成；RC3：1 個指令也算）
     loopRuns: 0,            // 有迴圈被執行的 RUN 次數
     lastLoop: null,         // 最近一次執行的迴圈結果（引擎判定）：{ valid, notValid, fatal }
     firstLoopValid: null,   // 第一次執行的迴圈是否算數（null＝還沒執行過）
@@ -399,8 +401,10 @@
   function hide() { if (card) { card.hidden = true; ring.hidden = true; } }
   function dismiss(how) {
     if (!current) return;
-    log("dismiss", current.def.id, how);
+    const was = current.def.id;
+    log("dismiss", was, how);
     current = null; hide();
+    if (was === "info-entangle") setTimeout(() => emit("infoClosed", { id: was }), 0);   // RC3-C：情報之後才說明怎麼解纏
     flushSoon();
   }
 
@@ -454,7 +458,7 @@
     show({ def: guideDef(gd, i, true), level: levelId() }, { review: true, guide: { id: gd.id, index: i }, tag: `${gd.reviewTag} ${i + 1}／${n}`, actions, xLabel: "關閉教學回顧" });
   }
   function startGuide(gd, why) {
-    if (!gd || !GUIDE_ON || !mem.enabled || GS[gd.id].status !== "idle" || levelId() !== gd.level) return;
+    if (!gd || gd.reviewOnly || !GUIDE_ON || !mem.enabled || GS[gd.id].status !== "idle" || levelId() !== gd.level) return;
     GS[gd.id].status = "active"; GS[gd.id].step = 0; log("guide", gd.id + " start", why);
   }
   function skipGuide(gd, how) {
@@ -477,7 +481,7 @@
       // 「成功復原程式」：把清空的程式拿回來（RUN 之後程式會清空）
       if (data.before === 0 && data.after > 0 && f.runs > 0) { f.undoAfterRun = true; st.restoredSpec = progSpec(); }
     } else if (name === "loopOpen") f.loopOpened = true;
-    else if (name === "loopClose") { if ((data.size || 0) >= 2) f.loopClosed = true; }
+    else if (name === "loopClose") { if ((data.size || 0) >= 1) f.loopClosed = true; }   // RC3-B：單一內部指令的迴圈也合法，教學不能卡在這一步
     else if (name === "runStart") {
       // 這次 RUN 用的是「改過的程式」嗎？在 RUN 開始時就決定（RUN 結束會清空程式，不能算成修改）
       st.runAfterModify = f.modified; st.restoredSpec = null;
@@ -537,7 +541,7 @@
     { id: "tip-limit", builtin: true, levels: LV1, on: "limitHit", anchor: "#prog-count", title: "每回合最多 5 個單位",
       when: () => !g11Active(),
       text: () => "「5 個單位」算的是<b>放進程式的指令</b>，不是 RUN 時走了幾步。可以先 RUN，或刪掉一個指令再加入。"
-        + (hasLoopEditor() ? "<br>迴圈本身算 1 個，裡面每個指令各 1 個；迴圈會做兩輪，但只算一次。" : "") },
+        + (hasLoopEditor() ? "<br>整個迴圈只算 1 個單位（裡面最多 5 個指令，不另外計算）；迴圈會做兩輪。" : "") },
   );
 
   // ===== 4.5B-4：Level 2 的情境提示（洋流預報、礁石規則、等待一回合、思考提示） =====
@@ -633,7 +637,8 @@
     const cand = [
       ["tip-l3-fog", fogNow()],
       ["tip-l3-pjmiss", l3.lastMiss],
-      ["tip-l3-tangle", hasUntangle() && l3.tangleEver && entangledIds().length > 0 && readState("untangles") === 0],   // 已經會解纏就不再教
+      ["tip-l3-tangle", hasUntangle() && l3.tangleEver && entangledIds().length > 0 && readState("untangles") === 0
+        && !(TIPS_ON && info.entangle && !fogNow() && !mem.seen.has("info-entangle") && !l3.pickTangled)],   // 學生已經試著拾取纏住的袋子 → 直接說明怎麼解纏（最需要的時候）   // 已經會解纏就不再教；RC3-C：「海廢被困住了！」情報還沒出現前先等
       ["tip-l3-untangled", hasUntangle() && freedOnMap().length > 0],
     ];
     const hit = cand.find(([id, ok]) => ok && !mem.seen.has(id));
@@ -643,7 +648,8 @@
     l3.ev = name;
     if (name === "levelEnter" || name === "levelRestart") { l3Reset(); return; }
     if (!LV3.includes(levelId())) return;
-    if (name === "runStart") { l3.lastMiss = false; l3.ent0 = entangledIds(); l3.untangles0 = readState("untangles"); }
+    if (name === "stepIssue" && data.code === "PICKUP_ENTANGLED") l3.pickTangled = true;
+    if (name === "runStart") { l3.pickTangled = false; l3.lastMiss = false; l3.ent0 = entangledIds(); l3.untangles0 = readState("untangles"); }
     else if (name === "predResult") l3.lastMiss = data.status === "answered" && data.match === false;   // 略過、沒作答都不算答錯
     else if (name === "envEvent" && (data.entangles || 0) > 0) l3.tangleEver = true;                   // 只看纏繞；拆分（splits）本身不算
     else if (name === "untangleOk") {
@@ -652,7 +658,7 @@
       l3.ent0.forEach(id => { if (!now.has(id)) l3.freed.add(id); });
       l3.ent0 = [...now];
     }
-    if (name === "runEnd" || name === "waitEnd") {
+    if (name === "runEnd" || name === "waitEnd" || name === "infoClosed") {
       if (name === "waitEnd") l3.lastMiss = false;
       // 4.5B-7：RUN 因重大錯誤提前停止時，預判結果已經說明「提前停止」；不再接著問洋流和風，改由錯誤後的思考引導處理
       if (name === "runEnd" && data.fatal) l3.lastMiss = false;
@@ -661,7 +667,7 @@
   }
   // 還有「仍然有效」的卡在顯示、被收起或排隊（被收起但已過時的卡不算，flush 時會被丟掉）
   const anyPending = () => [current, suspended, ...queue].some(x => x && stillValid(x.def));
-  const l3Allow = id => () => (l3.ev === "runEnd" || l3.ev === "waitEnd") && l3.allow === id && !anyPending();
+  const l3Allow = id => () => (l3.ev === "runEnd" || l3.ev === "waitEnd" || l3.ev === "infoClosed") && l3.allow === id && !anyPending();
   // 開場：第一次進入 Level 3 任何一關都會看到共通規則（同一張卡）；已經看過就不重複
   if (TIPS_ON) TUTORIALS.push(
     // 3-1（以及還沒看過共通規則就直接進入 3-3）：只有共通規則
@@ -683,9 +689,10 @@
     { id: "tip-l3-pjmiss", builtin: true, levels: LV3, on: ["runEnd", "waitEnd"], anchor: "#hint", inlineAfter: "#hint", title: "和預判不一樣", ok: "再想想",
       when: l3Allow("tip-l3-pjmiss"), valid: () => l3.lastMiss,
       text: "先想想洋流會把海廢推到哪裡，再想想風會讓它移動幾格。你是哪個地方想得不一樣呢？" },
-    { id: "tip-l3-tangle", builtin: true, levels: LV3, on: ["runEnd", "waitEnd"], anchor: '#btn-cards [data-btn="untangle"]', title: "怎麼解開纏繞",
+    // RC3-C：順序＝纏繞事件 →「海廢被困住了！」海洋情報 → 解纏說明。情報還沒看過（而且這回合會出現）時先等，情報關掉後（infoClosed）才出現
+    { id: "tip-l3-tangle", builtin: true, levels: LV3, on: ["runEnd", "waitEnd", "infoClosed"], anchor: '#btn-cards [data-btn="untangle"]', title: "怎麼解開纏繞",
       when: l3Allow("tip-l3-tangle"), valid: () => entangledIds().length > 0 && readState("untangles") === 0,   // 排隊期間纏繞都解開了就不顯示
-      text: "要解開纏住的塑膠袋：讓它在小船的<b>右邊</b>，再用「<b>解纏</b>」。這一關要成功解纏 1 次。<br>解開塑膠袋後，記得在同一回合拾取，否則它可能再次被推向礁石喔！" },
+      text: "要解開纏住的塑膠袋：讓它在小船的<b>右邊</b>，再用「<b>解纏</b>」（額外挑戰，不解纏也能過關）。<br>解開塑膠袋後，記得在同一回合拾取，否則它可能再次被推向礁石喔！" },
     // 4.5B-5B 最後修正：「解纏之後」依引擎狀態選文案——剛才解開的塑膠袋若又被纏住（w.entangled），就照實說；
     // 還沒纏住才用一般的環境提醒。已經被拾取（不在地圖上）就不顯示。不給指令組合。
     { id: "tip-l3-untangled", builtin: true, levels: LV3, on: ["runEnd", "waitEnd"], anchor: "#hint", inlineAfter: "#hint", title: "解纏之後", ok: "我來試試",
@@ -710,7 +717,10 @@
     }
   }
   const INFO_NOTE = "<small class=\"info-model\">遊戲中的格數與移動順序是簡化模型，真實海洋不一定照固定順序或格數移動。</small>";
-  const infoText = (img, body, think, note) => `<figure class="info-fig"><img src="assets/stage5/info/${img}.webp" alt="" loading="lazy" onerror="this.parentNode.remove()"></figure>`
+  // RC3-D：依標題換成高清新圖（assets/rc3/info/）；塑膠袋分類圖保留原圖
+  const RC3_INFO = { "02_current": "02_current", "03_convergence": "03_cluster", "04_wind": "04_wind", "05_fog": "05_fog", "06_entangled": "06_entangle" };
+  const infoSrc = img => RC3_INFO[img] ? `assets/rc3/info/${RC3_INFO[img]}.webp` : `assets/stage5/info/${img}.webp`;
+  const infoText = (img, body, think, note) => `<figure class="info-fig"><img src="${infoSrc(img)}" alt="" loading="lazy" onerror="this.parentNode.remove()"></figure>`
     + `<p>${body}</p><p class="info-think">🧭 <b>船長想一想：</b>${think}</p>${note || ""}`;
   const infoReady = () => !anyPending() && !isRunning() && !(typeof errWanted === "function" && errWanted());
   const INFO_CARDS = [
@@ -725,7 +735,7 @@
     { id: "info-fog", title: "看不見，不代表消失！", levels: LV3, when: () => fogNow() && infoReady(), valid: fogNow,
       text: infoText("05_fog", "海上起霧時，能看見的範圍會縮小，但物體仍然存在，也可能繼續移動。", "看不清楚時，你可以利用哪些線索？") },
     { id: "info-entangle", title: "海廢被困住了！", levels: LV3, when: () => info.entangle && !fogNow() && infoReady(),
-      text: infoText("06_entangled", "塑膠袋、廢棄漁網等海廢可能卡在礁石上，讓清理工作變得更加困難。", "應該先解纏還是先拾取？") },
+      text: infoText("06_entangled", "塑膠袋、廢棄漁網等海廢可能卡在礁石上，讓清理工作變得更加困難。<br><small>圖中是一般海廢和漁網被困住的樣子；在這個遊戲裡，只有塑膠袋會纏在礁石上。</small>", "應該先解纏還是先拾取？") },
   ];
   function ALL_LV_INFO() { return LV1.concat(LV2, LV3); }
 
@@ -988,13 +998,15 @@
     /** 第一次進入 1-1 時，由九步教學取代舊的自動操作導覽（教學層停用時回傳 false，沿用舊導覽） */
     handlesOnboarding: () => GUIDE_ON && mem.enabled,
     /** 1-4 第一次按「迴圈 ×2」：教學層啟用時由迴圈教學負責，舊的「第一次使用迴圈」提示不再同時出現 */
-    handlesLoopTutorial: () => GUIDE_ON && mem.enabled,
+    handlesLoopTutorial: () => false,   // RC3-C：迴圈多步教學改為回顧；第一次打開迴圈時由 script.js 給一句不擋操作的提醒
     // 4.5B-4：2-1～2-3 的鎖畫面開場改用不鎖畫面的教學卡（教學層與情境提示都啟用時）；停用時照舊播放原本的導覽
     handlesLevelIntro: id => TIPS_ON && mem.enabled && LEVEL_INTRO.includes(id),
     /** 登錄情境提示（4.5B-3～5 使用；測試也用它登錄測試提示） */
     register(defs) { for (const d of [].concat(defs)) { const i = TUTORIALS.findIndex(x => x.id === d.id); if (i >= 0) TUTORIALS[i] = d; else TUTORIALS.push(d); } },
     unregisterAll() { for (let i = TUTORIALS.length - 1; i >= 0; i--) if (!TUTORIALS[i].builtin) TUTORIALS.splice(i, 1); queue = []; suspended = null; if (current) { current = null; hide(); } },
     openReview, closeReview, replay, setEnabled, reset, dismiss: () => dismiss("api"), act: onAct,
+    /** 測試用：把某張卡記為「看過」（例如假設「海廢被困住了！」情報已經看過，單獨測試後面的解纏說明） */
+    _markSeen: id => { mem.seen.add(id); },
     /** 九步教學的文字（測試檢查是否洩漏路線） */
     guideTexts: (id = GUIDE11.id) => { const gd = GUIDES.find(x => x.id === id); const T = s => typeof s.text === "function" ? s.text : () => s.text;
       return gd.steps.map(s => ({ key: s.key, title: s.title, text: T(s)(null), textIssue: s.key === "compare" ? T(s)({ lastRunIssue: true }) : "", variants: s.lint ? s.lint() : [], wait: s.wait || "", ok: typeof s.ok === "function" ? "（依結果）" : s.ok || "" })); },

@@ -721,7 +721,7 @@
     "swapCount": 0,
     "completed": false,
     "completedStats": null,
-    "hintTitle": "重大錯誤"
+    "hintTitle": "差點開出地圖！"
    },
    "settle": false
   },
@@ -802,7 +802,7 @@
     "swapCount": 0,
     "completed": false,
     "completedStats": null,
-    "hintTitle": "重大錯誤"
+    "hintTitle": "差點開出地圖！"
    },
    "settle": false
   },
@@ -1043,10 +1043,14 @@
     "pickup",
     "backward",
     "backward",
-    "turnLeft"
+    "turnLeft",
+    {
+     "loop": [
+      "forward"
+     ]
+    }
    ],
-   "refused": 2,
-   "answer": null,
+   "answer": "H1",
    "pauses": 1,
    "steps": [
     [
@@ -1064,14 +1068,18 @@
     [
      "左轉",
      "skipped"
+    ],
+    [
+     "迴圈 ×2",
+     "skipped"
     ]
    ],
    "prediction": {
-    "no": 10,
+    "no": 11,
     "kind": "loopEnd",
     "status": "answered",
-    "predicted": "H4",
-    "actual": "H2",
+    "predicted": "H1",
+    "actual": "none",
     "match": false,
     "targetId": null
    },
@@ -1127,7 +1135,7 @@
     "swapCount": 0,
     "completed": false,
     "completedStats": null,
-    "hintTitle": "重大錯誤"
+    "hintTitle": "差點開出地圖！"
    },
    "settle": false
   },
@@ -1231,7 +1239,7 @@
     "swapCount": 0,
     "completed": false,
     "completedStats": null,
-    "hintTitle": "重大錯誤"
+    "hintTitle": "差點開出地圖！"
    },
    "settle": false
   },
