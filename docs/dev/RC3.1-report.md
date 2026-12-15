@@ -2,8 +2,8 @@
 
 - 分支：`level2-current-forecast`（**未合併 main**；main 仍是 `166da8b`）
 - 產品基準：RC3 `df1e001`
-- RC3.1 完成點：F_COMMIT
-- 固定試玩網址：PINNED_URL
+- RC3.1 完成點：`36f842a`（之後只多一個補上網址的報告 commit）
+- 固定試玩網址：https://raw.githack.com/qiaoling999/SEA-SAVER/36f842afcf4471e0b561b5d86a105b45dd0883a0/index.html
 - 依據：創作者 2026-12-15「RC3.1 最終修正」（平板人工試玩與老師回饋）
 
 本次只修穩定性、操作與畫面負擔。沒有新增關卡，沒有改動十五關地圖與通關條件，5／6／8 外部指令上限與「迴圈整組只算 1 個單位」都沒變，自主預判、額外挑戰與本機存檔也都保留。
