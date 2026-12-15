@@ -19,7 +19,7 @@
   const OBJ = 0.64;   // 船與海廢約為格子的 64%
   const reduce = () => window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
   const TEST = typeof window.__TEST_CONFIG === "object" && window.__TEST_CONFIG !== null;
-  const STEP_MS = () => (reduce() ? 60 : TEST ? 160 : 480);
+  const STEP_MS = () => (reduce() ? 60 : TEST ? 160 : 560);   // RC3.1-D17：每一格滑動稍微放慢，平板上看得清楚
   const done = new Set();   // 這次網頁已經完成（或跳過）的練習
   let cur = null, busy = false, token = 0;
   const CANCEL = { cancel: true };
@@ -149,9 +149,15 @@
     el.innerHTML = `<img class="pr-fx-img" src="${src}" alt="" style="transform:rotate(${rot}deg)"><span class="pr-fx-label">${label}</span>`;
   }
   /** 播放引擎記下的 frames：每一格一個 frame，連續滑動 */
+  // RC3.1-D17：剛重畫的圖層要先讓瀏覽器算出起點，再改位置，否則第一格會直接跳過去（沒有滑動）；
+  //   每一格滑完才換下一格；強風的第 2 格前多停一下（看得出是兩段）
+  const nextFrame = () => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
   async function play(frames, onFrame) {
+    const L = $("pr-layer"); if (L) void L.offsetWidth;
+    await nextFrame();
     for (let i = 1; i < frames.length; i++) {
       const f = frames[i];
+      if (f.kind === "wind" && f.step > 1) await wait(Math.round(STEP_MS() * 0.5));
       if (onFrame) onFrame(f, i);
       applyFrame(f);
       await wait(STEP_MS() + (f.kind === "cmd" && f.status !== "ok" ? 260 : 0));
@@ -172,46 +178,67 @@
   // ===== 程式排列（迴圈、解纏練習共用） =====
   const CARD_IMG = { forward: "forward", turnLeft: "turn_left", turnRight: "turn_right", pickup: "pickup", untangle: "untangle", loop: "loop_x2" };
   const LABEL = { forward: "前進", turnLeft: "左轉", turnRight: "右轉", pickup: "拾取", untangle: "解纏", loop: "迴圈 ×2" };
-  function progHtml(prog, openLoop) {
-    if (!prog.length) return `<span class="pr-empty">還沒有指令</span>`;
-    return prog.map((it, i) => it.kind === "loop"
-      ? `<span class="pr-loop${it === openLoop ? " open" : ""}"><b>${i + 1}</b> 迴圈 ×2：${it.body.map(t => `<span class="pr-chip">${LABEL[t]}</span>`).join("") || `<span class="pr-empty">放指令進來</span>`}${it === openLoop ? "" : ""}</span>`
-      : `<span class="pr-chip"><b>${i + 1}</b> ${LABEL[it.type]}</span>`).join("");
+  // RC3.1-C10：程式排列區和正式關卡一樣：指令卡圖示＋編號、迴圈紫色框（編輯中虛線）、框裡的「結束迴圈」；不再用文字膠囊
+  const imgOf = t => (typeof cardImg === "function" ? cardImg(t) : `assets/cards/SEA_SAVER_${CARD_IMG[t]}_poster_button.webp`);
+  const slotHtml = (t, no, cls) => `<span class="bslot filled${cls || ""}" role="img" aria-label="第 ${no} 個：${LABEL[t]}"><span class="bno">${no}</span><img src="${imgOf(t)}" alt="" draggable="false"></span>`;
+  function progHtml(prog, openLoop, full) {
+    const html = prog.map((it, i) => {
+      if (it.kind !== "loop") return slotHtml(it.type, i + 1);
+      const open = it === openLoop;
+      const inner = it.body.map((t, j) => slotHtml(t, `${i + 1}-${j + 1}`, " inloop")).join("");
+      const hole = open && it.body.length < 5 ? `<span class="bslot next inloop" aria-hidden="true"><span class="bno">${i + 1}-${it.body.length + 1}</span></span>` : "";
+      const act = open ? `<button type="button" class="loop-act" data-loopact="close" ${it.body.length ? "" : "disabled"}>結束迴圈</button>` : "";
+      return `<div class="bloop${open ? " open" : ""}" role="group" aria-label="第 ${i + 1} 個：迴圈 ×2，裡面有 ${it.body.length} 個指令${open ? "（編輯中）" : ""}">${slotHtml("loop", i + 1, " loophead")}${inner}${hole}${act}</div>`;
+    }).join("");
+    const next = openLoop || full ? "" : `<span class="bslot next" aria-hidden="true"><span class="bno">${prog.length + 1}</span></span>`;
+    return html + next;
   }
+  /** 指令卡按鈕：卡片圖上已經有文字，不再重複寫名稱（保留無障礙名稱） */
+  const cardBtn = (t, attrs, aria) => `<button type="button" class="pr-card" ${attrs} aria-label="${aria || LABEL[t]}" title="${aria || LABEL[t]}"><img src="${imgOf(t)}" alt="" draggable="false"></button>`;
+  /** 復原紀錄（和正式關卡的「↶ 復原」一樣：退回上一步編輯） */
+  const history = () => { const h = []; return { push: v => h.push(JSON.stringify(v)), pop: () => (h.length ? JSON.parse(h.pop()) : null), clear: () => { h.length = 0; }, get size() { return h.length; } }; };
 
   // ----- C2 迴圈（1-4）：B4 朝北、寶特瓶 C2；外部上限 2 個單位 -----
   function loopPractice() {
     const PL = { ship: { x: 2, y: 4, dir: "up" }, wastes: [[3, 2, "bottle"]] };
     const LIMIT = 2;
-    let prog = [], openLoop = null, tries = 0;
+    let prog = [], openIdx = -1, tries = 0;
+    const H = history();
+    const openLoopOf = () => (openIdx >= 0 ? prog[openIdx] : null);
+    const save = () => H.push({ prog, openIdx });
     const m = { reefs: [], frame: simulate(PL, null, [], false).frames[0] };
     drawScene(m);
     say("任務：<b>只用 2 個指令單位</b>，把 C2 的寶特瓶撿起來。<br>小船在 B4、船頭朝北，右邊的黃色虛線框是作業格。", "explain");
     const side = $("pr-side");
     const units = () => prog.length;   // 整個迴圈只算 1 個單位
     const draw = () => {
+      const openLoop = openLoopOf();
       side.innerHTML = `<p class="pr-h">指令卡</p><div class="pr-cards">
-          ${["forward", "loop", "pickup"].map(t => `<button type="button" class="pr-card" data-add="${t}"><img src="assets/cards/SEA_SAVER_${CARD_IMG[t]}_poster_button.webp" alt="">${LABEL[t]}</button>`).join("")}
-          <button type="button" class="pr-card pr-end" data-add="end" ${openLoop ? "" : "disabled"}>結束迴圈</button></div>
+          ${["forward", "loop", "pickup"].map(t => cardBtn(t, `data-add="${t}"`)).join("")}</div>
         <p class="pr-h">你的程式 <small class="pr-units">外部單位 ${units()}/${LIMIT}${openLoop ? `・迴圈裡 ${openLoop.body.length}/5` : ""}</small></p>
-        <div class="pr-prog" id="pr-prog">${progHtml(prog, openLoop)}</div>
-        <div class="pr-run-row"><button type="button" class="pr-run" id="pr-run" ${prog.length && !(openLoop && !openLoop.body.length) ? "" : "disabled"}>▶ 執行</button><button type="button" class="pr-clear" id="pr-clear">清除</button><button type="button" class="pr-clear" id="pr-demo">看示範</button></div>
+        <div class="pr-prog pr-track" id="pr-prog">${progHtml(prog, openLoop, units() >= LIMIT)}</div>
+        <div class="pr-tools"><button type="button" class="pr-clear" id="pr-undo" ${H.size ? "" : "disabled"}>↶ 復原</button><button type="button" class="pr-clear" id="pr-clear" ${prog.length ? "" : "disabled"}>清除全部</button></div>
+        <div class="pr-run-row"><button type="button" class="pr-run" id="pr-run" ${prog.length && !(openLoop && !openLoop.body.length) ? "" : "disabled"}>▶ 執行</button><button type="button" class="pr-clear" id="pr-demo">看示範</button></div>
         <p class="pr-pass" id="pr-pass" aria-live="polite"></p><div id="pr-next"></div>`;
       side.querySelectorAll("[data-add]").forEach(b => { b.onclick = () => add(b.dataset.add); });
-      $("pr-clear").onclick = () => { if (busy) return; prog = []; openLoop = null; m.frame = simulate(PL, null, [], false).frames[0]; drawScene(m); draw(); };
+      const lc = side.querySelector('[data-loopact="close"]'); if (lc) lc.onclick = () => add("end");
+      $("pr-undo").onclick = () => { if (busy) return; const u = H.pop(); if (!u) return; prog = u.prog; openIdx = u.openIdx; draw(); };
+      $("pr-clear").onclick = () => { if (busy || !prog.length) return; save(); prog = []; openIdx = -1; m.frame = simulate(PL, null, [], false).frames[0]; drawScene(m); draw(); };
       $("pr-run").onclick = () => runIt(prog);
-      $("pr-demo").onclick = () => { if (busy) return; prog = [{ kind: "loop", body: ["forward"] }, { kind: "t", type: "pickup" }]; openLoop = null; draw(); say("示範：迴圈 ×2 裡放 <b>1 個前進</b>，結束迴圈，再放「拾取」。按「執行」看看。", "explain"); };
+      $("pr-demo").onclick = () => { if (busy) return; save(); prog = [{ kind: "loop", body: ["forward"] }, { kind: "t", type: "pickup" }]; openIdx = -1; draw(); say("示範：迴圈 ×2 裡放 <b>1 個前進</b>，結束迴圈，再放「拾取」。按「執行」看看。", "explain"); };
     };
     function add(t) {
       if (busy) return;
       const note = msg => { $("pr-pass").innerHTML = msg; };
-      if (t === "end") { if (openLoop && openLoop.body.length) { openLoop = null; draw(); say("迴圈結束了。後面加入的指令會放在迴圈外面。", "observe"); } return; }
+      const openLoop = openLoopOf();
+      if (t === "end") { if (openLoop && openLoop.body.length) { save(); openIdx = -1; draw(); say("迴圈結束了。後面加入的指令會放在迴圈外面。", "observe"); } return; }
       if (openLoop) {
-        if (t === "forward") { if (openLoop.body.length >= 5) return note("迴圈裡最多放 5 個指令。"); openLoop.body.push("forward"); draw(); say(`迴圈裡放了 ${openLoop.body.length} 個前進：會<b>做兩次</b>。放好就按「結束迴圈」。`, "observe"); return; }
+        if (t === "forward") { if (openLoop.body.length >= 5) return note("迴圈裡最多放 5 個指令。"); save(); openLoop.body.push("forward"); draw(); say(`迴圈裡放了 ${openLoop.body.length} 個前進：會<b>做兩次</b>。放好就按「結束迴圈」。`, "observe"); return; }
         return note(t === "loop" ? "迴圈裡不能再放迴圈。先按「結束迴圈」。" : "「拾取」不能放進迴圈，先按「結束迴圈」。");
       }
-      if (units() >= LIMIT) { draw(); $("pr-pass").innerHTML = `⚠️ 這個任務只能用 <b>${LIMIT} 個單位</b>，已經用完了。<br>想想看：哪一段是重複的？可以按「清除」重來。`; say("單位用完了！重複的「前進」可以放進迴圈裡，只算 1 個單位。", "think"); return; }
-      if (t === "loop") { openLoop = { kind: "loop", body: [] }; prog.push(openLoop); draw(); say("迴圈打開了！把「前進」放進去。", "think"); return; }
+      if (units() >= LIMIT) { draw(); $("pr-pass").innerHTML = `⚠️ 這個任務只能用 <b>${LIMIT} 個單位</b>，已經用完了。<br>想想看：哪一段是重複的？可以按「↶ 復原」或「清除全部」重來。`; say("單位用完了！重複的「前進」可以放進迴圈裡，只算 1 個單位。", "think"); return; }
+      save();
+      if (t === "loop") { prog.push({ kind: "loop", body: [] }); openIdx = prog.length - 1; draw(); say("迴圈打開了！把「前進」放進去，再按迴圈框裡的「結束迴圈」。", "think"); return; }
       prog.push({ kind: "t", type: t }); draw();
     }
     async function runIt(p) {
@@ -228,7 +255,7 @@
         } else {
           const where = cellName(r.end.ship.x, r.end.ship.y);
           const hint = r.fatal ? "小船開出地圖了。" : !p.some(it => it.kind === "loop") ? "沒有用迴圈：兩個前進就用完 2 個單位，沒有空間放「拾取」。" : r.end.ship.y !== 2 ? `小船停在 ${where}，寶特瓶還不在右邊的作業格。` : "寶特瓶在作業格裡了，別忘了「拾取」。";
-          $("pr-pass").innerHTML = `再試一次：${hint}<br><small>可以按「清除」重來，或按「看示範」。</small>`;
+          $("pr-pass").innerHTML = `再試一次：${hint}<br><small>可以按「↶ 復原」修改、「清除全部」重來，或按「看示範」。</small>`;
           say("差一點！看看小船停在哪裡，黃色虛線框有沒有框住寶特瓶？", "think");
           setNext("重新放好小船", () => { m.frame = simulate(PL, null, [], false).frames[0]; drawScene(m); setNext(""); });
         }
@@ -267,7 +294,7 @@
       say("小任務：小船停在 <b>D3（東邊邊界）</b>、船頭朝南，作業格是 <b>C3</b>。寶特瓶在 A3。<br>洋流往東，小船被邊界擋住不會動，寶特瓶會漂過來。想辦法把它撿起來！", "think");
       const draw = () => {
         side.innerHTML = `<div class="pr-forecast"><p class="pr-h">🌊 洋流預報</p><p class="pr-fc">每一回合：<b>→ 往東</b></p><p class="pr-fc">已經過 <b>${taskState.waits}</b> 回合</p></div>
-          <div class="pr-cards"><button type="button" class="pr-card" id="pr-c-pick"><img src="assets/cards/SEA_SAVER_pickup_poster_button.webp" alt="">拾取（RUN）</button></div>
+          <p class="pr-h">指令卡 <small class="pr-units">按一下＝執行一回合</small></p><div class="pr-cards">${cardBtn("pickup", 'id="pr-c-pick"', "拾取（執行一回合）")}</div>
           <div class="pr-run-row"><button type="button" class="pr-run" id="pr-wait">⏳ 等待一回合</button><button type="button" class="pr-clear" id="pr-reset">重來</button></div>
           <p class="pr-pass" id="pr-pass" aria-live="polite"></p><div id="pr-next"></div>`;
         $("pr-wait").onclick = () => turn([]);
@@ -315,15 +342,15 @@
       drawScene(m); fx(null);
       say(round === 0 ? "Level 3 的一回合分成<b>三段</b>：① 你的指令 → ② 洋流 → ③ 風。先按「前進」排好指令，再一段一段執行。" : "這回是<b>強風</b>：風要推<b>兩格</b>，一格一格推。同樣的起點，終點會不一樣嗎？", "explain");
       side.innerHTML = `<div class="pr-forecast"><p class="pr-h">本回合預報</p><p class="pr-fc">🌊 洋流 <b>→ 往東</b></p><p class="pr-fc">💨 風 <b>${R.wind.label}</b></p></div>
-        <div class="pr-cards"><button type="button" class="pr-card" id="pr-c-fwd"><img src="assets/cards/SEA_SAVER_forward_poster_button.webp" alt="">前進</button></div>
-        <p class="pr-h">你的程式</p><div class="pr-prog" id="pr-prog"><span class="pr-empty">還沒有指令</span></div>
+        <p class="pr-h">指令卡</p><div class="pr-cards">${cardBtn("forward", 'id="pr-c-fwd"')}</div>
+        <p class="pr-h">你的程式</p><div class="pr-prog pr-track" id="pr-prog">${progHtml([], null)}</div>
         <ol class="pr-phases" id="pr-phases"><li data-ph="0">① 指令</li><li data-ph="1">② 洋流</li><li data-ph="2">③ 風</li></ol>
         <p class="pr-pass" id="pr-pass" aria-live="polite"></p><div id="pr-next"></div>`;
       const mark = i => document.querySelectorAll("#pr-phases li").forEach((li, k) => { li.classList.toggle("now", k === i); li.classList.toggle("done", k < i); });
       let prog = [];
       $("pr-c-fwd").onclick = () => {
         if (busy || prog.length) return;
-        prog = [{ kind: "t", type: "forward" }]; $("pr-prog").innerHTML = `<span class="pr-chip"><b>1</b> 前進</span>`; $("pr-c-fwd").disabled = true;
+        prog = [{ kind: "t", type: "forward" }]; $("pr-prog").innerHTML = progHtml(prog, null, true); $("pr-c-fwd").disabled = true;
         const r = simulate(PL, null, prog, true);
         const cmdF = r.frames.filter(f => f.kind === "cmd"), curF = r.frames.filter(f => f.kind === "current"), windF = r.frames.filter(f => f.kind === "wind");
         setNext("▶ ① 執行指令", () => guard(async () => {
@@ -367,14 +394,17 @@
     say("任務：<b>先解開卡住的塑膠袋，再拾取</b>。塑膠袋纏在 C3 的礁石上，剛好在小船右邊的作業格。", "explain");
     const side = $("pr-side");
     let prog = [];
+    const H = history();
     const draw = () => {
       side.innerHTML = `<p class="pr-h">指令卡</p><div class="pr-cards">
-          ${["untangle", "pickup"].map(t => `<button type="button" class="pr-card" data-add="${t}"><img src="assets/cards/SEA_SAVER_${CARD_IMG[t]}_poster_button.webp" alt="">${LABEL[t]}</button>`).join("")}</div>
-        <p class="pr-h">你的程式 <small class="pr-units">${prog.length}/3</small></p><div class="pr-prog" id="pr-prog">${progHtml(prog)}</div>
-        <div class="pr-run-row"><button type="button" class="pr-run" id="pr-run" ${prog.length ? "" : "disabled"}>▶ 執行</button><button type="button" class="pr-clear" id="pr-clear">清除</button></div>
+          ${["untangle", "pickup"].map(t => cardBtn(t, `data-add="${t}"`)).join("")}</div>
+        <p class="pr-h">你的程式 <small class="pr-units">${prog.length}/3</small></p><div class="pr-prog pr-track" id="pr-prog">${progHtml(prog, null, prog.length >= 3)}</div>
+        <div class="pr-tools"><button type="button" class="pr-clear" id="pr-undo" ${H.size ? "" : "disabled"}>↶ 復原</button><button type="button" class="pr-clear" id="pr-clear" ${prog.length ? "" : "disabled"}>清除全部</button></div>
+        <div class="pr-run-row"><button type="button" class="pr-run" id="pr-run" ${prog.length ? "" : "disabled"}>▶ 執行</button></div>
         <p class="pr-pass" id="pr-pass" aria-live="polite"></p><div id="pr-next"></div>`;
-      side.querySelectorAll("[data-add]").forEach(b => { b.onclick = () => { if (busy || prog.length >= 3) return; prog.push({ kind: "t", type: b.dataset.add }); draw(); }; });
-      $("pr-clear").onclick = () => { if (busy) return; prog = []; m.frame = simulate(PL, setup, [], false).frames[0]; drawScene(m); draw(); };
+      side.querySelectorAll("[data-add]").forEach(b => { b.onclick = () => { if (busy || prog.length >= 3) return; H.push(prog); prog.push({ kind: "t", type: b.dataset.add }); draw(); }; });
+      $("pr-undo").onclick = () => { if (busy) return; const u = H.pop(); if (u) { prog = u; draw(); } };
+      $("pr-clear").onclick = () => { if (busy || !prog.length) return; H.push(prog); prog = []; m.frame = simulate(PL, setup, [], false).frames[0]; drawScene(m); draw(); };
       $("pr-run").onclick = () => guard(async () => {
         const r = simulate(PL, setup, prog, false);
         m.frame = r.frames[0]; drawScene(m);
@@ -385,7 +415,7 @@
         });
         const ok = r.end.cargo > 0;
         if (ok) { $("pr-pass").innerHTML = "✅ 先「解纏」再「拾取」，同一回合就把塑膠袋撿走了！<br><small>正式關卡裡，解開後如果沒有撿走，回合結束時它可能又被推回礁石纏住。</small>"; say("做得好！在正式關卡，也可以趁塑膠袋還沒纏住前先撿走——解纏是額外挑戰。", "cheer"); finish(); }
-        else { say(r.frames.some(f => f.code === "PICKUP_ENTANGLED") ? "塑膠袋被礁石卡住了，先解纏，再拾取。按「清除」再排一次。" : "解開了，但還沒有撿走。再加一個「拾取」試試！", "think"); setNext("重新放好", () => { prog = []; m.frame = simulate(PL, setup, [], false).frames[0]; drawScene(m); draw(); }); }
+        else { say(r.frames.some(f => f.code === "PICKUP_ENTANGLED") ? "塑膠袋被礁石卡住了，先解纏，再拾取。按「↶ 復原」或「清除全部」再排一次。" : "解開了，但還沒有撿走。再加一個「拾取」試試！", "think"); setNext("重新放好", () => { prog = []; m.frame = simulate(PL, setup, [], false).frames[0]; drawScene(m); draw(); }); }
       });
     };
     draw();

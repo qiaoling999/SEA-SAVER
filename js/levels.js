@@ -71,9 +71,9 @@ completeText: "2 個可回收海廢、2 個一般垃圾都分類正確送到了�
     openingGuarantee: false,                                                              // 1-4 不做第一手保底
     goalTotal: 4,              // 正確卸載 4 個即可（地圖可留下 2 個）
     bonusLoop: true,           // RC2-B：有效迴圈改為額外挑戰（不影響通關）
-    guide: { open: true },     // 海廢分類情報：進入本關預設展開
+    guide: { open: false },    // RC3.1-C14：海廢分類情報預設收合（入口在畫面上，要看時再打開）
     loopTutorial: true,        // 第一次點「迴圈 ×2」時顯示一次性操作提示
-    missionStudent: "正確處理 <b>4 個海廢</b>。<br><small>額外挑戰：試試用「迴圈 ×2」讓重複的移動更簡短。</small><br><small>本關出現乾淨與髒污的塑膠袋，請利用「海廢分類情報」判斷應送往哪一區。</small>",
+    missionStudent: "正確處理 <b>4 個海廢</b>。<br><small>塑膠袋分乾淨、髒污：不確定送哪一區，就打開「📖 海廢分類情報」。</small>",
     completeText: "正確卸載 4 個海廢！",
   },
   "1-5": {
@@ -96,7 +96,7 @@ completeText: "2 個可回收海廢、2 個一般垃圾都分類正確送到了�
     goal: { A: 2, B: 2 },      // A 類 2 個＋B 類 2 個（不用清空 7 個）
     bonusLoop: true,           // RC2-B：有效迴圈改為額外挑戰（不影響通關）
     guide: { open: false },    // 海廢分類情報：預設收合
-    missionStudent: "綜合挑戰！正確處理 <b>2 個可回收海廢</b>、<b>2 個一般垃圾</b>。<br><small>額外挑戰：用迴圈完成一段重複的航行。</small><br><small>本關出現不同狀態的塑膠袋與保麗龍，請利用「海廢分類情報」完成判斷。</small>",
+    missionStudent: "綜合挑戰！正確處理 <b>2 個可回收海廢</b>、<b>2 個一般垃圾</b>。<br><small>塑膠袋、保麗龍要看狀態：打開「📖 海廢分類情報」判斷。</small>",
 completeText: "2 個可回收海廢、2 個一般垃圾都分類正確！",
   },
   // ===== Level 2：洋流預報挑戰 =====
@@ -169,7 +169,7 @@ completeText: "2 個可回收海廢、2 個一般垃圾都分類正確！",
     ],
     intro: [{ sel: ".mapcard", title: "提醒：礁石會擋住小船", text: "小船撞到<b>礁石</b>時會停在原格，這一步<b>條件不成立</b>，後面的指令照常執行。<br>回合結束時，洋流把小船推向礁石，小船也會被擋住、留在原地。<br>前方有礁石時，試試看其他方向！" }],
     goalTotal: 4, goalKinds: { plastic: 1 },
-    missionStudent: "正確處理 <b>4 個海廢</b>，至少包含 <b>1 個塑膠袋</b>。<br><small>小心礁石！前方有礁石時，試試看其他方向。</small>",
+    missionStudent: "正確處理 <b>4 個海廢</b>，至少包含 <b>1 個塑膠袋</b>。",
     completeText: "你避開了礁石，完成了任務！",
   },
   "2-3": {
@@ -197,9 +197,9 @@ completeText: "2 個可回收海廢、2 個一般垃圾都分類正確！",
       "延續 2-1、2-2 的海廢漂移、小船漂移與礁石阻擋規則。",
       "聚集上限 2；貨艙 4 格。",
     ],
-    intro: [{ sel: ".current-banner", title: "兩回合一起想", text: "這關的洋流會連續兩回合往上，再轉向。<br>試著利用<b>下一回合</b>的預報，讓洋流幫你把小船推向處理區。" }],
+    intro: [{ sel: ".current-banner", title: "兩回合一起想", text: "這關的洋流方向<b>每回合依預報改變</b>（5 回合一循環）。<br>先看「本回合」和「下回合」的預報，讓洋流幫你把小船推向處理區。" }],   // RC3.1-C11：不寫死方向（第 1 回合是往東，舊文字「連續兩回合往上」和畫面矛盾）
     goalTotal: 5, goalKinds: { plastic: 1 },
-    missionStudent: "正確處理 <b>5 個海廢</b>，至少包含 <b>1 個塑膠袋</b>。<br><small>利用洋流預報，讓洋流成為你的助力。</small>",
+    missionStudent: "正確處理 <b>5 個海廢</b>，至少包含 <b>1 個塑膠袋</b>。",
     completeText: "你把洋流預報、聚集與礁石都算進規劃裡了！",
   },
   "2-4": {
@@ -235,7 +235,7 @@ completeText: "2 個可回收海廢、2 個一般垃圾都分類正確！",
       "延續 Level 2 全部規則，不新增規則。研究結果：最少 6 回合、18 個指令單位；允許或不使用「等待一回合」都一樣。立刻去追左上兩個海廢約需 6 回合、29 個指令單位。",
     ],
     goalTotal: 4, goalKinds: { plastic: 1 },
-    missionStudent: "把 <b>4 個海廢全部</b>送到回收區，其中包含 <b>1 個塑膠袋</b>。<br><small>觀察洋流預報，想想什麼時候行動最省力。</small>",
+    missionStudent: "把 <b>4 個海廢全部</b>送到回收區，其中包含 <b>1 個塑膠袋</b>。",
     completeText: "你觀察洋流預報、選擇行動的時機，把 4 個海廢全部送回來了！",
   },
   "2-5": {
@@ -263,7 +263,7 @@ completeText: "2 個可回收海廢、2 個一般垃圾都分類正確！",
       "延續 Level 2 所有規則，不新增新機制。",
     ],
     goalTotal: 6, goalKinds: { plastic: 2 },
-    missionStudent: "Level 2 最終任務！正確處理 <b>6 個海廢</b>，其中至少包含 <b>2 個塑膠袋</b>。<br><small>善用洋流預報，避開礁石。</small>",
+    missionStudent: "Level 2 最終任務！正確處理 <b>6 個海廢</b>，其中至少包含 <b>2 個塑膠袋</b>。",
     completeText: "Level 2 完成！你已經能依照洋流預報規劃航線，也能繞開礁石找到路線。",
   },
 

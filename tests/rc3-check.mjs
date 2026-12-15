@@ -311,38 +311,7 @@ if (section("prediction", "B4. 預判：不自動出題、不鎖 RUN；自主預
   ok(errs.length === 0, `沒有頁面錯誤 ${errs.join(" ")}`);
   await ctx.close();
 }
-if (section("recall", "B5. 找回程式：只取回上一組指令，船不回溯；等待不覆蓋；草稿要確認")) {
-  const { ctx, pg, errs } = await open();
-  await enterLv(pg, "2-1");
-  ok(await pg.isDisabled("#pt-undo"), "還沒有 RUN 過：「找回程式」不能按");
-  ok(/找回程式/.test(await pg.textContent("#pt-undo")), "按鈕名稱是「找回程式」");
-  await B(pg, "forward"); await B(pg, "turnRight");
-  ok(await pg.isDisabled("#pt-undo"), "編輯中途沒有快照：仍不能按（不是編輯復原）");
-  await runIt(pg);
-  const after = await pg.evaluate(() => ({ ship: [state.ship.x, state.ship.y, state.ship.dir], turns: state.turns, cargo: state.cargo.length, bottles: JSON.stringify(state.bottles) }));
-  ok(!(await pg.isDisabled("#pt-undo")), "RUN 之後可以找回");
-  await waitIt(pg);
-  const w = await pg.evaluate(() => ({ turns: state.turns, ok: !document.getElementById("pt-undo").disabled }));
-  ok(w.turns === after.turns + 1 && w.ok, "等待一回合：快照還在");
-  const beforeRecall = await pg.evaluate(() => ({ ship: [state.ship.x, state.ship.y, state.ship.dir], turns: state.turns, bottles: JSON.stringify(state.bottles) }));
-  await pg.click("#pt-undo"); await sleep(100);
-  const r = await pg.evaluate(() => ({ spec: __T.programSpec(), ship: [state.ship.x, state.ship.y, state.ship.dir], turns: state.turns, bottles: JSON.stringify(state.bottles), hint: document.getElementById("hint").innerText }));
-  ok(J(r.spec) === J(["forward", "turnRight"]) && J(r.ship) === J(beforeRecall.ship) && r.turns === beforeRecall.turns && r.bottles === beforeRecall.bottles, `找回剛剛的指令；船、回合、海廢都不回溯 ${J(r.spec)}`);
-  ok(/船的位置不會改變/.test(r.hint), "說明「小船的位置不會改變」");
-  ok(await pg.isDisabled("#pt-undo"), "和快照相同時不需要再找回（停用）");
-  await pg.click("#pt-clear"); await B(pg, "backward");
-  await pg.click("#pt-undo"); await sleep(80);
-  let d = await pg.evaluate(() => ({ spec: __T.programSpec(), txt: document.getElementById("pt-undo").textContent }));
-  ok(J(d.spec) === J(["backward"]) && /確認/.test(d.txt), `已有草稿：第一次按只提示確認，不覆寫 ${J(d)}`);
-  await pg.click("#pt-undo"); await sleep(80);
-  d = await pg.evaluate(() => __T.programSpec());
-  ok(J(d) === J(["forward", "turnRight"]), "再按一次確認才換成剛剛的程式");
-  await pg.evaluate(() => { document.getElementById("btn-run").click(); }); await sleep(30);
-  ok(await pg.evaluate(() => !running || document.getElementById("pt-undo").disabled), "執行中不能找回");
-  await idle(pg);
-  ok(errs.length === 0, `沒有頁面錯誤 ${errs.join(" ")}`);
-  await ctx.close();
-}
+// B5「找回程式」：RC3.1 依創作者要求改回逐步「復原」，檢查移到 rc31-check.mjs 的 undo 段（舊檢查已移除，見 docs/dev/RC3.1-report.md）
 
 // ======================= C 互動練習 =======================
 const CX = [13.72, 38.09, 61.72, 86.28], CY = [13.16, 37.67, 61.79, 86.25];
@@ -372,7 +341,7 @@ if (section("practice", "C. 四個 4×4 互動練習：真的操作、引擎一�
   t = await pg.evaluate(() => document.getElementById("pr-pass").innerText);
   ok(/再試一次/.test(t) && /拾取/.test(t), `兩個前進沒有拾取：具體提示、可以重試「${t.slice(0, 50)}」`);
   await pg.click("#pr-clear");
-  await pg.click('[data-add="loop"]'); await pg.click('[data-add="forward"]'); await pg.click('[data-add="end"]'); await pg.click('[data-add="pickup"]');
+  await pg.click('[data-add="loop"]'); await pg.click('[data-add="forward"]'); await pg.click('#pr-prog .loop-act[data-loopact="close"]');   /* RC3.1-C10：「結束迴圈」移到迴圈框裡（和正式關卡一樣） */ await pg.click('[data-add="pickup"]');
   ok(/外部單位 2\/2/.test(await pg.textContent(".pr-units")), "迴圈(前進)＋拾取＝2 個外部單位");
   await pg.evaluate(() => { window.__busyLog = []; const iv = setInterval(() => { if (SeaPractice._busy()) window.__busyLog.push([...document.querySelectorAll("#pr-side button")].filter(b => !b.disabled).length); }, 25); setTimeout(() => clearInterval(iv), 3000); document.getElementById("pr-run").click(); });
   await sleep(200);

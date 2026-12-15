@@ -471,6 +471,20 @@ function shipDriftNotes(d, cur) {
   return notes;
 }
 
+/** RC3.1-D17：指令讓小船移動時，從原來的位置滑到新格（FLIP：先畫新位置，再從舊位置補間回來）；轉向時輕輕晃一下 */
+function shipRect() { const el = document.querySelector("#board .ship-img"); return el ? el.getBoundingClientRect() : null; }
+function slideShipFrom(prev, dur) {
+  const el = document.querySelector("#board .ship-img");
+  if (!el || !prev || reduceMotion) return;
+  const now = el.getBoundingClientRect();
+  const dx = (prev.left + prev.width / 2) - (now.left + now.width / 2), dy = (prev.top + prev.height / 2) - (now.top + now.height / 2);
+  const base = el.style.transform || (t => t === "none" ? "" : t)(getComputedStyle(el).transform);
+  if (Math.abs(dx) < 1 && Math.abs(dy) < 1) {   // 只轉向：原地輕輕轉一下，看得出有動作
+    el.animate([{ transform: `${base} scale(.9)` }, { transform: base || "none" }], { duration: Math.max(120, dur * .6), easing: "ease-out" });
+    return;
+  }
+  el.animate([{ transform: `translate(${dx}px,${dy}px) ${base}` }, { transform: base || "none" }], { duration: Math.max(120, dur), easing: "ease-in-out" });
+}
 /** Level 3：洋流之後的風，一次處理一步（強風 2 格＝2 步，每一步重新判斷阻擋／纏繞）。回傳提示文字
  *  Stage 4.5C-2：動畫改用 runEnvFlow（和洋流同一套，含小船）；背景箭頭在這一步改成本回合的風向 */
 async function applyWindStep(ph) {
@@ -481,7 +495,7 @@ async function applyWindStep(ph) {
   document.getElementById("current-text").textContent = `💨 風影響 ${ph.step}/${ph.of}`;
   board.dataset.flow = ph.dir;   // 背景方向＝本回合的風向（不是洋流方向）
   board.classList.add("flowing");
-  await sleep(animDur(250));
+  await sleep(animDur(ph.step > 1 ? 450 : 250));   // RC3.1-D17：強風第 2 格前多停一下，看得出是「兩段」
   await runEnvFlow(ph, flow, board);
   board.classList.remove("flowing"); banner.classList.remove("updating");
   if (flow.entangles.length) notes.push("🪢 風把塑膠袋推向礁石，形成了纏繞。");
@@ -926,12 +940,10 @@ function removeFromProgram(path) {
 const LONG_PROGRAM = 30;     // 超過這個數量顯示一次提醒（不禁止執行），RUN 時也會加快節奏
 const UNDO_LIMIT = 100;
 let selIdx = null;           // 程式排列區目前選取的指令位置
-const undoStack = [];        // （RC3-B 起不再用來復原編輯；保留變數讓舊程式路徑安全）
-let lastRunProgram = null;   // RC3-B「找回程式」：上一次 RUN 送出的程式快照（只取回指令；船、貨艙、回合、環境都不回溯）
-let recallArmed = 0;         // 已有草稿時第一次按「找回程式」→ 要求再按一次確認（避免無意覆寫）
-const specOf = list => JSON.stringify(list.map(it => it.kind === "loop" ? ["L", it.body.map(itemType)] : itemType(it)));
-const snapSpec = sn => JSON.stringify(sn.map(it => it.kind === "loop" ? ["L", it.body] : it.type));
-const canRecall = () => !!lastRunProgram && !running && specOf(program) !== snapSpec(lastRunProgram);
+// RC3.1-A3：「復原」＝退回上一步程式編輯（新增、刪除、排序、迴圈編輯、清除全部）。
+// 只復原還沒執行的編輯：船、貨艙、環境、回合都不回溯；RUN 之後清掉這一輪的編輯紀錄（取代 RC3 的「找回程式」）
+const undoStack = [];
+const canUndo = () => !running && undoStack.length > 0;
 let longNoticeShown = false; // 超過 30 個指令的提醒：每次開始本關只出現一次
 let stopRequested = false;   // RUN 中按下「停止執行」
 const BTN_TYPES = ["forward", "backward", "turnLeft", "turnRight", "pickup", "unload"];
@@ -961,15 +973,6 @@ const BTN_IMG = { forward: "forward", backward: "backward", turnLeft: "turn_left
 const cardImg = type => type === "unload" ? "assets/rc3/cards/SEA_SAVER_unload_RC2.webp" : `assets/cards/SEA_SAVER_${BTN_IMG[type]}_poster_button.webp`;   // RC3-D：新版卸載圖（左橙垃圾、右綠回收；分類邏輯不變）
 const itemType = it => it.kind === "cmd" ? it.type : findCard(it.id).type;
 const itemText = it => it.kind === "cmd" ? CMD_LABEL[it.type] : ACTION_LABEL[findCard(it.id).type];
-/** RC3-B：RUN 程式快照（用指令種類保存，找回時重新建立卡片，之後的編輯不會改到快照） */
-function snapshotProgram(list) { return list.map(it => it.kind === "loop" ? { kind: "loop", body: it.body.map(itemType) } : { kind: "t", type: itemType(it) }); }
-function cloneLastRun() {
-  return lastRunProgram.map(it => {
-    if (it.kind !== "loop") return makeBtnItem(it.type);
-    const id = btnSeq++; btnCards.set(id, { id, type: "loop" });
-    return { kind: "loop", id, body: it.body.map(makeBtnItem) };
-  });
-}
 function pushUndo() { undoStack.push({ program: cloneProgram(program), sel: selIdx, open: openLoop ? program.indexOf(openLoop) : -1 }); if (undoStack.length > UNDO_LIMIT) undoStack.shift(); }
 /** Level 2（階段 3.1）：每回合最多幾張指令（Level 1、3 沒有上限） */
 const cmdLimit = () => isBtnMode() && LEVEL.cmdLimit ? LEVEL.cmdLimit : Infinity;
@@ -979,7 +982,7 @@ function limitText() {
   return `這回合最多 ${cmdLimit()} 個指令單位。可以先 RUN，或刪掉一個指令再加入。${editorHas("loop") ? LOOP_UNIT_NOTE : ""}`;
 }
 /** 外部指令單位（RC3-B）：外層每個指令 1；每個迴圈（完整或編輯中）1，裡面 1～5 個指令不佔外部單位；失敗的指令也佔額度。
- *  UI、編輯、找回程式、RUN、預判與統計都用這一個函式 */
+ *  UI、編輯、復原、RUN、預判與統計都用這一個函式 */
 const cardCount = list => list.length;
 /** 展開後實際會執行的動作數（迴圈 ×2 展開；另外統計，不是額度） */
 const expandedCount = list => list.reduce((n, it) => n + (it.kind === "loop" ? LOOP_TIMES * it.body.length : 1), 0);
@@ -1013,11 +1016,13 @@ function setLoopOpen(i, open) {
     if (!openLoop) return;
     if (!openLoop.body.length) { editorNote("迴圈還是空的", "迴圈裡還沒有指令。請放入至少 1 個移動指令，或選取迴圈後按「刪除」。"); return; }
     const one = openLoop.body.length === 1, closed = openLoop;
+    pushUndo();
     openLoop = null;
     tutEmit("loopClose", { size: closed.body.length, moves: closed.body.length });
     showHint("", "迴圈已結束", one ? "迴圈結束了：這 1 個指令會執行 2 次。後面加入的指令會放在迴圈外面。" : "迴圈結束了。後面加入的指令會放在迴圈外面。");
   } else {
     const it = program[i]; if (!it || it.kind !== "loop") return;
+    pushUndo();
     openLoop = it; selIdx = null;
     tutEmit("loopOpen", { index: i, reopen: true });
     showHint("", "繼續編輯迴圈", "點移動指令會放進這個迴圈，放好後按「結束迴圈」。");
@@ -1032,7 +1037,6 @@ function makeBtnItem(type) {
 /** 點指令卡：加到程式最後（可重複點選） */
 function addButtonCard(type) {
   if (running || !isBtnMode() || !btnAllowed(type)) return;
-  recallArmed = 0;
   if (openLoop && !program.includes(openLoop)) openLoop = null;
   const lim = cmdLimit(), used = cardCount(program);
   if (type === "loop") {   // 階段 4.2：開新迴圈（A2：標頭佔 1 個單位）
@@ -1074,20 +1078,14 @@ function addButtonCard(type) {
 }
 function editProgram(op) {
   if (running || !isBtnMode()) return;
-  if (op !== "undo") recallArmed = 0;
-  if (op === "undo") {   // RC3-B：「找回程式」＝取回上一次 RUN 的程式（不是編輯步驟的復原）
-    if (!canRecall()) return;
-    if (program.length && Date.now() - recallArmed > 4000) {   // 目前已有草稿：先確認，不無提示覆蓋
-      recallArmed = Date.now();
-      editorNote("要換成剛剛的程式嗎？", "目前排好的指令會被換成剛剛 RUN 的程式。再按一次「找回程式」確認。");
-      renderControls(); clearTimeout(editProgram.t); editProgram.t = setTimeout(() => { if (!running) renderControls(); }, 4100); return;
-    }
-    recallArmed = 0;
-    if (lastRunProgram.length > cmdLimit()) { clearSimCache(); renderCards(); return; }   // 防護：上限改變時不套用
-    const beforeN = program.length;
-    program = cloneLastRun(); selIdx = null; openLoop = null;
-    showHint("", "找回程式", "已找回剛剛 RUN 的指令。<b>小船的位置不會改變</b>，請從現在的位置想想要怎麼修改。");
-    tutEmit("undo", { before: beforeN, after: program.length });   // 階段 4.5B-2：程式已換回（事件名稱沿用），只通知教學層
+  if (op === "undo") {   // RC3.1-A3：退回上一步程式編輯
+    if (!canUndo()) return;
+    const beforeN = program.length, u = undoStack.pop();
+    program = cloneProgram(u.program);
+    openLoop = u.open >= 0 && program[u.open] && program[u.open].kind === "loop" ? program[u.open] : null;
+    selIdx = u.sel;
+    if (!selExists()) selIdx = null;
+    tutEmit("undo", { before: beforeN, after: program.length });
   } else if (op === "clear") {
     if (!program.length) return;
     pushUndo(); program = []; selIdx = null; openLoop = null;
@@ -1127,6 +1125,29 @@ function scrollActiveSlot() {
   const top = el.offsetTop - tr.offsetTop, bottom = top + el.offsetHeight;
   if (top < tr.scrollTop || bottom > tr.scrollTop + tr.clientHeight) tr.scrollTop = Math.max(0, top - 12);
 }
+/** RC3.1-A2：程式排列區高度跟著指令數量長高（不在區內捲動、不裁切）。
+ *  優先排成一行：放不下時先把指令卡稍微縮小（最小 48px 寬，仍好點），還是放不下才換行（換行時選總高度最矮的大小，最小仍是 48px）；迴圈裡面也一樣 */
+const TRACK_FIT = [[58, 10], [54, 8], [51, 6], [48, 5]], TRACK_WRAP = [54, 8];   // [卡片寬, 間距]
+function fitTrack() {
+  const tr = document.getElementById("program");
+  if (!tr || !isBtnMode()) return;
+  const set = ([w, g]) => { tr.style.setProperty("--bw", w + "px"); tr.style.setProperty("--bgap", g + "px"); };
+  const kids = [...tr.children];
+  if (!kids.length || !tr.offsetWidth) { set(TRACK_FIT[0]); return; }
+  const rowOk = list => list.every(k => k.offsetTop === list[0].offsetTop);
+  const oneRow = () => rowOk(kids) && kids.every(k => !k.classList.contains("bloop") || rowOk([...k.children].filter(c => !c.classList.contains("loop-pass"))));
+  for (const f of TRACK_FIT) { set(f); if (oneRow()) return; }
+  // 一行放不下：選換行後最矮的大小（同樣高度時用大的卡片），RUN 盡量留在畫面內
+  let best = null;
+  for (const f of [TRACK_WRAP, ...TRACK_FIT.slice(2)]) { set(f); const h = tr.scrollHeight; if (!best || h < best.h - 4) best = { f, h }; }
+  set(best.f);
+}
+(function watchTrackWidth() {
+  const tr = document.getElementById("program");
+  if (!tr || typeof ResizeObserver !== "function") return;
+  let w = 0, raf = 0;
+  new ResizeObserver(es => { const nw = Math.round(es[0].contentRect.width); if (nw === w) return; w = nw; cancelAnimationFrame(raf); raf = requestAnimationFrame(fitTrack); }).observe(tr.parentElement);
+})();
 /** 程式排列區（按鈕模式）：正式卡牌圖片縮小版＋順序編號；點一下選取 */
 function renderProgramBtn(marks = {}, reasons = {}, loopPass = {}) {
   const dis = running ? "disabled" : "";
@@ -1153,6 +1174,7 @@ function renderProgramBtn(marks = {}, reasons = {}, loopPass = {}) {
   }).join("") + (running || programFull() || openLoop ? "" : `<div class="bslot next" aria-hidden="true"><span class="bno">${program.length + 1}</span></div>`);   // 已滿或迴圈編輯中時不顯示外面的下一格
   tr.innerHTML = html;
   tr.classList.toggle("has-loop", program.some(it => it.kind === "loop"));
+  fitTrack();
   const pc = document.getElementById("prog-count"), lim = cmdLimit(), n = cardCount(program);
   if (n < lim || running) { const note = document.getElementById("cap-note"); if (note) note.hidden = true; }   // 不再是滿的就收起「已滿」提示
   if (lim === Infinity) { pc.textContent = program.length ? `${program.length} 個指令` : "點指令卡加入"; pc.classList.remove("full"); }
@@ -1192,11 +1214,8 @@ function renderBtnControls() {
   document.getElementById("loop-lock").hidden = busy || !hasEmptyLoop();
   document.getElementById("pt-del").disabled = busy || !has;
   const rb = document.getElementById("pt-undo");
-  rb.disabled = busy || !canRecall();
-  const armed = !rb.disabled && program.length && Date.now() - recallArmed <= 4000;
-  rb.classList.toggle("armed", !!armed);
-  rb.textContent = armed ? "↶ 確認找回" : "↶ 找回程式";
-  rb.title = !lastRunProgram ? "還沒有 RUN 過的程式可以找回" : "找回剛剛 RUN 的指令，船的位置不會改變";
+  rb.disabled = busy || !canUndo();
+  rb.title = undoStack.length ? "退回上一步程式編輯（小船、貨艙不會改變）" : "還沒有可以復原的編輯";
   document.getElementById("pt-clear").disabled = busy || !program.length;
   document.getElementById("btn-wait").disabled = busy;
   document.getElementById("btn-wait").hidden = !LEVEL.current;   // 階段 4.3A：Level 1 沒有環境變化，不顯示「等待一回合」
@@ -1230,10 +1249,10 @@ async function waitOneTurn() {
   await sleep(TURN_END_HOLD);
   running = false;
   clearSimCache();
+  lastTurnWasWait = true;   // RC3.1-C16：先標記，下面重畫時不再顯示上一次 RUN 的預判結果
   renderBoard();   // 洋流預報換到下一回合
-  renderCards(); renderMissionStatus();
+  renderCards(); renderMissionStatus(); renderPrediction();
   tutEmit("waitEnd", { turn: state.turns });
-  lastTurnWasWait = true;
 }
 // ===== RC2-B：學習回饋（只根據這次 RUN 實際發生的事件；每種回饋在同一關只說一次，避免一直重複） =====
 let lastTurnWasWait = false;
@@ -1283,7 +1302,7 @@ function applyInputLayout() {
   document.body.classList.remove("l2-paused");
 }
 function resetBtnEditor() {
-  btnCards.clear(); undoStack.length = 0; lastRunProgram = null; recallArmed = 0; selIdx = null; longNoticeShown = false; stopRequested = false;
+  btnCards.clear(); undoStack.length = 0; selIdx = null; longNoticeShown = false; stopRequested = false;
   if (isBtnMode()) openLoop = null;
   if (isBtnMode()) { cards.hand = []; cards.drawPile = []; cards.discardPile = []; }   // Level 2 不使用抽牌、補牌、換牌
 }
@@ -1457,7 +1476,9 @@ async function runProgram() {
         await warnStop("條件不成立", `第 ${n} 步「${label}」無法執行。<br>${type === "backward" ? "後方" : "前方"}有海廢，小船不能直接開進去。<br>請從右側作業區進行拾取。`);
         return;
       }
+      const shipFrom = shipRect();
       renderBoard();
+      slideShipFrom(shipFrom, ms(320));   // RC3.1-D17：指令移動也看得到從原格滑到新格（不再瞬間出現在新格）
       steps.push({ n, label, status: "ok", ...posNow() });
       if (!calmHints) showHint("ok", "執行中", `第 ${n} 步：${label} → ${cellName(state.ship.x, state.ship.y)}，${DIR_LABEL[state.ship.dir]}`);
       await sleep(ms(STEP_MS.after));
@@ -1617,8 +1638,8 @@ async function runProgram() {
   // 有錯誤時多停一下，讓學生看清楚標記
   await sleep(steps.some(st => st.status !== "ok") ? 1400 : 600);
   let added = [];
-  if (isBtnMode()) {   // Level 2：沒有手牌與棄牌堆。程式清空，剛剛執行的程式可以用「找回程式」拿回來修改
-    lastRunProgram = snapshotProgram(submitted); recallArmed = 0;   // RC3-B：只保存「上一次 RUN」的程式；等待一回合不會改變它
+  if (isBtnMode()) {   // 沒有手牌與棄牌堆：程式清空，這一輪的編輯紀錄也清掉（RC3.1：復原只退回還沒執行的編輯）
+    undoStack.length = 0;
     program = []; selIdx = null; renderProgram();
   } else {
   // 本次提交的手牌（含未執行到的）全部飛進棄牌堆；常駐指令不進棄牌堆
@@ -1635,7 +1656,7 @@ async function runProgram() {
   running = false;
   // 階段 4.3B：有「必須使用迴圈」的關卡，迴圈執行了卻不算時，在結果裡說明原因（標題不變）
   const loopNote = loopNotes.length && LEVEL.bonusLoop && !state.loopsValid ? `<br><small>🔁 迴圈執行了 2 次，但還不算有效迴圈：${loopNotes[0]}</small>` : "";
-  if (!fatal && !LEVEL.current) showHint("ok", "RUN 完成", `小船停在 ${cellName(state.ship.x, state.ship.y)}，${DIR_LABEL[state.ship.dir]}。${isBtnMode() ? "程式已清空，可以按「找回程式」找回剛剛的程式。" : "已補回手牌。"}${loopNote}`);
+  if (!fatal && !LEVEL.current) showHint("ok", "RUN 完成", `小船停在 ${cellName(state.ship.x, state.ship.y)}，${DIR_LABEL[state.ship.dir]}。${isBtnMode() ? "程式已清空，請從小船現在的位置排下一段程式。" : "已補回手牌。"}${loopNote}`);
   // Stage 4.5C-1：海廢數量已經足夠、但主要任務還差迴圈或解纏時，清楚列出還差什麼（額外挑戰不列在這裡）
   if (!fatal && !state.completed && deliveriesDone()) {
     const miss = missingMainTasks().map(i => i.key);
@@ -1755,15 +1776,23 @@ function openSettlement() {
   // RC2-E：最終結局只在 15 關全部完成時出現（不是單純完成 3-5）
   const allDone = LEVEL_ORDER.every(id => completedLevelIds.has(id));
   const finale = student && allDone && !endingShown;
-  const conf = document.getElementById("settle-confetti");
-  conf.hidden = !(finale || badgeNow);
-  if (!conf.hidden) conf.innerHTML = Array.from({ length: finale ? 36 : 18 }, (_, i) => `<i style="--x:${(i * 37) % 100}%;--d:${(i % 7) * .18}s;--c:${["#ffc83d", "#00aeef", "#ff8a00", "#2ecc71", "#73e0ff"][i % 5]}"></i>`).join("");
+  startConfetti(finale || badgeNow ? 26 : 14);   // RC3.1-D18：每次通關都有低密度、持續循環的彩花；離開結算畫面才停止
   settleDlg.classList.toggle("is-finale", finale);
   if (finale) document.getElementById("settle-title").textContent = "🌊 SEA SAVER 最終任務完成！";
   settleDlg.hidden = false;
   document.getElementById("settle-free").focus();   // 預設停在「繼續清理」：誤按 Enter 也不會離開本關
   if (finale) { endingShown = true; if (window.SeaProgress) SeaProgress.recordEnding(); setTimeout(showEnding, 1200); }
 }
+// ===== RC3.1-D18：通關彩花（低密度、持續循環、不攔截點擊；結算畫面關閉時清掉） =====
+const CONF_COLORS = ["#ffc83d", "#00aeef", "#ff8a00", "#2ecc71", "#73e0ff"];
+function startConfetti(n) {
+  const conf = document.getElementById("settle-confetti"); if (!conf) return;
+  if (reduceMotion) { conf.hidden = true; conf.innerHTML = ""; return; }
+  conf.innerHTML = Array.from({ length: n }, (_, i) => `<i style="--x:${(i * 37 + 11) % 100}%;--d:-${((i * 1.37) % 7).toFixed(2)}s;--t:${(6 + (i % 5) * .7).toFixed(1)}s;--s:${(.7 + (i % 3) * .2).toFixed(1)};--c:${CONF_COLORS[i % 5]}"></i>`).join("");
+  conf.hidden = false;
+}
+function stopConfetti() { const conf = document.getElementById("settle-confetti"); if (conf) { conf.hidden = true; conf.innerHTML = ""; } }
+if (typeof MutationObserver === "function") new MutationObserver(() => { if (settleDlg.hidden) stopConfetti(); }).observe(settleDlg, { attributes: true, attributeFilter: ["hidden"] });
 // ===== RC2-E：最終冒險結局（15 關全部完成時一次） =====
 let endingShown = !!(window.SeaProgress && SeaProgress.data.ending);   // RC3-A2：已看過結局，重新整理後不再重播
 function showEnding() {
@@ -2074,7 +2103,7 @@ function renderPrediction() {
   }
   const p = currentPrediction();
   const last = records.predictions[records.predictions.length - 1];
-  const justDone = last && last.no === records.runCount && !p;
+  const justDone = last && last.no === records.runCount && !p && !lastTurnWasWait;   // RC3.1-C16：等待之後不再留著上一次 RUN 的結果
   if (p && p.answer === null && !running) {
     const pose = predType().needsDir
       ? `<p class="q" style="margin:0 0 4px">位置：<b>${p.cell || "請點地圖"}</b>　方向：</p>
@@ -2115,7 +2144,7 @@ function renderPrediction() {
       body.innerHTML = last.status === "answered"
         ? (last.match
           ? `<p class="pred-note"><span>你的預測和實際結果一樣！看來你有成功預想到這次程式的執行結果。<br><small>你的預測：${predType(last.kind).fmt(last.predicted)}　實際結果：${fmtActual(last.kind, last.actual)}</small>${note}</span></p>`
-          : `<p class="pred-note"><span>你原先想的是：<b>${predType(last.kind).fmt(last.predicted)}</b><br>實際結果：<b>${fmtActual(last.kind, last.actual)}</b>${note}<br>哪一步讓結果不一樣？可以按「找回程式」一步一步對照。</span></p>`)
+          : `<p class="pred-note"><span>你原先想的是：<b>${predType(last.kind).fmt(last.predicted)}</b><br>實際結果：<b>${fmtActual(last.kind, last.actual)}</b>${note}<br>哪一步讓結果不一樣？可以看「執行紀錄」一步一步對照。</span></p>`)
         : `<p class="pred-note"><span>實際結果：<b>${fmtActual(last.kind, last.actual)}</b>${note}</span></p>`;
     } else {
       body.innerHTML = last.status === "answered"
@@ -2126,7 +2155,8 @@ function renderPrediction() {
     body.innerHTML = `<p class="pred-note" style="color:var(--ink-soft)">目前沒有預測題。</p>`;
   } else body.innerHTML = "";
   // RC2-B：可以出題但沒有自動出現 → 提供「我想預判」（學生自己決定要不要）
-  if (predOfferable && !running) body.insertAdjacentHTML("beforeend", `<p class="pred-offer"><span>🧠 想在 RUN 前先預判結果嗎？<small>可以自由選擇，不影響通關。</small></span><button type="button" class="pred-optin" id="pred-optin" data-pred="optin">我想預判</button></p>`);
+  // RC3.1-C13：平常只是一顆小按鈕（不再是常駐的大黃色區塊）；按了才展開題目，不自動出題、不擋 RUN
+  if (predOfferable && !running) body.insertAdjacentHTML("beforeend", `<p class="pred-offer"><button type="button" class="pred-optin" id="pred-optin" data-pred="optin" aria-label="我想預判（額外挑戰，可以不做）" title="RUN 前先想想結果（額外挑戰，不影響通關）">🧠 我想預判</button></p>`);
   // 教師模式：完整預測紀錄
   const STATUS = { answered: "已回答", skipped: "略過", unanswered: "未回答" };
   document.getElementById("pred-log").innerHTML = records.predictions.length
@@ -2148,6 +2178,7 @@ function renderPrediction() {
   updateRunLock();
   // 學生模式只在有題目或剛出結果時顯示；教師模式一直顯示（含紀錄）
   card.hidden = !(p || justDone || isTeacherMode() || (predOfferable && !running));
+  card.classList.toggle("offer-only", !p && !justDone && !isTeacherMode() && predOfferable && !running);
   document.getElementById("board").classList.toggle("picking", !!(p && predType().pickOnMap && p.answer === null && !running));
   perfMark("renderPrediction", perfT0);
 }
@@ -2641,7 +2672,8 @@ function restartLevel(msg) {
   renderMissionStatus();
   renderGuide();
   renderPrediction(); renderHistory();
-  showHint("ok", "重新開始", msg || `${LEVEL.name} 已重新開始，加油！`);
+  if (msg && typeof msg === "object") showHint("ok", msg.title, msg.text);
+  else showHint("ok", "重新開始", msg || `${LEVEL.name} 已重新開始，加油！`);
   renderBoard(); renderCargo(); renderCards();
 }
 const moreBtn = document.getElementById("more-btn"), moreMenu = document.getElementById("more-menu");
@@ -2694,7 +2726,7 @@ function switchLevel(id) {
 clearDebugSandbox();
 renderLevelTexts();
 applyLevelBackground();
-restartLevel(`已切換到 ${LEVEL.name}。`);
+restartLevel({ title: `${LEVEL.name} 出航`, text: "先看任務和預報，再排指令、按 RUN。" });   // RC3.1-C16：進入關卡不再顯示「重新開始」
 
   if (LEVEL.intro && !lv2.introShown[LEVEL.id]) {
     lv2.introShown[LEVEL.id] = true;
@@ -2768,7 +2800,7 @@ const TOUR_STEPS_BTN = [
   { sel: ".b-mission", title: "任務與洋流預報", text: "先看看這一關要完成什麼。<br>這裡也會顯示<b>本回合</b>和<b>下一回合</b>的洋流。" },
   { sel: ".mapcard",   title: "海洋地圖", text: "地圖上有小船、海廢、礁石與處理區。<br>小船只能透過指令行動；每回合結束時，小船和海廢會被洋流推動。" },
   { sel: ".b-btncards", title: "指令卡", text: "點一下指令卡，就會加入程式的最後面。<br>指令卡可以重複點，不會用完。<br>小船的<b>右側</b>是作業側：拾取、卸載的目標要在船的右邊相鄰格。" },
-  { sel: ".prog",      title: "程式排列區", text: "指令會照編號順序執行。<b>每回合最多 5 個指令單位。</b><br>點一下已放入的指令可以選取，再用「往前／往後／刪除」調整。RUN 之後可以按「找回程式」拿回剛剛的指令（小船不會回到原位）。" },
+  { sel: ".prog",      title: "程式排列區", text: "指令會照編號順序執行。<b>每回合最多 5 個指令單位。</b><br>點一下已放入的指令可以選取，再用「往前／往後／刪除」調整。排錯了可以按「↶ 復原」退回上一步編輯（小船不會回到原位）。" },
   { sel: "#btn-run",   title: "RUN", text: "準備好了就按 RUN！程式全部執行完，洋流推動一次，算 1 回合。<br>結果和你想的不一樣，就修正程式再試一次。" },
   { sel: "#btn-wait",  title: "等待一回合", text: "想讓洋流先幫忙推一下？可以「等待一回合」。<br>程式會保留、不執行，只有洋流推動，也算 1 回合。" },
 ];
@@ -2912,11 +2944,29 @@ const areaIds = tier => LEVEL_ORDER.slice((tier - 1) * 5, tier * 5);
 /** RC3-A2：關卡地圖上顯示本機保存的最佳紀錄（教師模式不顯示學生紀錄以外的東西） */
 const bestTxt = id => { const b = window.SeaProgress && completedLevelIds.has(id) && SeaProgress.data.best[id]; return b ? `・最佳 ${b.turns} 回合` : ""; };
 const areaComplete = tier => areaIds(tier).every(id => completedLevelIds.has(id));
+// RC3.1-B：教師模式＝「海洋教學中心」：十五關都是彩色、可直接進入；不顯示解鎖路線、學生完成狀態、徽章與最佳紀錄（只改顯示，共用同一套遊戲）
+const LEVEL_HEAD = {
+  student: { title: "海洋任務地圖", sub: "完成前一關，解鎖下一個任務站。" },
+  teacher: { title: "海洋教學中心", sub: "教師模式：十五個任務站都可以直接進入示範，不會改動學生的闖關紀錄。" },
+};
+let levelMapHtml = "";   // RC3.1-A4：內容沒變就不重建（避免模式切換、換關時重複建立 18 張圖片造成平板卡頓）
+function renderLevelHead() {
+  const t = isTeacherMode(), h = LEVEL_HEAD[t ? "teacher" : "student"];
+  const h1 = document.querySelector("#level-screen .level-head h1");
+  if (h1 && h1.lastChild && h1.lastChild.nodeValue !== h.title) h1.lastChild.nodeValue = h.title;
+  const sub = document.querySelector("#level-screen .level-sub");
+  if (sub && sub.firstChild && sub.firstChild.nodeType === 3) sub.firstChild.nodeValue = h.sub;
+  const lab = t ? "離開教師模式" : "教師入口";
+  ["level-teacher", "home-teacher"].forEach(id => { const b = document.getElementById(id); if (b && b.textContent !== lab) { b.textContent = lab; b.setAttribute("aria-label", lab); } });
+  const legend = document.querySelector("#level-screen .level-legend"); if (legend) legend.hidden = t;
+}
 function renderLevelMap() {
   const host = document.getElementById("level-map");
   if (!host) return;
-  host.innerHTML = SEA_AREAS.map(g => {
-    const done = areaComplete(g.tier);
+  renderLevelHead();
+  const teach = isTeacherMode();
+  const html = SEA_AREAS.map(g => {
+    const done = !teach && areaComplete(g.tier);
     return `<section class="level-group sea-area" data-tier="${g.tier}" aria-label="${g.title} ${g.name}">
     <div class="area-island">
       <img class="island-img" src="assets/stage5/islands/${g.island}.webp" alt="" width="320" height="320" loading="lazy" onerror="this.remove()">
@@ -2924,6 +2974,9 @@ function renderLevelMap() {
       ${done ? `<img class="area-badge" src="assets/stage5/badges/${g.badge}.webp" alt="${g.badgeName}（${g.title} 五關全部完成）" title="${g.badgeName}" width="192" height="192" loading="lazy" onerror="this.replaceWith(Object.assign(document.createElement('span'),{className:'area-badge-txt',textContent:'🏅 ${g.badgeName}'}))">` : ""}
     </div>
     <ol class="level-grid station-route">${areaIds(g.tier).map(id => {
+      if (teach) return `<li><button type="button" class="level-node unlocked teach ${LEVEL.id === id ? "current" : ""}" data-level="${id}" data-tier="${g.tier}" data-st="teach" aria-label="${id} ${STATION_NAMES[id]}">
+        <span class="station-disc" aria-hidden="true"><img class="mission-icon" src="assets/stage5/missions/${id}.webp" alt="" width="192" height="192" loading="lazy" onerror="this.remove()"></span>
+        <span class="num">${id}</span><span class="node-label">${STATION_NAMES[id]}</span></button></li>`;
       const unlocked = isLevelUnlocked(id), completed = completedLevelIds.has(id), current = LEVEL.id === id;
       const st = completed ? "done" : unlocked ? "open" : "lock";
       const stText = completed ? "已完成" : unlocked ? "可挑戰" : "未解鎖";
@@ -2933,6 +2986,9 @@ function renderLevelMap() {
         <span class="num">${id}</span><span class="node-label">${STATION_NAMES[id]}</span><span class="st-text">${stText}${bestTxt(id)}</span></button></li>`;
     }).join("")}</ol>
   </section>`; }).join("");
+  if (html === levelMapHtml && host.childElementCount) return;
+  levelMapHtml = html;
+  host.innerHTML = html;
 }
 function enterSelectedLevel(id) {
   if (!isLevelUnlocked(id) || running) return;
@@ -2971,9 +3027,8 @@ function updateTeacherMenu() {
 }
 function enterTeacherMode() {
   document.body.dataset.mode = "teacher";
-  refreshLevelOptions();
+  refreshLevelOptions();   // 已經包含 renderLevelMap（RC3.1-A4：不再重複呼叫）
   updateTeacherMenu();
-  renderLevelMap();
   renderPrediction();
   showHint("ok", "教師模式已開啟", "所有關卡與教師資訊已開放；重新整理頁面後會自動回到學生模式。");
 }
@@ -2983,7 +3038,6 @@ function leaveTeacherMode() {
   const target = unlockedLevelIds.has(LEVEL.id) ? LEVEL.id : highestUnlockedLevel();
   refreshLevelOptions();
   updateTeacherMenu();
-  renderLevelMap();
   if (target !== LEVEL.id) switchLevel(target);
   else renderPrediction();
   showHint("", "已回到學生模式", "學生只能依序挑戰已解鎖的關卡。");

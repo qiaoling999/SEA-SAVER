@@ -26,7 +26,7 @@
   const FADE_MS = 700, LOOP_XFADE = 1.2;
 
   let cfg = load();
-  const st = { scene: null, track: null, audio: null, fading: [], log: [], sfxLast: {}, sfxPlaying: 0, loads: [], errors: [], unitsBefore: null, errorThisRun: false, blocked: false, duck: 1 };
+  const st = { scene: null, track: null, audio: null, fading: [], log: [], sfxLast: {}, active: [], ctxRebuilt: 0, loads: [], errors: [], unitsBefore: null, errorThisRun: false, blocked: false, duck: 1 };
 
   function load() {
     try { const o = JSON.parse(localStorage.getItem(KEY) || "null"); return Object.assign({}, DEFAULTS, o || {}); } catch (e) { return Object.assign({}, DEFAULTS); }
@@ -140,7 +140,7 @@
     const AC = window.AudioContext || window.webkitAudioContext;
     const viaHttp = /^https?:$/.test(location.protocol);
     if (AC && viaHttp) {
-      try { actx = new AC(); sfxMode = "webaudio"; } catch (e) { actx = null; }
+      try { actx = newCtx(AC); sfxMode = "webaudio"; } catch (e) { actx = null; }
     }
     for (const [name, file] of Object.entries(SFX)) {
       const src = `assets/audio/sfx/${file}.wav`;
@@ -158,13 +158,31 @@
     const els = [0, 1, 2].map(() => { const a = new Audio(); a.preload = "auto"; a.src = src; a.addEventListener("error", () => { if (!st.errors.includes(src)) { st.errors.push(src); log("sfx-error", src); } }); return a; });
     pools[name] = { els, i: 0 };
   }
-  function resumeCtx() { if (actx && actx.state === "suspended") actx.resume().catch(() => {}); }
+  // RC3.1-A1：iPad Safari 長時間遊玩後音效消失的原因
+  //  ① iOS 休眠、來電、切到別的 App 後，AudioContext 進入 "interrupted"（不是 "suspended"），舊程式只恢復 "suspended"，之後所有音效都被略過
+  //  ② 觸控時 pointerdown 不算 iOS 的「使用者啟用」，只在 pointerdown 呼叫 resume() 會被拒絕（要 touchend／click）
+  //  ③ 同時播放數用計數器：AudioContext 中途暫停時 onended 不會觸發，計數器卡在上限（6）後再也不播放
+  //  修正：非 running 都嘗試恢復；觸控結束、點擊、按鍵都檢查；被關閉時重建（已解碼的音效重複使用）；同時播放數改用預計結束時間計算，不會卡住
+  function newCtx(AC) {
+    const c = new AC();
+    c.onstatechange = () => log("ctx-state", c.state);
+    return c;
+  }
+  function resumeCtx() {
+    if (!actx) return;
+    if (actx.state === "closed") {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      try { actx = newCtx(AC); st.ctxRebuilt++; log("ctx-rebuilt", st.ctxRebuilt); } catch (e) { actx = null; sfxMode = "html"; Object.entries(SFX).forEach(([n, f]) => makePool(n, `assets/audio/sfx/${f}.wav`)); return; }
+    }
+    if (actx.state !== "running") { const pr = actx.resume(); if (pr && pr.catch) pr.catch(() => {}); }
+  }
+  function activeCount(now) { st.active = st.active.filter(t => t > now); return st.active.length; }
   function sfx(name) {
     if (!sfxOn() || !SFX[name]) return false;
     prepareSfx();
     const now = performance.now();
     if (now - (st.sfxLast[name] || 0) < 45) return false;   // 只擋同一個事件的重複觸發；正常連按都會發聲
-    if (st.sfxPlaying >= 6) return false;                    // 合理的同時播放上限
+    if (activeCount(now) >= 6) return false;                 // 合理的同時播放上限（以預計結束時間計算，暫停中斷也不會卡住）
     const vol = Math.min(1, (cfg.sfx / 100) * (SFX_GAIN[name] || 1));
     let started = false;
     if (actx && buffers[name]) {
@@ -173,16 +191,17 @@
       const srcNode = actx.createBufferSource(); srcNode.buffer = buffers[name]; srcNode.playbackRate.value = 1;
       const g = actx.createGain(); g.gain.value = vol;
       srcNode.connect(g).connect(actx.destination);
-      st.sfxPlaying++; srcNode.onended = () => { st.sfxPlaying = Math.max(0, st.sfxPlaying - 1); };
+      const endAt = now + buffers[name].duration * 1000 + 30; st.active.push(endAt);
+      srcNode.onended = () => { const i = st.active.indexOf(endAt); if (i >= 0) st.active.splice(i, 1); try { srcNode.disconnect(); g.disconnect(); } catch (e) {} };
       srcNode.start(); started = true;
     } else if (pools[name]) {
       const p = pools[name], a = p.els[p.i]; p.i = (p.i + 1) % p.els.length;
       if (a.readyState < 2) { log("sfx-skip", name); return false; }   // 還沒下載好：略過，不稍後補播
       try { a.pause(); a.currentTime = 0; a.playbackRate = 1; } catch (e) {}
       a.volume = vol;
-      st.sfxPlaying++;
-      let doneOnce = false; const done = () => { if (doneOnce) return; doneOnce = true; st.sfxPlaying = Math.max(0, st.sfxPlaying - 1); };
-      a.addEventListener("ended", done, { once: true }); setTimeout(done, 3000);
+      const endAt = now + (isFinite(a.duration) && a.duration > 0 ? a.duration * 1000 : 1500) + 30; st.active.push(endAt);
+      const done = () => { const i = st.active.indexOf(endAt); if (i >= 0) st.active.splice(i, 1); };
+      a.addEventListener("ended", done, { once: true });
       const pr = a.play(); if (pr && pr.catch) pr.catch(done);
       started = true;
     } else { log("sfx-skip", name); return false; }
@@ -280,23 +299,27 @@
       if (!st.audio && st.scene) scene(st.scene);
       else if (st.audio && curEl(st.audio).paused) { st.blocked = false; tryPlay(curEl(st.audio)); fadeEl(curEl(st.audio), bgmVol(), 300); }
     };
-    document.addEventListener("pointerdown", resume, true); document.addEventListener("keydown", resume, true);
+    // RC3.1-A1：iPad 觸控的「使用者啟用」發生在 touchend／click（不是 pointerdown），全部都要檢查
+    ["pointerdown", "pointerup", "touchend", "click", "keydown"].forEach(ev => document.addEventListener(ev, resume, { capture: true, passive: true }));
   }
   // 頁面被切到背景時暫停音樂，回來再繼續
   document.addEventListener("visibilitychange", () => {
+    if (!document.hidden) resumeCtx();
     if (!st.audio) return;
     try { const a = curEl(st.audio); if (document.hidden) a.pause(); else if (musicOn()) { tryPlay(a); fadeEl(a, bgmVol(), 300); resumeCtx(); } } catch (e) {}
   });
 
+  window.addEventListener("pageshow", () => resumeCtx());   // iPad Safari 從休眠或上一頁快取回來
   window.SeaSound = {
     scene, sfx, onEvent, set, resetDefaults, openPanel, closePanel,
     settings: () => Object.assign({}, cfg),
     _seekNearEnd: () => { if (!st.audio) return false; const a = curEl(st.audio); if (!a.duration) return false; a.currentTime = a.duration - LOOP_XFADE - 0.2; return true; },   // 測試用：跳到曲尾檢查循環
+    _ctx: () => actx, _active: () => activeCount(performance.now()),
     _loopIndex: () => (st.audio ? st.audio.cur : -1),
     _t: () => (st.audio ? [st.audio.cur, curEl(st.audio).currentTime, curEl(st.audio).duration, curEl(st.audio).paused] : null),
     debug: () => ({ scene: st.scene, track: st.track, playing: !!(st.audio && !curEl(st.audio).paused), volume: st.audio ? curEl(st.audio).volume : 0, fading: st.fading.length,
       players: Object.keys(players).length, activeEls: Object.values(players).reduce((n, p) => n + p.els.filter(a => !a.paused).length, 0),
-      loads: st.loads.slice(), errors: st.errors.slice(), log: st.log.slice(), musicOn: musicOn(), sfxOn: sfxOn(), sfxMode, duck: st.duck, blocked: st.blocked }),
+      loads: st.loads.slice(), errors: st.errors.slice(), log: st.log.slice(), musicOn: musicOn(), sfxOn: sfxOn(), sfxMode, duck: st.duck, blocked: st.blocked, ctxState: actx ? actx.state : null, active: activeCount(performance.now()), ctxRebuilt: st.ctxRebuilt }),
   };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", buildUi); else buildUi();
 })();

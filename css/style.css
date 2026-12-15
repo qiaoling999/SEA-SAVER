@@ -2550,3 +2550,78 @@ body[data-input="buttons"] .track.has-loop{max-height:152px;overflow-y:auto;over
 .b-mission > .mission-line > p{margin:0;flex:1;min-width:0}
 body[data-layout="split"] .b-mission > .mission-line > p{font-size:13.5px;line-height:1.5}
 .b-mission > .mission-line > .mission-practice{flex:none}
+
+/* ===================== RC3.1-A2：程式排列區依指令數量自動長高 ===================== */
+/* 不再固定高度、不在區內捲動（平板上第二行指令被裁切）；卡片寬度由 fitTrack() 依可用寬度決定：優先一行，放不下才換行 */
+body[data-input="buttons"] #program{height:auto;max-height:none;min-height:calc(var(--bw,58px) * 1.15 + 22px);overflow:visible;gap:14px var(--bgap,10px);padding:12px 8px 8px 10px}
+body[data-input="buttons"] #program .bslot{flex:0 0 var(--bw,58px)}
+body[data-input="buttons"] #program .bloop{gap:14px var(--bgap,8px);padding:12px calc(var(--bgap,8px) - 2px) 6px calc(var(--bgap,8px) + 4px)}
+body[data-input="buttons"] .track-wrap .cap-note:not([hidden]){position:static;margin:6px 0 0}
+
+/* ===================== RC3.1-B：教師模式「海洋教學中心」（深青＋金色；只改顯示，共用同一套遊戲） ===================== */
+body[data-mode="teacher"] #level-screen{background:linear-gradient(180deg,rgba(2,52,56,.72),rgba(1,34,40,.82)),url("../assets/stage5/ocean_background.webp") center/cover no-repeat fixed,#03383d}
+body[data-mode="teacher"] #level-screen .level-head h1{background:linear-gradient(180deg,#0f5e61,#073c40);border-color:#e8b84a;box-shadow:0 5px 0 #022326,0 10px 22px rgba(0,0,0,.3);text-shadow:0 2px 0 #022326;color:#ffe9a8}
+body[data-mode="teacher"] #level-screen .lv-title-en{color:#e8b84a}
+body[data-mode="teacher"] #level-screen .level-sub{color:#ffe9a8}
+body[data-mode="teacher"] #level-screen .level-back,body[data-mode="teacher"] #level-screen .level-teacher-btn{background:#073c40;color:#ffe9a8;border-color:#e8b84a;box-shadow:0 4px 0 #022326}
+body[data-mode="teacher"] #level-screen .level-back:hover,body[data-mode="teacher"] #level-screen .level-teacher-btn:hover{background:#0f5e61}
+body[data-mode="teacher"] .sea-area{background:rgba(5,62,66,.9)!important;border-color:#e8b84a!important;box-shadow:0 6px 0 rgba(1,30,33,.6),0 14px 26px rgba(0,0,0,.3)!important;color:#fff}
+body[data-mode="teacher"] .sea-area .area-name{color:#ffe9a8}
+body[data-mode="teacher"] .sea-area .area-lv{background:#e8b84a;color:#073c40}
+body[data-mode="teacher"] .sea-area .level-group-title small{color:#bfe9e4!important}
+body[data-mode="teacher"] .station-route::before{display:none}   /* 沒有解鎖順序 → 不畫連接虛線 */
+body[data-mode="teacher"] #level-screen .level-node .num{color:#ffe9a8}
+body[data-mode="teacher"] #level-screen .level-node .node-label{color:#fff}
+body[data-mode="teacher"] #level-screen .level-node.current .station-disc{filter:drop-shadow(0 0 10px #e8b84a) drop-shadow(0 0 4px #e8b84a)}
+body[data-mode="teacher"] #level-screen .level-node:focus-visible{outline-color:#e8b84a}
+body[data-mode="teacher"] #level-screen .level-foot{color:#ffe9a8}
+#level-screen .level-legend[hidden]{display:none}
+/* 正式關卡：頂部橫幅的「教師模式」標籤 */
+.mode-tag{display:none}
+body[data-mode="teacher"] #game-screen .mode-tag{display:inline-flex;align-items:center;gap:4px;margin:0 4px;padding:3px 12px;border-radius:999px;background:#073c40;color:#ffe9a8;border:2px solid #e8b84a;font-size:14px;font-weight:800;letter-spacing:.06em;white-space:nowrap;box-shadow:0 2px 0 #022326}
+body[data-mode="teacher"] #game-screen .mode-tag::before{content:"🎓"}
+@media (max-width:600px){body[data-mode="teacher"] #game-screen .mode-tag{font-size:12px;padding:2px 8px}}
+
+/* ===================== RC3.1-C9／C10：互動練習的指令卡與程式排列區和正式關卡一致 ===================== */
+.pr-card{width:auto;padding:3px;gap:0;border-radius:14px}
+.pr-card img{width:64px;height:auto;aspect-ratio:400/460;object-fit:contain;display:block}
+.pr-prog.pr-track{display:flex;flex-wrap:wrap;align-items:center;gap:14px 8px;min-height:84px;padding:12px 8px 8px 12px;border:2px dashed var(--line,#8fb3d3);background:var(--panel,#f6fbff)}
+.pr-track .bslot{flex:0 0 54px;cursor:default}
+.pr-track .bloop{gap:14px 6px;padding:12px 6px 6px 12px}
+.pr-tools{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 0}
+.pr-tools .pr-clear:disabled{opacity:.45;cursor:not-allowed}
+
+/* ===================== RC3.1-C13：預判平常只是一顆「我想預判」按鈕 ===================== */
+#pred-card.offer-only{padding:0!important;margin-top:6px!important;border:0!important;background:none!important;box-shadow:none!important;animation:none!important}
+#pred-card.offer-only > h2,#pred-card.offer-only > .pred-log{display:none}
+#pred-card.offer-only .pred-offer{display:flex;justify-content:flex-start;margin:0;padding:0;background:none;border:0}
+#pred-card.offer-only .pred-optin{min-height:38px;padding:4px 14px;font-size:14px}
+/* ===================== RC3.1-C15：重點用固定語意的顏色與粗細（藍＝數量與條件、綠＝回收區／成功、橘＝垃圾區、紅＝錯誤） ===================== */
+#game-screen .b-mission .mission-line > p b,#game-screen #mission-student b{color:#0b4f9c;font-size:1.06em}
+#game-screen .hint #hint-title{font-size:15px;font-weight:800}
+#game-screen .hint.is-ok #hint-title{color:#13795b}
+#game-screen .hint.is-error #hint-title{color:#b3261e}
+#game-screen .hint #hint-msg b{color:#0b3a6e}
+#game-screen .hint #hint-msg small{color:#47627a}
+.c-ok{color:#13795b;font-weight:800}.c-trash{color:#b45309;font-weight:800}.c-err{color:#b3261e;font-weight:800}
+
+/* RC3.1-C：1024 寬時 Level 3 的三個預報（洋流、風、視野）會壓到「本關小提醒」→ 放不下時換行，不重疊 */
+body[data-layout="split"] .b-mission > .current-banner{min-width:0}
+body[data-layout="split"] #game-screen .current-banner .forecast{flex-wrap:wrap;flex:1 1 auto;min-width:0;row-gap:6px}
+
+/* RC3.1-D17：練習地圖的滑動用 ease-in-out（起步、到站看得清楚） */
+.pr-board4 .pr-obj{transition:left var(--pr-dur,.5s) ease-in-out,top var(--pr-dur,.5s) ease-in-out,opacity .35s,transform .35s}
+.pr-work{transition:left var(--pr-dur,.5s) ease-in-out,top var(--pr-dur,.5s) ease-in-out}
+
+/* RC3.1-D18：結算彩花：低密度、每片速度不同、無限循環（負的延遲＝一打開就分散在畫面上）；pointer-events:none 不擋按鈕 */
+#settle-confetti{pointer-events:none}
+#settle-confetti i{width:8px;height:13px;opacity:.85;transform-origin:center;animation:confLoop var(--t,6s) linear var(--d,0s) infinite;scale:var(--s,1)}
+@keyframes confLoop{0%{transform:translateY(-30px) rotate(0)}100%{transform:translateY(105vh) rotate(420deg)}}
+@media (prefers-reduced-motion:reduce){#settle-confetti i{animation:none;display:none}}
+
+/* RC3.1-C：平板橫向（1024～1180）Level 3 的三個預報縮小一點，盡量排在同一行（地圖不被往下推） */
+@media (max-width:1180px){
+  body[data-layout="split"] #game-screen .forecast.fc-weather .fc{padding-left:8px;padding-right:8px;min-width:0}
+  body[data-layout="split"] #game-screen .forecast.fc-weather .fc b{font-size:14px}
+  body[data-layout="split"] #game-screen .forecast.fc-weather .fc small{font-size:11px}
+}

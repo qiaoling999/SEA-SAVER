@@ -188,8 +188,7 @@ console.log("9b. 合格迴圈（C-3）：至少 1 個移動指令、兩輪順利
     await run(pg);
     const r = await pg.evaluate(() => ({ valid: state.loopsValid, used: state.loopsUsed, steps: records.runHistory[0].steps.filter(s => String(s.n).includes("-")).length,
       head: (document.querySelector('#program [data-path="0"]') || {}).className || "", hint: document.getElementById("hint-msg").textContent }));
-    await pg.click("#pt-undo");   // RUN 後程式已清空；復原找回來，檢查迴圈區塊的標示
-    const m = await pg.evaluate(() => ({ bloop: (document.querySelector(".bloop") || {}).className || "" }));
+    // RC3.1：RUN 後程式清空、編輯紀錄清除（不再有「找回程式」），迴圈的判定看結果說明與統計
     const passes = c.mark === "failed" ? "（重大錯誤中斷）" : `（執行 ${r.steps} 步＝${c.body.length}×2）`;
     ok(r.valid === c.valid && r.used === c.used && (c.mark === "failed" || r.steps === c.body.length * 2), `${c.name}：合格迴圈 ${r.valid}、舊計數 ${r.used} ${passes}`);
     if (c.note) ok(r.hint.includes("還不算有效迴圈") && r.hint.includes(c.note), `${c.name}：結果說明原因「${c.note}」`);
@@ -251,7 +250,9 @@ for (const [w, h, m] of [[1366, 768, false], [1024, 768, false], [390, 844, true
     return { ov: document.documentElement.scrollWidth - innerWidth, runTop: run.top + scrollY, runBelowTools: run.top >= tools.bottom - 1, loopIn: !l || (l.left >= track.left - 1 && l.right <= track.right + 1 && l.bottom <= track.bottom + 1) }; });
   const push = Math.round(g.runTop - top0);
   ok(g.ov === 0 && g.runBelowTools && g.loopIn, `${lv} ${w}：不溢出、迴圈在程式區內、RUN 在工具列下方 ${J(g)}`);
-  ok(push <= (w < 600 ? 60 : 30), `${lv} ${w}：排滿 5 個單位後 RUN 往下移 ${push}px（上限 ${w < 600 ? 60 : 30}px）`);
+  // RC3.1-A2：程式區改成依指令數量長高（不再固定高度、在區內捲動或裁切）→ 檢查改成「最多多一行（約 80px）、RUN 仍在畫面內」
+  const runBottom = await o.pg.evaluate(() => document.getElementById("btn-run").getBoundingClientRect().bottom);
+  ok(push <= 90 && (w < 600 || runBottom <= h), `${lv} ${w}：排滿 5 個單位後 RUN 往下移 ${push}px（最多多一行），${w < 600 ? "手機可捲動" : `RUN 仍在畫面內（${Math.round(runBottom)}／${h}）`}`);
   if (SHOTS && lv === "1-4" && w !== 1024) { await o.pg.$eval("section.prog", e => e.scrollIntoView({ block: "center" })); await o.pg.waitForTimeout(150); await o.pg.screenshot({ path: path.join(SHOTS, `4.3a-1-4-loop-${w}.png`) }); }
   if (SHOTS && lv === "1-1" && w === 1366) { await o.pg.evaluate(() => scrollTo(0, 0)); await o.pg.screenshot({ path: path.join(SHOTS, `4.3a-1-1-${w}.png`) }); }
   ok(o.errs.length === 0, `${lv} ${w} 沒有頁面錯誤`);

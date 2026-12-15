@@ -49,6 +49,37 @@ ok(await pg.evaluate(() => SeaSound._seekNearEnd()), "跳到曲尾");
 await sleep(2600);
 const i1 = await pg.evaluate(() => SeaSound._loopIndex()); d = await pg.evaluate(() => SeaSound.debug());
 ok(i1 !== i0 && d.playing && d.activeEls === 1, `曲尾交叉淡化到第二個播放器繼續播放，淡化結束只剩一個（${i0}→${i1}，播放中 ${d.activeEls}）`);
+
+// RC3.1-A1：長時間遊玩後音效消失（iPad Safari）
+// ① 播放中 AudioContext 被暫停（休眠／來電）：同時播放數不能卡住
+await pg.evaluate(async () => { for (let k = 0; k < 8; k++) { SeaSound.sfx(k % 2 ? "add" : "remove"); await new Promise(r => setTimeout(r, 50)); } await SeaSound._ctx().suspend(); });
+await sleep(1600);
+d = await pg.evaluate(() => SeaSound.debug());
+ok(d.active === 0 && d.ctxState === "suspended", `AudioContext 暫停時，同時播放數依預計結束時間歸零，不會卡在上限（${d.active}，${d.ctxState}）`);
+// ② iOS 的 "interrupted" 狀態：下一次點擊要嘗試恢復
+const intr = await pg.evaluate(() => { const c = SeaSound._ctx(); let calls = 0; const real = c.resume.bind(c);
+  Object.defineProperty(c, "state", { configurable: true, get: () => "interrupted" }); c.resume = () => { calls++; delete c.state; return real(); }; window.__resumeCalls = () => calls; return true; });
+await pg.mouse.click(5, 5); await sleep(300);
+d = await pg.evaluate(() => ({ calls: window.__resumeCalls(), st: SeaSound._ctx().state }));
+ok(d.calls >= 1 && d.st === "running", `"interrupted" 狀態在下一次點擊時恢復（呼叫 ${d.calls} 次，現在 ${d.st}）`);
+let n1 = await pg.evaluate(() => SeaSound.debug().log.filter(x => x.kind === "sfx").length);
+await pg.click('#btn-cards [data-btn="forward"]').catch(() => {}); await pg.evaluate(() => SeaSound.sfx("pickup")); await sleep(150);
+let n2 = await pg.evaluate(() => SeaSound.debug().log.filter(x => x.kind === "sfx").length);
+ok(n2 > n1, `恢復後音效繼續播放（${n2 - n1} 次）`);
+// ③ AudioContext 被關閉：下一次互動重建，已解碼的音效重複使用
+await pg.evaluate(() => SeaSound._ctx().close()); await sleep(200);
+await pg.mouse.click(5, 5); await sleep(300);
+d = await pg.evaluate(() => SeaSound.debug());
+ok(d.ctxRebuilt === 1 && d.ctxState === "running", `AudioContext 被關閉後重建（${d.ctxRebuilt}，${d.ctxState}）`);
+n1 = d.log.filter(x => x.kind === "sfx").length; await pg.evaluate(() => SeaSound.sfx("unload")); await sleep(100);
+n2 = await pg.evaluate(() => SeaSound.debug().log.filter(x => x.kind === "sfx").length);
+ok(n2 === n1 + 1, "重建後音效照常播放");
+// ④ 長時間：連續 300 次音效（模擬一堂課）後仍然可以播放
+await pg.evaluate(async () => { for (let k = 0; k < 300; k++) { SeaSound.sfx(["add", "remove", "run", "pickup"][k % 4]); await new Promise(r => setTimeout(r, 20)); } });
+await sleep(1500);
+d = await pg.evaluate(() => SeaSound.debug());
+const played = await pg.evaluate(() => SeaSound.sfx("error"));
+ok(d.active === 0 && played === true, `連續 300 次音效後同時播放數歸零（${d.active}），仍可播放`);
 ok(errs.length === 0, `沒有頁面錯誤 ${errs.join(" ")}`);
 await b.close(); srv.close();
 console.log(`\n檢查 ${checks} 項，${fails.length ? `失敗 ${fails.length} 項` : "全部通過"}`);

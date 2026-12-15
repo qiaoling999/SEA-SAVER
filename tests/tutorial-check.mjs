@@ -438,8 +438,9 @@ console.log("11. 學生提前操作：不卡住、不要求重做");
   await runToEnd(pg); await pg.waitForTimeout(80);
   let s = await snap(pg);
   ok(s.current === "guide-1-1:1" && s.guide.facts.runs === 1, "RUN 期間教學卡收起，結束後回到第 1 步（資訊型步驟不會被跳過）");
-  await pg.click("#pt-undo"); await btn(pg, "turnRight"); await pg.waitForTimeout(80);
-  s = await snap(pg); ok(s.guide.facts.undoAfterRun && s.guide.facts.modified, "提前的復原與修改也被記錄");
+  // RC3.1：RUN 後程式清空、不能復原；提前排新指令、再按「↶ 復原」也不會卡住教學
+  await btn(pg, "turnRight"); await btn(pg, "forward"); await pg.click("#pt-undo"); await pg.waitForTimeout(80);
+  s = await snap(pg); ok(s.guide.facts.moveAdded && await pg.evaluate(() => program.length === 1), "提前的新增與復原：照常記錄，不卡住");
   await ok1(pg); await ok1(pg); await pg.waitForTimeout(80); s = await snap(pg);
   ok(s.current === "guide-1-1:4" && J(s.guide.auto) === J([3]), `第 2 步之後直接到第 4 步（第 3 步早已做到）${J(s.guide.auto)}`);
   await ok1(pg); await pg.waitForTimeout(80); s = await snap(pg);
@@ -452,23 +453,16 @@ console.log("12. 復原與真正修改分開辨識");
   const { ctx, pg } = await open("1-1", { guide: true });
   await pg.evaluate(() => SeaTutorial.act("skip"));
   await btn(pg, "forward"); await btn(pg, "turnLeft");
-  ok(await pg.isDisabled("#pt-undo"), "RC3-B：還沒 RUN 時「找回程式」停用（不是編輯復原）");
+  // RC3.1：「↶ 復原」＝退回上一步程式編輯；RUN 之後清除這一輪的編輯紀錄（教學層不再有「RUN 後找回程式」）
+  ok(!(await pg.isDisabled("#pt-undo")), "RC3.1：編輯後可以按「↶ 復原」");
+  await pg.click("#pt-undo"); await pg.waitForTimeout(60);
+  ok(await pg.evaluate(() => program.length === 1), "復原：退回上一步（左轉拿掉）");
   let f = (await G(pg)).facts;
-  ok(!f.undoAfterRun, "RUN 之前沒有找回程式的紀錄");
   await runToEnd(pg); await pg.waitForTimeout(80);
-  await pg.click("#pt-undo"); await pg.waitForTimeout(60); f = (await G(pg)).facts;
-  ok(f.undoAfterRun && !f.modified && !f.reRun, `RUN 後按復原：已成功復原程式，但還沒修改 ${J(f)}`);
-  await btn(pg, "turnRight"); await pg.click('#program [data-path="2"]'); await pg.click("#pt-del"); await pg.waitForTimeout(60); f = (await G(pg)).facts;
-  ok(f.modified, "找回後加入指令（之後又刪掉）：記為已實際改變過排列");
-  await runToEnd(pg); await pg.waitForTimeout(80); f = (await G(pg)).facts;
-  ok(f.reRun, "改過之後再 RUN：記為再次 RUN");
-  // 另一個情況：復原後原封不動再 RUN → 沒有修改、也不算「改過再 RUN」
-  const { ctx: c2, pg: p2 } = await open("1-1", { guide: true });
-  await p2.evaluate(() => SeaTutorial.act("skip"));
-  await btn(p2, "forward"); await runToEnd(p2); await p2.click("#pt-undo"); await runToEnd(p2); await p2.waitForTimeout(80);
-  const f2 = (await G(p2)).facts;
-  ok(f2.undoAfterRun && !f2.modified && !f2.reRun && f2.runs === 2, `復原後原封不動再 RUN：復原 ✓、修改 ✗、改過再 RUN ✗ ${J(f2)}`);
-  await c2.close(); await ctx.close();
+  ok(await pg.isDisabled("#pt-undo"), "RUN 之後復原不能按");
+  f = (await G(pg)).facts;
+  ok(!f.undoAfterRun && f.runs === 1, `教學紀錄：RUN 後沒有「找回程式」 ${J(f)}`);
+  await ctx.close();
 }
 
 console.log("13. 跳過、重進、離開又回來、重新開始");
@@ -539,7 +533,7 @@ console.log("15. RUN 暫停、預測題、結算視窗不衝突");
   let s = await snap(pg);
   ok(s.current === "guide-1-1:6" && s.guide.facts.lastRunIssue && await pg.evaluate(() => document.getElementById("coach-text").textContent.includes("沒有成功")), "有暫停的 RUN 之後，第 6 步改用「有一步沒有成功」的說法（6b）");
   // 第 2 次 RUN 出現小預測：教學卡不蓋住預測卡
-  await pg.click("#pt-undo"); await pg.waitForTimeout(80);
+  await btn(pg, "forward"); await btn(pg, "forward"); await pg.waitForTimeout(80);   // RC3.1：RUN 後不再找回程式 → 重新排指令
   const pv = await pg.isVisible("#pred-card");
   const L = await layoutCheck(pg, "#pt-undo");
   ok(pv && L.hits.length === 0, `第 2 次 RUN 前出現小預測：教學卡沒有蓋住預測卡、RUN、結果 ${J({ pv, hits: L.hits })}`);
@@ -630,7 +624,7 @@ console.log("18. 教學文案：不洩漏路線、不用舊用語、觸控範圍
   ok(T.length === 9 && leaks.length === 0, `九步文字不含座標、回合編號、指令順序或次數、舊抽牌用語 ${J(leaks)}`);
   const lens = T.flatMap(t => [t.text, t.textIssue].filter(Boolean).map(x => x.replace(/<[^>]+>/g, "").length));
   ok(lens.every(n => n <= 75), `每一段說明簡短（≤75 字）${J(lens)}`);
-  ok(["指令", "程式排列", "RUN", "找回程式"].every(w => all.join("").includes(w)) && !all.join("").includes("復原"), "使用目前介面用語：指令、程式排列、RUN、找回程式（RC3-B：「復原」改名）");
+  ok(["指令", "程式排列", "RUN", "復原"].every(w => all.join("").includes(w)) && !all.join("").includes("找回程式"), "使用目前介面用語：指令、程式排列、RUN、復原（RC3.1：「找回程式」改回「復原」）");
   // 觸控範圍：教學卡上所有可點的按鈕 ≥ 44×44
   const sz = await pg.evaluate(() => [...document.querySelectorAll("#coach button")].filter(b => b.offsetParent).map(b => { const r = b.getBoundingClientRect(); return [b.textContent.trim() || b.id, Math.round(r.width), Math.round(r.height)]; }));
   ok(sz.length >= 3 && sz.every(([, w, h]) => w >= 44 && h >= 44), `教學卡按鈕觸控範圍 ≥ 44×44 ${J(sz)}`);
@@ -668,10 +662,10 @@ for (const [w, h] of SIZES) {
   ok(r.cardIn && r.undoIn && r.undoClickable && r.hscroll === 0, `${w}：教學卡完整可見；「復原」在畫面內而且點得到；沒有橫向捲動 ${J(r)}`);
   ok(Math.abs(r.sy - y0) <= h, `${w}：出現時的捲動不超過一個畫面（${Math.round(r.sy - y0)}px）`);
   // 能正常操作：教學卡顯示中按復原、修改
-  // 拿回的程式已經是 5 個單位（滿了），所以用「清除全部」再加一個指令來修改
-  await pg.click("#pt-undo"); await pg.waitForTimeout(80); await pg.click("#pt-clear"); await btn(pg, "turnRight"); await pg.waitForTimeout(80);
-  const f = (await G(pg)).facts, still = (await snap(pg)).current;
-  ok(f.undoAfterRun && f.modified && still === "guide-1-1:6", `${w}：教學卡顯示中可以復原、修改（教學卡仍在）${J({ undo: f.undoAfterRun, mod: f.modified, still })}`);
+  // RC3.1：RUN 後程式已清空 → 排新的指令，再用「↶ 復原」退回一步
+  await btn(pg, "turnRight"); await btn(pg, "forward"); await pg.click("#pt-undo"); await pg.waitForTimeout(80);
+  const n = await pg.evaluate(() => program.length), still = (await snap(pg)).current;
+  ok(n === 1 && still === "guide-1-1:6", `${w}：教學卡顯示中可以排指令、復原（教學卡仍在）${J({ n, still })}`);
   if (SHOTS && [1366, 1024, 390].includes(w)) {
     await pg.evaluate(() => { const c = document.getElementById("coach"); c.scrollIntoView({ block: "end" }); }); await pg.waitForTimeout(300);
     await pg.screenshot({ path: path.join(SHOTS, `4.5b2-final-step6-${w}.png`) });
@@ -1013,7 +1007,9 @@ const L2_OUT = ["backward"];                                                    
 const L2_SAFE = ["turnLeft", "turnRight"];                                          // 不移動的程式
 const prog = async (pg, cmds) => { for (const c of cmds) await btn(pg, c); };
 const l2run = async (pg, cmds) => { await prog(pg, cmds); await runToEnd(pg); await pg.waitForTimeout(150); };
-const doWait = async pg => { await pg.click("#btn-wait"); await pg.waitForTimeout(80); await pg.click("#wait-ok"); const t0 = Date.now(); while (Date.now() - t0 < 20000 && await pg.evaluate(() => running)) await pg.waitForTimeout(40); await pg.waitForTimeout(200); };
+const doWait = async pg => {   // RC3.1：預判區縮成一顆按鈕後，RUN／等待往上移，測試刻意打開的「更多」選單會疊在上面 → 選單開著時直接觸發按鈕
+  if (await pg.evaluate(() => !document.getElementById("more-menu").hidden)) { await pg.evaluate(() => document.getElementById("btn-wait").click()); await pg.waitForTimeout(80); await pg.evaluate(() => document.getElementById("wait-ok").click()); }
+  else { await pg.click("#btn-wait"); await pg.waitForTimeout(80); await pg.click("#wait-ok"); } const t0 = Date.now(); while (Date.now() - t0 < 20000 && await pg.evaluate(() => running)) await pg.waitForTimeout(40); await pg.waitForTimeout(200); };
 const coachText = pg => pg.evaluate(() => document.getElementById("coach-text").textContent);
 const openTips = async (pg, max = 4) => { const out = []; for (let i = 0; i < max; i++) { const s = await snap(pg); if (!s.visible || !s.current) break; out.push(s.current); await ok1(pg); await pg.waitForTimeout(80); } return out; };
 
@@ -1024,7 +1020,7 @@ for (const [lv, id] of [["2-1", "tip-l2-open"], ["2-2", "tip-l2-2open"], ["2-3",
   const s = await snap(pg);
   const st = await pg.evaluate(() => ({ tour: !document.getElementById("tour").hidden, inert: !!document.querySelector(".wrap").inert, intro: LEVEL.intro[0].text.replace(/<[^>]+>/g, "") }));
   const tx = await coachText(pg);
-  ok(!st.tour && !st.inert && s.current === id && tx === st.intro, `${lv}：沒有鎖畫面導覽（#tour 隱藏、畫面可操作）；顯示「${id}」，文字和關卡原本的開場相同 ${J({ cur: s.current, tour: st.tour, inert: st.inert })}`);
+  ok(!st.tour && !st.inert && s.current === id && (lv === "2-3" ? tx.startsWith(st.intro) && /現在：本回合/.test(tx) : tx === st.intro), `${lv}：沒有鎖畫面導覽（#tour 隱藏、畫面可操作）；顯示「${id}」，文字和關卡原本的開場相同（RC3.1：2-3 另加由預報算出的「現在：本回合…」） ${J({ cur: s.current, tour: st.tour, inert: st.inert })}`);
   await btn(pg, "turnLeft"); await pg.waitForTimeout(60);
   ok((await pg.evaluate(() => __T.programSpec().length)) === 1, `${lv}：提示卡顯示時仍可加入指令（不鎖畫面）`);
   ok(errs.length === 0, `${lv}：沒有頁面錯誤 ${errs.join(" ")}`);
@@ -2043,6 +2039,7 @@ console.log("61. 重複犯錯時不反覆打擾；同類錯誤只自動出現一
 }
 
 console.log("62. 過時提示不出現：下一次 RUN、等待、重新開始、切換關卡");
+// RC3.1：預判區縮成一顆按鈕後 RUN／繼續往上移，測試刻意打開的「更多」選單會疊在上面 → 這段直接觸發「繼續執行」
 {
   const { ctx, pg } = await l1Ready();
   await errRun(pg, ["pickup"]); const a = await snap(pg);
@@ -2056,7 +2053,7 @@ console.log("62. 過時提示不出現：下一次 RUN、等待、重新開始�
   await l2run(pg, L2_SAFE); await openTips(pg, 6);
   // 出界的 RUN 結束時，選單開著（不插話）→ 錯誤引導排隊；接著等待一回合 → 作廢
   await prog(pg, L2_OUT); await pg.click("#btn-run"); await pg.evaluate(() => { document.getElementById("more-menu").hidden = false; });
-  while (await pg.evaluate(() => running)) { if (await pg.isVisible("#btn-continue")) { await pg.click("#btn-continue").catch(() => {}); await pg.evaluate(() => { document.getElementById("more-menu").hidden = false; }); } await pg.waitForTimeout(40); }
+  while (await pg.evaluate(() => running)) { if (await pg.isVisible("#btn-continue")) { await pg.evaluate(() => document.getElementById("btn-continue").click()); await pg.evaluate(() => { document.getElementById("more-menu").hidden = false; }); } await pg.waitForTimeout(40); }
   await pg.waitForTimeout(200); const q = (await snap(pg)).queue;
   await pg.evaluate(() => { document.getElementById("more-menu").hidden = true; });
   await pg.evaluate(() => { document.getElementById("more-menu").hidden = false; }); await doWait(pg);
@@ -2069,7 +2066,7 @@ console.log("62. 過時提示不出現：下一次 RUN、等待、重新開始�
 for (const how of ["restart", "switch"]) {
   const { ctx, pg } = await l1Ready();
   await prog(pg, ["pickup"]); await answer(pg, "skip"); await pg.click("#btn-run"); await pg.evaluate(() => { document.getElementById("more-menu").hidden = false; });
-  while (await pg.evaluate(() => running)) { if (await pg.isVisible("#btn-continue")) { await pg.click("#btn-continue").catch(() => {}); await pg.evaluate(() => { document.getElementById("more-menu").hidden = false; }); } await pg.waitForTimeout(40); }
+  while (await pg.evaluate(() => running)) { if (await pg.isVisible("#btn-continue")) { await pg.evaluate(() => document.getElementById("btn-continue").click()); await pg.evaluate(() => { document.getElementById("more-menu").hidden = false; }); } await pg.waitForTimeout(40); }
   await pg.waitForTimeout(200); const q = (await snap(pg)).queue;
   await pg.evaluate(h => { document.getElementById("more-menu").hidden = true; if (h === "restart") restartLevel(); else switchLevel("1-2"); }, how); await pg.waitForTimeout(500);
   const s = await snap(pg);

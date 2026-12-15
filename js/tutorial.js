@@ -45,8 +45,8 @@
       // 第 6 步：一律嵌入式，放在「RUN 結果」下面（不蓋住任務、地圖、小船、結果、程式排列與按鈕）
       { key: "compare", kind: "info", anchor: "#pt-undo", title: "比較結果，再修改", inlineAfter: "#hint",
         text: f => f && f.lastRunIssue
-          ? "剛剛有一步<b>沒有成功</b>。比較結果，再修改：按「<b>找回程式</b>」取回剛剛的指令；<b>小船不會返回原位</b>。"
-          : "比較結果，再修改。按「<b>找回程式</b>」取回剛剛的指令；<b>小船不會返回原位</b>。" },
+          ? "剛剛有一步<b>沒有成功</b>。<b>小船不會返回原位</b>，從現在的位置重新排程式。排錯了按「<b>↶ 復原</b>」。"
+          : "比較結果，再修改：<b>小船不會返回原位</b>，從現在的位置排下一段程式。排錯了按「<b>↶ 復原</b>」。" },
       { key: "rightSide", kind: "info", anchor: "#btn-cards [data-btn=\"pickup\"]", title: "小船的右邊是作業側",
         text: "拾取時，寶特瓶要在小船的<b>右邊相鄰格</b>。想一想：怎麼讓寶特瓶出現在小船的右邊？", ok: "自己試試看",
         // 4.5B-8：學生已經成功拾取過，這一步的問題已經用操作回答了 → 記為「透過操作完成」，不顯示（不記為看過）
@@ -107,8 +107,8 @@
     moveAdded: false,       // 程式裡出現過任何移動指令
     runs: 0,                // 在這一關 RUN 過幾次
     lastRunIssue: false,    // 最近一次 RUN 有沒有暫停或重大錯誤
-    undoAfterRun: false,    // 已成功復原程式（把清空的程式拿回來）
-    modified: false,        // 復原後，真的改變了指令排列
+    undoAfterRun: false,    // （RC3.1 起 RUN 後不能復原；保留欄位）
+    modified: false,        // （同上）
     reRun: false,           // 改過之後又 RUN 了一次（不是完成條件）
     compareSeen: false,     // 已看過第 6 步「比較結果，再修改」
     pickupOk: false, unloadOk: false,
@@ -564,6 +564,13 @@
       l2.envReef = readState("currentReefBlocks") > l2.cur0;   // 這次回合結束時洋流把小船推向礁石（環境阻擋）
     } else if (name === "waitEnd") { l2.acted = true; l2.waited = true; }
   }
+  // RC3.1-C11：提示裡的洋流方向一律從關卡設定與目前回合算出來（和畫面上的預報一致）
+  const l2ForecastNow = () => {
+    try {
+      const n = (typeof playingTurn === "function" ? playingTurn() : readState("turns") + 1), a = currentForTurn(n), b = currentForTurn(n + 1);
+      return a && b ? `<br>現在：本回合 <b>${a.label}</b>，下一回合 <b>${b.label}</b>。` : "";
+    } catch (e) { return ""; }
+  };
   const introOf = id => { try { return LEVELS[id].intro[0]; } catch (e) { return { title: "", text: "" }; } };
   const pendingId = id => (current && current.def.id === id) || (suspended && suspended.def.id === id) || queue.some(q => q.def.id === id);
   // 4.5B-4 最終驗收：直接跳到 2-2～2-4、還沒看過「洋流預報」時，進入只出現「洋流預報」；
@@ -587,7 +594,7 @@
       // 已經在指令撞礁時看過「礁石的規則不一樣了」：只講洋流把小船推向礁石的情況，避免重複
       text: () => mem.seen.has("tip-l2-reef") ? "回合結束時，洋流把小船推向礁石，小船也會被擋住、留在原地。" : introOf("2-2").text },
     { id: "tip-l2-3open", builtin: true, levels: ["2-3"], on: ["levelEnter", "runEnd", "waitEnd"], anchor: ".current-banner", title: introOf("2-3").title,
-      when: openingWhen, text: () => introOf("2-3").text },
+      when: openingWhen, text: () => introOf("2-3").text + l2ForecastNow() },
     { id: "tip-l2-think", builtin: true, levels: ["2-4"], on: ["levelEnter", "runEnd", "waitEnd"], anchor: "#rules-fold > summary", title: "思考提示",
       when: openingWhen, valid: () => visible($("rules-fold")),
       text: "想不出來的時候，可以打開「<b>本關小提醒</b>」，裡面有思考提示。一次只看一層，先自己想想，再看下一層。" },

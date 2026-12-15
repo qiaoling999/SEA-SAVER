@@ -157,17 +157,21 @@ console.log("7. 迴圈區塊的編輯");
   await pg.click('[data-loopact="open"]'); s = await st(pg); ok(s.open === 0, "按「＋」重新打開迴圈");
   await click(pg, "backward"); s = await st(pg); ok(J(s.spec[0]) === J({ loop: ["forward", "turnLeft", "backward"] }) && s.units === 2, "打開後加入的指令放進迴圈（外部仍是 2 個單位）");
   await pg.click('[data-loopact="close"]');
-  // 刪除迴圈裡的一個（RC3-B：「找回程式」只取回上一次 RUN 的程式，不是編輯步驟的復原 → 還沒 RUN 時停用）
+  // 刪除迴圈裡的一個（RC3.1：「↶ 復原」退回上一步編輯）
   await pg.click('#program [data-path="0.2"]'); await tool(pg, "del"); s = await st(pg);
   ok(J(s.spec[0]) === J({ loop: ["forward", "turnLeft"] }) && s.units === 2, "刪除迴圈裡的一個指令（外部單位不變）");
-  ok(await pg.isDisabled("#pt-undo"), "還沒 RUN：「找回程式」停用（RC3-B：不再是編輯復原）");
+  await tool(pg, "undo"); s = await st(pg);
+  ok(J(s.spec[0]) === J({ loop: ["forward", "turnLeft", "backward"] }), "復原：刪掉的迴圈指令回來（RC3.1）");
+  ok(s.sel === "0.2", "復原也恢復當時的選取");
+  await tool(pg, "del"); s = await st(pg);
+  ok(J(s.spec[0]) === J({ loop: ["forward", "turnLeft"] }), "再刪一次");
   // 刪除整個迴圈
   await pg.click('#program [data-path="0"]'); await tool(pg, "del"); s = await st(pg);
   ok(J(s.spec) === J(["forward"]), "刪除整個迴圈（連同裡面的指令）");
   await tool(pg, "clear"); s = await st(pg); ok(s.spec.length === 0 && s.open === -1, "清除全部");
 }
 
-// ── 8. RUN：迴圈執行 2 次、RUN 自動結束迴圈、RUN 後可找回程式 ──
+// ── 8. RUN：迴圈執行 2 次、RUN 自動結束迴圈、RUN 後清除編輯紀錄（RC3.1） ──
 console.log("8. RUN 與迴圈");
 {
   await reset(pg); await click(pg, "loop"); await click(pg, "turnLeft"); await click(pg, "turnRight");   // 不按結束迴圈就 RUN
@@ -176,8 +180,7 @@ console.log("8. RUN 與迴圈");
   const r = await pg.evaluate(() => ({ steps: records.runHistory[0].steps.map(s => `${s.n}:${s.status}`), prog: program.length, open: !!openLoop }));
   ok(J(r.steps) === J(["1-1:ok", "1-2:ok", "1-1:ok", "1-2:ok", "1:ok"]), `迴圈裡的指令執行 2 次：${J(r.steps)}`);
   ok(r.prog === 0 && !r.open, "RUN 後程式清空，迴圈不跨 RUN");
-  await tool(pg, "undo"); const s = await st(pg);
-  ok(J(s.spec) === J([{ loop: ["turnLeft", "turnRight"] }]) && s.open === -1, "RUN 後可以用「找回程式」找回迴圈（已結束）");
+  ok(await pg.isDisabled("#pt-undo") && await pg.evaluate(() => undoStack.length === 0), "RUN 後清除這一輪的編輯紀錄：復原不能按（RC3.1）");
 }
 
 // ── 9. 解纏 ──
