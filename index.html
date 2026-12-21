@@ -4,7 +4,7 @@
 
 
 
-  <link rel="stylesheet" href="css/style.css?v=db8c70531f">
+  <link rel="stylesheet" href="css/style.css?v=fbca51e00a">
 </head><body>
 <title>SEA SAVER｜海洋思考與問題解決挑戰</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -39,7 +39,7 @@
     <button type="button" class="boot-retry" id="boot-retry" hidden>重新載入</button>
   </div>
 </div>
-<script src="js/boot.js?v=db8c70531f"></script>
+<script src="js/boot.js?v=fbca51e00a"></script>
 
 <!-- SEA SAVER 主畫面 -->
 <section class="front-screen" id="home-screen" aria-label="SEA SAVER 主畫面">
@@ -105,6 +105,7 @@
           <button type="button" role="menuitem" id="menu-levels">關卡選擇<small>回到闖關地圖</small></button>
           <button type="button" role="menuitem" id="menu-tour">操作說明<small>重新看一次基本操作</small></button>
           <button type="button" role="menuitem" id="menu-review">教學回顧<small>重新看本關與學過的提示</small></button>
+          <button type="button" role="menuitem" id="menu-speed" aria-pressed="false">執行速度：正常<small id="menu-speed-sub">按一下改成快速執行（動作一樣，只是比較快）</small></button>
           <button type="button" role="menuitem" id="menu-sound">聲音設定<small>背景音樂、音效、專注模式、靜音</small></button>
           <button type="button" role="menuitem" id="menu-clear-progress">清除遊戲紀錄<small>清除這台電腦上的闖關進度（聲音設定保留）</small></button>
           <button type="button" role="menuitem" id="menu-restart">重新開始本關<small id="menu-restart-sub">從 Level 1-1 第一步重新玩</small></button>
@@ -313,7 +314,7 @@
         <h2>常駐指令 <small>隨時可用</small></h2>
         <div class="fixed">
           <button type="button" class="cmd" id="cmd-pickup" data-cmd="pickup"><img class="cmd-img" src="assets/cards/SEA_SAVER_pickup_poster_button.webp" alt="" draggable="false" width="400" height="460" loading="lazy"><span>拾取<small id="cmd-pickup-sub">拾取船右邊相鄰格的海廢</small></span></button>
-          <button type="button" class="cmd" id="cmd-unload" data-cmd="unload"><img class="cmd-img" src="assets/rc3/cards/SEA_SAVER_unload_RC2.webp" alt="" draggable="false" width="400" height="460" loading="lazy"><span>卸載<small>把貨物卸到船右邊相鄰的處理區</small></span></button>
+          <button type="button" class="cmd" id="cmd-unload" data-cmd="unload"><img class="cmd-img" src="assets/rc3/cards/SEA_SAVER_unload_RC3.2.webp" alt="" draggable="false" width="400" height="460" loading="lazy"><span>卸載<small>把貨物卸到船右邊相鄰的處理區</small></span></button>
           <button type="button" class="cmd" id="cmd-untangle" data-cmd="untangle" hidden><img class="cmd-img" src="assets/cards/SEA_SAVER_untangle_poster_button.webp" alt="" draggable="false" width="400" height="460" loading="lazy"><span>解纏<small>解開船右邊相鄰格纏在礁石上的塑膠袋</small></span></button>
         </div>
       </div>
@@ -330,7 +331,7 @@
           </div>
           <div class="bc-group bc-work" role="group" aria-label="作業">
             <button type="button" class="bcard" data-btn="pickup"><img src="assets/cards/SEA_SAVER_pickup_poster_button.webp" alt="拾取" width="400" height="460" draggable="false"></button>
-            <button type="button" class="bcard" data-btn="unload"><img src="assets/rc3/cards/SEA_SAVER_unload_RC2.webp" alt="卸載" width="400" height="460" draggable="false"></button>
+            <button type="button" class="bcard" data-btn="unload"><img src="assets/rc3/cards/SEA_SAVER_unload_RC3.2.webp" alt="卸載" width="400" height="460" draggable="false"></button>
           </div>
           <div class="bc-group bc-flow" id="bc-flow"><!-- 階段 4.2：迴圈 ×2 按鈕只在關卡設定 LEVEL.editor.loop 時由程式加入 -->
           </div>
@@ -420,6 +421,7 @@
       <div><h2 id="settle-title">任務完成</h2><p class="settle-cheer" id="settle-cheer"></p></div></div>
     <p id="settle-msg"></p>
     <p class="muted" id="settle-run" style="margin:-8px 0 12px"></p>
+    <div class="settle-notes" id="settle-notes" hidden></div>
     <p class="settle-best" id="settle-best" hidden></p>
     <p class="unlock-msg" id="settle-unlock" hidden></p>
     <dl class="settle-stats">
@@ -542,12 +544,12 @@
 
 
 
-  <script src="js/progress.js?v=db8c70531f"></script>
-  <script src="js/levels.js?v=db8c70531f"></script>
-  <script src="js/engine.js?v=db8c70531f"></script>
-  <script src="js/script.js?v=db8c70531f"></script>
-  <script src="js/tutorial.js?v=db8c70531f"></script>
-  <script src="js/sound.js?v=db8c70531f"></script>
-  <script src="js/practice.js?v=db8c70531f"></script>
-  <script src="js/story.js?v=db8c70531f"></script>
+  <script src="js/progress.js?v=fbca51e00a"></script>
+  <script src="js/levels.js?v=fbca51e00a"></script>
+  <script src="js/engine.js?v=fbca51e00a"></script>
+  <script src="js/script.js?v=fbca51e00a"></script>
+  <script src="js/tutorial.js?v=fbca51e00a"></script>
+  <script src="js/sound.js?v=fbca51e00a"></script>
+  <script src="js/practice.js?v=fbca51e00a"></script>
+  <script src="js/story.js?v=fbca51e00a"></script>
 </body></html>

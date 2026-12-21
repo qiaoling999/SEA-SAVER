@@ -40,7 +40,7 @@ console.log("1. 沒有 LEVEL.editor：Level 2 不變");
   const { ctx, pg, errs, natural } = await open("2-1");
   ok(natural === 6, `RC2-B：2-1 正式上限是 6 個單位（${natural}）`);
   const s = await pg.evaluate(() => ({ loop: !document.querySelector('[data-btn="loop"]'), unt: !document.querySelector('[data-btn="untangle"]'),
-    imgs: [...document.querySelectorAll("#btn-cards img")].map(i => i.getAttribute("src").replace(/.*SEA_SAVER_|_poster.*|_RC2\.webp/g, "")),
+    imgs: [...document.querySelectorAll("#btn-cards img")].map(i => i.getAttribute("src").replace(/.*SEA_SAVER_|_poster.*|_RC2\.webp|_RC3\.2\.webp/g, "")),
     visible: [...document.querySelectorAll("#btn-cards .bcard")].filter(b => b.offsetParent).map(b => b.dataset.btn), ext: document.getElementById("btn-cards").classList.contains("ext"),
     count: document.getElementById("prog-count").textContent, lock: document.getElementById("loop-lock").hidden }));
   ok(s.loop && s.unt, "沒有設定時，畫面上沒有迴圈、解纏按鈕");

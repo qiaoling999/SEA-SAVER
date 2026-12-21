@@ -437,14 +437,13 @@ console.log("11. 學生提前操作：不卡住、不要求重做");
   for (const t of ["forward", "turnLeft"]) await btn(pg, t);
   await runToEnd(pg); await pg.waitForTimeout(80);
   let s = await snap(pg);
-  ok(s.current === "guide-1-1:1" && s.guide.facts.runs === 1, "RUN 期間教學卡收起，結束後回到第 1 步（資訊型步驟不會被跳過）");
+  // RC3.2-B2：學生已經用操作做到的說明步驟自動完成（不要求再按「下一步」）：第 1 步（已加入指令）；第 2 步「船頭與作業格」仍要看
+  ok(s.current === "guide-1-1:2" && s.guide.facts.runs === 1 && J(s.guide.auto) === J([1]), `RUN 期間教學卡收起；結束後第 1 步（已動手）自動完成，停在第 2 步船頭與作業格 ${J({ cur: s.current, auto: s.guide.auto })}`);
   // RC3.1：RUN 後程式清空、不能復原；提前排新指令、再按「↶ 復原」也不會卡住教學
   await btn(pg, "turnRight"); await btn(pg, "forward"); await pg.click("#pt-undo"); await pg.waitForTimeout(80);
-  s = await snap(pg); ok(s.guide.facts.moveAdded && await pg.evaluate(() => program.length === 1), "提前的新增與復原：照常記錄，不卡住");
-  await ok1(pg); await ok1(pg); await pg.waitForTimeout(80); s = await snap(pg);
-  ok(s.current === "guide-1-1:4" && J(s.guide.auto) === J([3]), `第 2 步之後直接到第 4 步（第 3 步早已做到）${J(s.guide.auto)}`);
+  s = await snap(pg); ok(s.guide.facts.moveAdded && s.guide.facts.editAfterRun && await pg.evaluate(() => program.length === 1), "提前的新增與復原：照常記錄，不卡住");
   await ok1(pg); await pg.waitForTimeout(80); s = await snap(pg);
-  ok(s.current === "guide-1-1:6" && J(s.guide.auto) === J([3, 5]), `第 4 步之後直接到第 6 步（第 5 步早已 RUN 過）${J(s.guide.auto)}`);
+  ok(s.current === "guide-1-1:7" && J(s.guide.auto) === J([1, 3, 4, 5, 6]), `第 2 步之後：第 3～6 步都早已做到（加入指令、排了 2 個以上、RUN 過、RUN 後又開始排），直接到第 7 步 ${J({ cur: s.current, auto: s.guide.auto })}`);
   await ctx.close();
 }
 
@@ -572,7 +571,7 @@ for (const [w, h] of SIZES) {
   const res = [];
   // 第 6 步在桌機也是嵌入式，等捲動結束
   const check = async label => { await pg.waitForTimeout(w <= 820 || label === "6" ? 700 : 120); const a = await pg.evaluate(() => { const s = SeaTutorial.snapshot(); return s.current; });
-    const anchorSel = { "guide-1-1:1": ".b-mission", "guide-1-1:2": ".board .ship-img", "guide-1-1:3": ".b-btncards", "guide-1-1:4": ".prog", "guide-1-1:5": "#btn-run", "guide-1-1:6": "#pt-undo", "guide-1-1:7": '#btn-cards [data-btn="pickup"]', "guide-1-1:8": ".b-cargo" }[a];
+    const anchorSel = { "guide-1-1:1": ".b-mission", "guide-1-1:2": ".board .ship-img", "guide-1-1:3": ".b-btncards", "guide-1-1:4": ".prog", "guide-1-1:5": "#btn-run", "guide-1-1:6": ".board .ship-img", "guide-1-1:7": '#btn-cards [data-btn="pickup"]', "guide-1-1:8": ".b-cargo" }[a];
     const L = await layoutCheck(pg, anchorSel);
     const cardVis = await pg.evaluate(() => { const c = document.getElementById("coach").getBoundingClientRect(); return c.top >= -2 && c.bottom <= innerHeight + 2; });
     const tgtVis = anchorSel ? await pg.evaluate(sel => { const r = document.querySelector(sel).getBoundingClientRect(); return r.bottom > 0 && r.top < innerHeight; }, anchorSel) : true;
@@ -624,7 +623,9 @@ console.log("18. 教學文案：不洩漏路線、不用舊用語、觸控範圍
   ok(T.length === 9 && leaks.length === 0, `九步文字不含座標、回合編號、指令順序或次數、舊抽牌用語 ${J(leaks)}`);
   const lens = T.flatMap(t => [t.text, t.textIssue].filter(Boolean).map(x => x.replace(/<[^>]+>/g, "").length));
   ok(lens.every(n => n <= 75), `每一段說明簡短（≤75 字）${J(lens)}`);
-  ok(["指令", "程式排列", "RUN", "復原"].every(w => all.join("").includes(w)) && !all.join("").includes("找回程式"), "使用目前介面用語：指令、程式排列、RUN、復原（RC3.1：「找回程式」改回「復原」）");
+  // RC3.2-A2：第 6 步不再提「復原」（RUN 剛結束時復原是停用的）；「復原」改由修改程式時的情境提示 tip-undo 介紹
+  const undoTip = (await pg.evaluate(() => SeaTutorial.tipTexts())).find(t => t.id === "tip-undo");
+  ok(["指令", "程式排列", "RUN"].every(w => all.join("").includes(w)) && !all.join("").includes("找回程式") && (!undoTip || /復原/.test(undoTip.text)), "使用目前介面用語：指令、程式排列、RUN；沒有「找回程式」（這段關閉情境提示；tip-undo 的文字在 rc32-check 檢查）");
   // 觸控範圍：教學卡上所有可點的按鈕 ≥ 44×44
   const sz = await pg.evaluate(() => [...document.querySelectorAll("#coach button")].filter(b => b.offsetParent).map(b => { const r = b.getBoundingClientRect(); return [b.textContent.trim() || b.id, Math.round(r.width), Math.round(r.height)]; }));
   ok(sz.length >= 3 && sz.every(([, w, h]) => w >= 44 && h >= 44), `教學卡按鈕觸控範圍 ≥ 44×44 ${J(sz)}`);
@@ -665,7 +666,8 @@ for (const [w, h] of SIZES) {
   // RC3.1：RUN 後程式已清空 → 排新的指令，再用「↶ 復原」退回一步
   await btn(pg, "turnRight"); await btn(pg, "forward"); await pg.click("#pt-undo"); await pg.waitForTimeout(80);
   const n = await pg.evaluate(() => program.length), still = (await snap(pg)).current;
-  ok(n === 1 && still === "guide-1-1:6", `${w}：教學卡顯示中可以排指令、復原（教學卡仍在）${J({ n, still })}`);
+  // RC3.2-B2：RUN 後開始排下一段指令＝第 6 步已經做到，自動往下（不卡住，也不必按「下一步」）
+  ok(n === 1 && still !== "guide-1-1:6", `${w}：第 6 步顯示中可以排指令、復原；開始排指令後第 6 步自動完成 ${J({ n, still })}`);
   if (SHOTS && [1366, 1024, 390].includes(w)) {
     await pg.evaluate(() => { const c = document.getElementById("coach"); c.scrollIntoView({ block: "end" }); }); await pg.waitForTimeout(300);
     await pg.screenshot({ path: path.join(SHOTS, `4.5b2-final-step6-${w}.png`) });
@@ -992,7 +994,7 @@ console.log("28. 迴圈教學與情境提示的文案");
   const CMD = "(前進|後退|左轉|右轉|拾取|卸載|解纏)";
   const leaks = all.filter(t => /[A-H]\s?[1-8](?![0-9])/.test(t) || /第\s*\d+\s*回合/.test(t) || new RegExp(`${CMD}\\s*(→|➜|>|，?再|然後|接著)\\s*${CMD}`).test(t)
     || new RegExp(`${CMD}\\s*\\d+\\s*(次|格|步)|\\d+\\s*(次|格|步)\\s*${CMD}`).test(t) || /(抽牌|換牌|手牌|牌庫|補牌|洗牌)/.test(t));
-  ok(T.length === 7 && tips.length === 4 && leaks.length === 0, `迴圈教學 7 步、情境提示 4 則：沒有座標、回合、指令順序或次數、舊用語 ${J(leaks)}`);
+  ok(T.length === 7 && tips.length === 5 && leaks.length === 0, `迴圈教學 7 步、情境提示 5 則（RC3.2 加「復原」提示）：沒有座標、回合、指令順序或次數、舊用語 ${J(leaks)}`);
   ok(all.every(t => t.length <= 90), `每段 ≤ 90 字 ${J(all.map(t => t.length).filter(n => n > 90))}`);
   ok(!all.some(t => /算數.*(前進|後退|左轉|右轉).*(前進|後退|左轉|右轉)/.test(t)), "迴圈的說明沒有給出可以算數的指令組合");
   const reasons = await pg.evaluate(() => Object.values(LOOP_NOT_VALID));
@@ -1020,7 +1022,7 @@ for (const [lv, id] of [["2-1", "tip-l2-open"], ["2-2", "tip-l2-2open"], ["2-3",
   const s = await snap(pg);
   const st = await pg.evaluate(() => ({ tour: !document.getElementById("tour").hidden, inert: !!document.querySelector(".wrap").inert, intro: LEVEL.intro[0].text.replace(/<[^>]+>/g, "") }));
   const tx = await coachText(pg);
-  ok(!st.tour && !st.inert && s.current === id && (lv === "2-3" ? tx.startsWith(st.intro) && /現在：本回合/.test(tx) : tx === st.intro), `${lv}：沒有鎖畫面導覽（#tour 隱藏、畫面可操作）；顯示「${id}」，文字和關卡原本的開場相同（RC3.1：2-3 另加由預報算出的「現在：本回合…」） ${J({ cur: s.current, tour: st.tour, inert: st.inert })}`);
+  ok(!st.tour && !st.inert && s.current === id && (lv === "2-3" ? tx.startsWith(st.intro) && /現在：本回合/.test(tx) : lv === "2-1" ? tx === "⚓ 追蹤漂流海廢　洋流正在改變海廢的位置，我們得想個更聰明的方法！" + st.intro : tx === st.intro), `${lv}：沒有鎖畫面導覽（#tour 隱藏、畫面可操作）；顯示「${id}」，文字和關卡原本的開場相同（RC3.1：2-3 另加由預報算出的「現在：本回合…」） ${J({ cur: s.current, tour: st.tour, inert: st.inert })}`);
   await btn(pg, "turnLeft"); await pg.waitForTimeout(60);
   ok((await pg.evaluate(() => __T.programSpec().length)) === 1, `${lv}：提示卡顯示時仍可加入指令（不鎖畫面）`);
   ok(errs.length === 0, `${lv}：沒有頁面錯誤 ${errs.join(" ")}`);
@@ -1305,7 +1307,8 @@ console.log("37. Level 2 提示的文案");
   const { ctx, pg } = await open("2-1", { tips: true });
   const tips = (await pg.evaluate(() => SeaTutorial.tipTexts())).filter(t => /^(洋流預報|提醒：礁石|兩回合|思考提示|礁石的規則|預報與結果|等待)/.test(t.title));
   const extra = ["回合結束時，洋流把小船推向礁石，小船也會被擋住、留在原地。"];
-  const all = [...tips.flatMap(t => [t.title, t.text]), ...extra].filter(Boolean).map(x => x.replace(/<[^>]+>/g, ""));
+  // RC3.2-C1：海域故事是卡片最上面獨立的一段（area-story 區塊），和下面的說明分開算字數
+  const all = [...tips.flatMap(t => [t.title, ...String(t.text || "").split(/(?<=<\/span>)/)]), ...extra].filter(Boolean).map(x => x.replace(/<[^>]+>/g, ""));
   const CMD = "(前進|後退|左轉|右轉|拾取|卸載|解纏)";
   const leaks = all.filter(t => /[A-H]\s?[1-8](?![0-9])/.test(t) || /第\s*\d+\s*回合/.test(t) || new RegExp(`${CMD}\\s*(→|➜|>|，?再|然後|接著)\\s*${CMD}`).test(t)
     || new RegExp(`${CMD}\\s*\\d+\\s*(次|格|步)|\\d+\\s*(次|格|步)\\s*${CMD}`).test(t) || /(抽牌|換牌|手牌|牌庫|補牌|洗牌|最多 5 張)/.test(t));

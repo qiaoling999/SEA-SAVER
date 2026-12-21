@@ -153,7 +153,7 @@ if (section("ending", "E. 通關角色、Level 完成、最終結局（15 關都
   ok(r.levelDone && /恭喜完成/.test(r.cheer), `Level 五關第一次全部完成：較大的歡呼角色與下一站的話「${r.cheer}」`);
   await sleep(1600);
   const e = await pg.evaluate(() => { const d = document.getElementById("ending-dlg"); return d && !d.hidden ? { txt: d.innerText.replace(/\s+/g, " "), badges: d.querySelectorAll(".ending-badges img").length } : null; });
-  ok(e && /15／15 任務完成/.test(e.txt) && /恭喜你，海洋救援船長/.test(e.txt) && /下一步，由你決定/.test(e.txt) && /MADE BY CHO BEAN/.test(e.txt) && e.badges === 3, `15 關全部完成：最終結局（三枚徽章、15／15、祝賀、署名）${J(e && { badges: e.badges })}`);
+  ok(e && /15／15 任務完成/.test(e.txt) && /謝謝你，海洋守護者/.test(e.txt) && /想得開，解得來/.test(e.txt) && /守護海洋的行動才剛剛開始/.test(e.txt) && /MADE BY CHO BEAN/.test(e.txt) && e.badges === 3, `15 關全部完成：最終結局（三枚徽章、15／15、祝賀、署名）${J(e && { badges: e.badges })}`);
   await shot(pg, "rc2-ending.png");
   await pg.click("#ending-map"); await sleep(200);
   ok(await pg.isVisible("#level-screen"), "最終結局「返回海洋任務地圖」");

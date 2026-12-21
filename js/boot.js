@@ -16,7 +16,7 @@
     "assets/reef/reef_large.webp", "assets/ports/port_A.webp", "assets/ports/port_B.webp",
     ...["bottle", "cup", "snack_bag", "plastic_clean", "plastic_dirty", "foam_clean", "foam_dirty"].map(n => W + n + ".webp"),
     ...["forward", "backward", "turn_left", "turn_right", "pickup", "untangle", "loop_x2"].map(n => C + n + "_poster_button.webp"),
-    "assets/rc3/cards/SEA_SAVER_unload_RC2.webp", "assets/rc3/ui/header.webp",
+    "assets/rc3/cards/SEA_SAVER_unload_RC3.2.webp", "assets/rc3/ui/header.webp",
     ...["cheer", "explain", "observe", "think", "warn", "welcome"].map(p => S + "captain/" + p + ".webp"),
     ...["basic", "current", "weather"].map(n => S + "islands/" + n + ".webp"),
   ];

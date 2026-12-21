@@ -44,7 +44,7 @@
   function open() { build(); idx = 0; seen = true; if (window.SeaProgress) SeaProgress.setStorySeen(); render(); $("story-dlg").hidden = false; }
   function close() { const d = $("story-dlg"); if (d) d.hidden = true; }
   /** 第一次按 START：先到關卡地圖，再播故事（測試中不自動播放） */
-  function maybeAuto() { if (seen || (TEST && !window.__TEST_CONFIG.story)) return; open(); }
+  function maybeAuto() { if (seen || (TEST && !window.__TEST_CONFIG.story)) return; if (window.SeaLaunch && SeaLaunch.isOpen()) return; open(); }   // RC3.2-B1：出航方式還沒選時先不播
   document.addEventListener("click", e => {
     if (e.target.closest && e.target.closest("#home-start")) setTimeout(maybeAuto, 50);
     if (e.target.closest && e.target.closest("#level-story")) open();
@@ -57,5 +57,5 @@
     head.appendChild(b);
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", addReplayButton); else addReplayButton();
-  window.SeaStory = { open, close, resetSeen() { seen = false; }, isOpen: () => !!($("story-dlg") && !$("story-dlg").hidden) };
+  window.SeaStory = { open, close, maybeAuto, resetSeen() { seen = false; }, markSeen() { seen = true; if (window.SeaProgress) SeaProgress.setStorySeen(); }, isOpen: () => !!($("story-dlg") && !$("story-dlg").hidden) };
 })();

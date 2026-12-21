@@ -25,34 +25,46 @@
   const LV3 = ["3-1", "3-2", "3-3", "3-4", "3-5"];
   const L2_INTRO = ["2-1", "2-2", "2-3"];   // 4.5B-4：這幾關的鎖畫面開場改由教學卡負責（教學層啟用時）
   const LEVEL_INTRO = L2_INTRO.concat(LV3);   // 4.5B-5B：Level 3 的開場也改由教學卡負責
+  // RC3.2-C1：三大海域的故事情境——併在每個海域第一張開場卡的最前面（不另外跳一張卡；看過的卡可從「教學回顧」重看）
+  const AREA_STORY = {
+    1: ["拯救清理港", "港口附近出現許多海廢，快讓海洋恢復乾淨吧！"],
+    2: ["追蹤漂流海廢", "洋流正在改變海廢的位置，我們得想個更聰明的方法！"],
+    3: ["海洋終極救援", "風與霧讓任務更加困難，考驗船長的應變能力！"],
+  };
+  const areaLine = t => `<span class="area-story">⚓ <b>${AREA_STORY[t][0]}</b>　${AREA_STORY[t][1]}</span>`;
   // 4.5B-2：Level 1-1 九步新手教學（4.5A 第 3 節＋第 11.2、11.3 節）
   const GUIDE11 = {
     id: "guide-1-1", level: "1-1", title: "Level 1-1 基本操作", reviewSub: "新手教學，可以一步一步看",
     tag: (i, n) => `🧭 新手教學 ${i}／${n}`, tagAfter: "🧭 新手教學", reviewTag: "📘 教學回顧・基本操作", xLabel: "關閉並跳過新手教學",
     note: "按 ✕ 或「跳過教學」會結束新手教學，之後仍可從「更多 → 教學回顧」重新查看。",
     steps: [
+      // RC3.2-B2：七個重點都保留；學生已經用操作做到的說明步驟會自動往下（doneBy），不必再按「下一步」
       { key: "welcome", kind: "info", anchor: ".b-mission", title: "歡迎來到 SEA SAVER！",
-        text: "這一關的任務是：把寶特瓶送到<b>回收區</b>。先跟著幾個小步驟，認識怎麼操作。", ok: "開始" },
+        text: areaLine(1) + "任務：把寶特瓶送到<b>回收區</b>。跟著幾個小步驟，邊做邊學！", ok: "開始", doneBy: f => f.moveAdded },
       // RC3-C：第 2 步的重點是黃色虛線作業格（隨船頭方向改變位置），不是船外框
       { key: "ship", kind: "info", anchor: ".board .cell.work-side, .board .ship-img", title: "船頭與黃色作業格",
         text: "<b>船頭朝哪裡，前進就往哪裡走。</b><br><b>黃色虛線框</b>是船右側的作業格，海廢或處理區在框內才能拾取或卸載。" },
       { key: "addCmd", kind: "action", anchor: ".b-btncards", title: "加入一個指令", done: f => f.moveAdded,
         text: "點<b>任何一張</b>移動指令（前進、後退、左轉、右轉），把它加入程式。", wait: "加入後會自動進到下一步。" },
       { key: "program", kind: "info", anchor: ".prog", title: "看懂程式排列區",
-        text: "指令出現在<b>程式排列區</b>了！編號 1 會最先執行，接著是 2、3……每回合最多 <b>5 個單位</b>。想加更多指令也可以，排好再往下。" },
+        text: "指令出現在<b>程式排列區</b>了！編號 1 會最先執行，接著是 2、3……每回合最多 <b>5 個單位</b>。想加更多指令也可以，排好再往下。",
+        doneBy: f => f.progMax >= 2 || f.runs > 0 },   // RC3.2-B2：再加一個指令或直接 RUN＝已經懂了
       { key: "run", kind: "action", anchor: "#btn-run", title: "先想，再 RUN", done: f => f.runs > 0,
         text: "按 RUN 之前，先在心裡走一遍：小船最後會停在哪一格？想好了就按 <b>RUN</b>。", wait: "RUN 結束後會自動進到下一步。" },
       // 第 6 步：一律嵌入式，放在「RUN 結果」下面（不蓋住任務、地圖、小船、結果、程式排列與按鈕）
-      { key: "compare", kind: "info", anchor: "#pt-undo", title: "比較結果，再修改", inlineAfter: "#hint",
+      // RC3.2-A2：RUN 剛結束時程式與編輯紀錄都清空了、「復原」不能按 → 這一步只說明結果和小船現在的位置（框住小船），不再指向復原；
+      //   學生開始排下一段指令就自動往下。「復原」改由編輯時的情境提示（tip-undo）在真的能按時介紹
+      { key: "compare", kind: "info", anchor: ".board .ship-img", title: "比較結果，再修改", inlineAfter: "#hint",
         text: f => f && f.lastRunIssue
-          ? "剛剛有一步<b>沒有成功</b>。<b>小船不會返回原位</b>，從現在的位置重新排程式。排錯了按「<b>↶ 復原</b>」。"
-          : "比較結果，再修改：<b>小船不會返回原位</b>，從現在的位置排下一段程式。排錯了按「<b>↶ 復原</b>」。" },
+          ? "剛剛有一步<b>沒有成功</b>，看看上面的 RUN 結果。<b>小船不會返回原位</b>：下一段程式要從<b>小船現在的位置</b>開始排。"
+          : "看看上面的 RUN 結果，和你想的一樣嗎？<b>小船不會返回原位</b>：下一段程式要從<b>小船現在的位置</b>開始排。",
+        doneBy: f => f.editAfterRun },
       { key: "rightSide", kind: "info", anchor: "#btn-cards [data-btn=\"pickup\"]", title: "小船的右邊是作業側",
         text: "拾取時，寶特瓶要在小船的<b>右邊相鄰格</b>。想一想：怎麼讓寶特瓶出現在小船的右邊？", ok: "自己試試看",
         // 4.5B-8：學生已經成功拾取過，這一步的問題已經用操作回答了 → 記為「透過操作完成」，不顯示（不記為看過）
         doneBy: f => f.pickupOk },
-      { key: "pickupOk", kind: "after", when: f => f.pickupOk, anchor: ".b-cargo", title: "撿到了！", ok: "繼續任務",
-        text: "寶特瓶進了<b>貨艙</b>。貨艙最多放 2 個，裝好後要送到<b>回收區</b>。" },
+      { key: "pickupOk", kind: "after", when: f => f.pickupOk, anchor: ".b-cargo", title: "撿到了！救起第一個海廢！", ok: "繼續任務",
+        text: "太棒了！寶特瓶進了<b>貨艙</b>。貨艙最多放 2 個，裝好後要送到<b>回收區</b>。" },
       { key: "unloadOk", kind: "after", when: f => f.unloadOk, anchor: ".board .dock-a", title: "送達！", ok: "繼續任務",
         text: "卸載時，回收區也要在小船的<b>右邊</b>。繼續完成任務吧！" },
     ],
@@ -111,6 +123,8 @@
     modified: false,        // （同上）
     reRun: false,           // 改過之後又 RUN 了一次（不是完成條件）
     compareSeen: false,     // 已看過第 6 步「比較結果，再修改」
+    progMax: 0,             // RC3.2：程式裡最多同時有幾個指令
+    editAfterRun: false,    // RC3.2：RUN 之後又開始排指令
     pickupOk: false, unloadOk: false,
     // 1-4（迴圈）
     loopOpened: false,      // 打開過迴圈
@@ -474,6 +488,8 @@
     const st = GS[gd.id], f = st.facts;
     if (name === "programChange") {
       if (hasMove()) f.moveAdded = true;
+      f.progMax = Math.max(f.progMax, (data && data.items) || 0);
+      if (f.runs > 0 && data && data.items > 0) f.editAfterRun = true;
       if (st.restoredSpec !== null && progSpec() !== st.restoredSpec) f.modified = true;
       const ol = typeof openLoop !== "undefined" ? openLoop : null;   // 正在編輯的迴圈（只讀）
       if (ol && (ol.body || []).filter(b => MOVES.includes(typeOf(b))).length >= 1) f.loopFilled = true;
@@ -538,6 +554,11 @@
     { id: "tip-pred-program", builtin: true, levels: ["1-2"], on: "predShown", anchor: "#pred-card", title: "跟程式有關的預測",
       when: () => mem.seen.has("tip-pred-first"), valid: predCardOpen,
       text: "這一關的預測題，會在程式裡有「<b>卸載</b>」時出現。先看看自己的程式，再作答。" },
+    // RC3.2-A2／B3：「復原」在學生真的編輯過、按鈕可以用的時候才介紹（不在 RUN 剛結束、按鈕停用時指向它）
+    //   觸發時機：學生第一次「修改」程式（刪除、往前／往後、清除全部）——正在改程式、復原也能按的時候；只是加入指令不會出現
+    { id: "tip-undo", builtin: true, levels: LV1, on: "programEdit", anchor: "#pt-undo", title: "改錯了也沒關係",
+      when: () => !g11Active() && !anyPending(), valid: () => { const b = $("pt-undo"); return !!b && !b.disabled && !running; },
+      text: "如果改錯了，按「<b>↶ 復原</b>」可以退回上一步編輯。只改程式，<b>小船、貨艙不會改變</b>。" },
     { id: "tip-limit", builtin: true, levels: LV1, on: "limitHit", anchor: "#prog-count", title: "每回合最多 5 個單位",
       when: () => !g11Active(),
       text: () => "「5 個單位」算的是<b>放進程式的指令</b>，不是 RUN 時走了幾步。可以先 RUN，或刪掉一個指令再加入。"
@@ -588,7 +609,7 @@
   }
   if (TIPS_ON) TUTORIALS.push(
     { id: "tip-l2-open", builtin: true, levels: LV2, on: "levelEnter", anchor: ".current-banner", title: introOf("2-1").title || "洋流預報",
-      text: () => introOf("2-1").text },
+      text: () => areaLine(2) + introOf("2-1").text },
     { id: "tip-l2-2open", builtin: true, levels: ["2-2"], on: ["levelEnter", "runEnd", "waitEnd"], anchor: ".mapcard", title: introOf("2-2").title,
       when: openingWhen,
       // 已經在指令撞礁時看過「礁石的規則不一樣了」：只講洋流把小船推向礁石的情況，避免重複
@@ -679,12 +700,12 @@
   if (TIPS_ON) TUTORIALS.push(
     // 3-1（以及還沒看過共通規則就直接進入 3-3）：只有共通規則
     { id: "tip-l3-rules", builtin: true, levels: ["3-1", "3-3"], on: "levelEnter", anchor: ".current-banner", title: "Level 3 的新環境",
-      when: () => !commonSeen() && !pendingId("tip-l3-rules"), onShow: markCommon, text: L3_COMMON },
+      when: () => !commonSeen() && !pendingId("tip-l3-rules"), onShow: markCommon, text: areaLine(3) + L3_COMMON },
     // 3-2、3-4、3-5：本關原開場；還沒看過共通規則時，同一張卡先放共通規則
     // 要不要放共通規則：排進佇列時就決定（顯示後被 RUN 收起、再恢復時內容不變）
     ...["3-2", "3-4", "3-5"].map(lv => { const id = `tip-l3-open-${lv}`; return { id, builtin: true, levels: [lv], on: "levelEnter", anchor: ".current-banner", title: introOf(lv).title,
       when: () => { if (pendingId(id)) return false; l3.withCommon[id] = !commonSeen(); return true; }, onShow: markCommon,
-      text: () => (l3.withCommon[id] ? L3_COMMON + "<br>" : "") + introOf(lv).text }; }),
+      text: () => (l3.withCommon[id] ? areaLine(3) + L3_COMMON + "<br>" : "") + introOf(lv).text }; }),
     // 第一次預判：開場卡不在、而且學生之後又動了程式（或出現新的有效題目）才出現；不作答、不解鎖
     { id: "tip-l3-pj", builtin: true, levels: LV3, on: ["predShown", "programChange"], anchor: "#pred-card", title: "預判要分兩段想",
       // 出題事件比預判卡畫出來早：排隊時只看題目資料，顯示前再確認預判卡真的開著、還沒作答
@@ -1012,6 +1033,8 @@
     register(defs) { for (const d of [].concat(defs)) { const i = TUTORIALS.findIndex(x => x.id === d.id); if (i >= 0) TUTORIALS[i] = d; else TUTORIALS.push(d); } },
     unregisterAll() { for (let i = TUTORIALS.length - 1; i >= 0; i--) if (!TUTORIALS[i].builtin) TUTORIALS.splice(i, 1); queue = []; suspended = null; if (current) { current = null; hide(); } },
     openReview, closeReview, replay, setEnabled, reset, dismiss: () => dismiss("api"), act: onAct,
+    /** RC3.2-B1「立即出航」：不跑 1-1 主流程教學（等同按過「跳過教學」；教學回顧、情境提示、錯誤引導照常） */
+    skipIntro() { const st = GS[GUIDE11.id]; if (st.status === "idle" || st.status === "active") { st.status = "active"; skipGuide(GUIDE11, "quick-launch"); if (current && current.guide) dismiss("quick-launch"); } },
     /** 測試用：把某張卡記為「看過」（例如假設「海廢被困住了！」情報已經看過，單獨測試後面的解纏說明） */
     _markSeen: id => { mem.seen.add(id); },
     /** 九步教學的文字（測試檢查是否洩漏路線） */

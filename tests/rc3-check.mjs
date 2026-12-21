@@ -444,10 +444,10 @@ if (section("visual", "D. 橫幅、卸載圖、勾勾、霧、情報圖、階段
   const h = await pg.evaluate(() => { const t = document.querySelector("#game-screen .top"), cs = getComputedStyle(t); return { bg: cs.backgroundImage.includes("rc3/ui/header.webp"), size: cs.backgroundSize, h1: t.querySelector("h1").textContent, more: !!t.querySelector("#more-btn"), pill: !!t.querySelector("#current-level-pill") }; });
   ok(h.bg && /cover/.test(h.size) && h.h1 === "SEA SAVER" && h.more && h.pill, `新橫幅是背景層（等比例 cover），標題、Level、更多仍是 DOM ${J(h)}`);
   const u = await pg.evaluate(() => [...document.querySelectorAll('[data-btn="unload"] img, #cmd-unload img')].map(i => ({ src: i.getAttribute("src"), w: i.naturalWidth, h: i.naturalHeight })));
-  ok(u.length && u.every(x => /rc3\/cards\/SEA_SAVER_unload_RC2\.webp/.test(x.src) && (x.w === 0 || (x.w === 400 && x.h === 460))), `所有卸載圖換成新版（400×460）${J(u)}`);
+  ok(u.length && u.every(x => /rc3\/cards\/SEA_SAVER_unload_RC3\.2\.webp/.test(x.src) && (x.w === 0 || (x.w === 400 && x.h === 460))), `所有卸載圖換成新版（400×460）${J(u)}`);
   await pg.evaluate(() => __T.buildProgram(["unload"]));
   const pimg = await pg.evaluate(() => document.querySelector("#program .bslot img").getAttribute("src"));
-  ok(/unload_RC2/.test(pimg), "程式排列區的卸載也是新圖");
+  ok(/unload_RC3\.2/.test(pimg), "程式排列區的卸載也是新圖");
   await pg.evaluate(() => { LEVEL_ORDER.slice(0, 6).forEach(x => completedLevelIds.add(x)); setMainScreen("levels"); }); await sleep(300);
   const ck = await pg.evaluate(() => [...document.querySelectorAll('.level-node[data-st="done"]')].map(n => { const st = n.querySelector(".status"), b = st.getBoundingClientRect(), d = n.querySelector(".station-disc").getBoundingClientRect();
     return { txt: st.textContent.trim(), before: getComputedStyle(st, "::before").content, after: getComputedStyle(st, "::after").content, topRight: b.left > d.left + d.width / 2 && b.top <= d.top + 8, label: n.querySelector(".st-text").textContent }; }));

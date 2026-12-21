@@ -71,12 +71,12 @@ console.log("2. 三枚等級徽章");
     document.getElementById("settle-dlg").hidden = true; return r; }, id);
   let last;
   for (const id of LEVEL_IDS.slice(0, 4)) { last = await settle(id); ok(!last.badge, `${id} 完成：還沒有徽章`); }
-  last = await settle("1-5"); ok(last.badge && last.text.includes("清理港徽章") && last.conf, `1-5 完成（Level 1 五關全部完成）：頒發清理港徽章 ${J(last.text)}`);
+  last = await settle("1-5"); ok(last.badge && last.text.includes("航線規劃家") /* RC3.2-C4 */ && last.conf, `1-5 完成（Level 1 五關全部完成）：頒發清理港徽章 ${J(last.text)}`);
   last = await settle("1-5"); ok(!last.badge, "再完成一次 1-5：不重複頒發");
   for (const id of LEVEL_IDS.slice(5, 10)) last = await settle(id);
-  ok(last.badge && last.text.includes("洋流探索徽章"), "Level 2 五關完成：洋流探索徽章");
+  ok(last.badge && last.text.includes("洋流探索家"), "Level 2 五關完成：洋流探索家（RC3.2-C4）");
   for (const id of LEVEL_IDS.slice(10, 15)) last = await settle(id);
-  ok(last.badge && last.text.includes("氣象觀測徽章") && last.finale && last.conf, "Level 3 五關完成：氣象觀測徽章＋最終任務慶祝");
+  ok(last.badge && last.text.includes("海洋策略家") && last.finale && last.conf, "Level 3 五關完成：氣象觀測徽章＋最終任務慶祝");
   await pg.evaluate(() => setMainScreen("levels"));
   const badges = await pg.evaluate(() => [...document.querySelectorAll(".area-badge")].map(i => i.getAttribute("src")));
   ok(badges.length === 3, `關卡地圖顯示 3 枚徽章 ${J(badges)}`);

@@ -9,7 +9,7 @@
   const KEY = "seasaver.progress.v1", VERSION = 1;
   const ORDER = ["1-1", "1-2", "1-3", "1-4", "1-5", "2-1", "2-2", "2-3", "2-4", "2-5", "3-1", "3-2", "3-3", "3-4", "3-5"];
   const TEST = typeof window.__TEST_CONFIG === "object" && window.__TEST_CONFIG !== null;
-  const empty = () => ({ v: VERSION, completed: [], unlocked: ["1-1"], badges: [], ending: false, best: {}, bonus: {}, story: false, tutSkipped: [], savedAt: 0 });
+  const empty = () => ({ v: VERSION, completed: [], unlocked: ["1-1"], badges: [], ending: false, best: {}, bonus: {}, story: false, tutSkipped: [], launch: "", savedAt: 0 });   // RC3.2-B1：launch＝出航方式（guided／quick；空＝還沒選）
   let data = empty(), status = "new", writable = true;
 
   function sane(o) {
@@ -33,6 +33,7 @@
     }
     d.story = !!o.story;
     d.tutSkipped = Array.isArray(o.tutSkipped) ? [...new Set(o.tutSkipped.filter(x => /^guide-[123]-[1-5]$/.test(x)))] : [];
+    d.launch = o.launch === "guided" || o.launch === "quick" ? o.launch : "";
     d.savedAt = num(o.savedAt) || 0;
     return d;
   }
@@ -80,6 +81,7 @@
     if (on && !has) data.tutSkipped.push(id); else if (!on && has) data.tutSkipped = data.tutSkipped.filter(x => x !== id); else return;
     save();
   }
+  function setLaunch(v) { if ((v === "guided" || v === "quick") && data.launch !== v) { data.launch = v; save(); } }
   /** 清除本遊戲進度（保留聲音設定），回到只有 1-1 解鎖 */
   function clear() {
     data = empty();
@@ -87,7 +89,7 @@
     if (status !== "test") status = writable ? "new" : "blocked";
   }
   window.SeaProgress = {
-    KEY, VERSION, load, save, clear, recordCompletion, recordBonus, recordBadge, recordEnding, setStorySeen, setTutSkipped,
+    KEY, VERSION, load, save, clear, recordCompletion, recordBonus, recordBadge, recordEnding, setStorySeen, setTutSkipped, setLaunch,
     get data() { return data; }, get status() { return status; }, get writable() { return writable; },
     /** 給測試：讓目前頁面改用（或重新讀）localStorage 進度 */
     _reload() { status = "new"; writable = true; data = empty(); const t = window.__TEST_CONFIG; if (t) t.progress = true; load(); },

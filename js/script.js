@@ -841,7 +841,30 @@ function discardCards(ids) {
 
 // ===== 牌堆動畫（可重用） =====
 const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
-const animDur = ms => reduceMotion ? 0 : ms;
+// RC3.2-B4：執行速度（正常／快速）。只縮短 RUN 與等待一回合時的動畫與停頓；指令順序、洋流、風、纏繞、判定完全不變。
+//   開始 RUN（或等待）時才讀取偏好，執行中切換要到下一次才生效；快速＝0.55 倍時間（仍看得到滑動，強風仍是兩段）
+const RUN_SPEEDS = { normal: 1, fast: 0.55 };
+const PREF_KEY = "seasaver.prefs.v1";
+let speedPref = "normal", runSpeed = 1;
+(function loadPrefs() {
+  const t = window.__TEST_CONFIG; if (t && !t.prefs) return;   // 測試預設不讀偏好（動畫速度由 __TEST_CONFIG.speed 決定）
+  try { const o = JSON.parse(localStorage.getItem(PREF_KEY) || "{}"); if (o && RUN_SPEEDS[o.speed]) speedPref = o.speed; } catch (e) {}
+})();
+function setSpeedPref(v) {
+  if (!RUN_SPEEDS[v]) return;
+  speedPref = v;
+  const t = window.__TEST_CONFIG;
+  if (!t || t.prefs) { try { localStorage.setItem(PREF_KEY, JSON.stringify({ speed: v })); } catch (e) {} }
+  renderSpeedMenu();
+}
+function renderSpeedMenu() {
+  const b = document.getElementById("menu-speed"); if (!b) return;
+  b.firstChild.nodeValue = `執行速度：${speedPref === "fast" ? "快速" : "正常"}`;
+  b.setAttribute("aria-pressed", speedPref === "fast" ? "true" : "false");
+  const sub = document.getElementById("menu-speed-sub");
+  if (sub) sub.textContent = running ? "下一次 RUN 生效" : speedPref === "fast" ? "按一下改回正常速度" : "按一下改成快速執行（動作一樣，只是比較快）";
+}
+const animDur = ms => reduceMotion ? 0 : Math.round(ms * (running ? runSpeed : 1));
 function bump(el) {
   if (!reduceMotion) el.animate([{ transform: "scale(1)" }, { transform: "scale(1.18)" }, { transform: "scale(1)" }], { duration: 240 });
 }
@@ -970,7 +993,7 @@ function selExists() {
   return p.j == null || (it.kind === "loop" && p.j >= 0 && p.j < it.body.length);
 }
 const BTN_IMG = { forward: "forward", backward: "backward", turnLeft: "turn_left", turnRight: "turn_right", pickup: "pickup", unload: "unload", loop: "loop_x2", untangle: "untangle" };   // 階段 3.4d-4：Level 1、3 也共用同一組官方卡圖（多了迴圈 ×2、解纏）
-const cardImg = type => type === "unload" ? "assets/rc3/cards/SEA_SAVER_unload_RC2.webp" : `assets/cards/SEA_SAVER_${BTN_IMG[type]}_poster_button.webp`;   // RC3-D：新版卸載圖（左橙垃圾、右綠回收；分類邏輯不變）
+const cardImg = type => type === "unload" ? "assets/rc3/cards/SEA_SAVER_unload_RC3.2.webp" : `assets/cards/SEA_SAVER_${BTN_IMG[type]}_poster_button.webp`;   // RC3-D：新版卸載圖（左橙垃圾、右綠回收；分類邏輯不變）
 const itemType = it => it.kind === "cmd" ? it.type : findCard(it.id).type;
 const itemText = it => it.kind === "cmd" ? CMD_LABEL[it.type] : ACTION_LABEL[findCard(it.id).type];
 function pushUndo() { undoStack.push({ program: cloneProgram(program), sel: selIdx, open: openLoop ? program.indexOf(openLoop) : -1 }); if (undoStack.length > UNDO_LIMIT) undoStack.shift(); }
@@ -1105,6 +1128,7 @@ function editProgram(op) {
   invalidatePendingPrediction();   // 階段 4.3A：改程式（含復原、清除）→ 清掉尚未送出的預判
   renderCards();
   keepSelVisible();
+  if (op !== "undo") tutEmit("programEdit", { op, items: program.length });   // RC3.2-A2：學生在修改程式（刪除、排序、清除）→ 這時介紹「復原」最有用
 }
 function selectSlot(i) {
   if (running) return;
@@ -1235,6 +1259,7 @@ async function waitOneTurn() {
   waitDlg.hidden = true;
   if (running || !isBtnMode()) return;
   running = true;
+  runSpeed = RUN_SPEEDS[speedPref] || 1;   // RC3.2-B4：等待一回合的環境動畫也用同一個速度
   { const nb = document.getElementById("mission-next"); if (nb) nb.disabled = true; }   // Stage 4.5C-2：環境更新中不能切換關卡（和 RUN 相同）
   state.turns++; state.waitCount++;
   renderTurns(); renderControls(); renderProgram();
@@ -1259,14 +1284,19 @@ let lastTurnWasWait = false;
 /** RC2-C：航海搭檔的一句話（放在結果欄，不彈窗、不打斷操作） */
 const captainSay = (text, pose) => `<span class="cap-say"><img src="assets/stage5/captain/${pose || "cheer"}.webp" alt="" width="256" height="256" onerror="this.remove()"><span>${text}</span></span>`;
 const feedbackShown = new Set();
+const feedbackEver = new Set();   // RC3.2-C2：整個網頁只說一次的（例如第一次救起海廢）
+// RC3.2-C2：女船長的情境回饋——每次 RUN 最多一句，放在 RUN 結果裡（不開新視窗、不必按「知道了」、動畫結束後才出現）；
+//   依真的發生的事選一句；同一類在同一關只說一次
 function learningFeedback(fb, loops, steps) {
-  const say = (key, text) => { if (feedbackShown.has(key)) return null; feedbackShown.add(key); return text; };
+  const say = (key, text, pose) => { if (feedbackShown.has(key)) return null; feedbackShown.add(key); return { text, pose }; };
   const hadIssue = steps.some(st => st.status === "warn" || st.status === "fatal");
-  if (fb.pickAfterUntangle) return say("untangle-pick", "🪢 解纏後接著拾取，就能避免再次被纏住。");
-  if (fb.cluster) return say("cluster", "🫧 這次一次拾取了聚集的海廢！");
-  if (fb.afterWait && fb.pick) return say("wait-pick", "⏳ 等待後，海廢來到了適合拾取的位置。");
-  if (loops.some(l => l.valid)) return say("loop", "🔁 迴圈幫你重複執行了這段指令！");
-  if (hadIssue) return say("issue", "🔍 看看是哪一步遇到了問題，再調整指令試試看。");
+  if (fb.pickAfterUntangle) return say("untangle-pick", "🪢 解纏後接著拾取，就能避免再次被纏住。", "cheer");
+  if (fb.cluster) return say("cluster", "🫧 這次一次拾取了聚集的海廢！", "cheer");
+  // 1-1 的第一次拾取由新手教學卡「撿到了！」（介紹貨艙）負責，這裡不重複
+  if (fb.pick && !feedbackEver.has("first-pick")) { feedbackEver.add("first-pick"); if (LEVEL.id !== "1-1" && recordsProgress()) { feedbackShown.add("first-pick"); return { text: "太棒了！我們成功救援第一個海廢了！", pose: "cheer" }; } }
+  if (fb.afterWait && fb.pick) return say("wait-pick", "你發現了嗎？有時候洋流也能成為我們的幫手！", "observe");
+  if (loops.some(l => l.valid)) return say("loop", "🔁 你找到可以重複執行的動作了！", "cheer");
+  if (hadIssue) return say("issue", "沒關係！觀察一下小船的位置，試試不同的方法吧。", "think");
   return null;
 }
 /** 依關卡的輸入方式安排版面：Level 2 把程式排列區與提示移到右側操作欄；其他關卡放回原位 */
@@ -1371,7 +1401,8 @@ async function runProgram() {
   openLoop = null;   // RUN 時自動結束迴圈編輯
   const submitted = program.slice();
   // Level 2：大量指令時自動加快每一步的節奏（30 個以上逐步縮短，最快 1/4），避免一次 RUN 等太久
-  const pace = isBtnMode() && submitted.length > LONG_PROGRAM ? Math.max(.25, LONG_PROGRAM / submitted.length) : 1;
+  runSpeed = RUN_SPEEDS[speedPref] || 1;   // RC3.2-B4：這次 RUN 的速度（執行中不再改變）
+  const pace = (isBtnMode() && submitted.length > LONG_PROGRAM ? Math.max(.25, LONG_PROGRAM / submitted.length) : 1) * runSpeed;
   const ms = v => v * pace;
   let stopAt = null;   // 學生按「停止執行」後，從這個項目起不再執行
   stopRequested = false;
@@ -1679,7 +1710,7 @@ async function runProgram() {
     // 完成任務時，所有畫面更新之後一定打開結算視窗（就算前面的畫面更新出錯也一樣）
     // Stage 4.5C-1：第一次答對額外挑戰時在結果欄補一行（不換掉本回合結果）
     const fbLine = learningFeedback(fb, loopResults, steps);
-    if (fbLine) appendHintNote(captainSay(fbLine, /^🔍/.test(fbLine) ? "think" : "cheer"));
+    if (fbLine) appendHintNote(captainSay(fbLine.text, fbLine.pose));
     if (bonusJustDone) { justDoneDefs.forEach(d => { appendHintNote(`⭐ 額外挑戰完成：${d.label}（第 ${state.turns} 回合）！`); if (recordsProgress() && window.SeaProgress) SeaProgress.recordBonus(LEVEL.id + (d.kind === "untangle" ? ":untangle" : ""), d.label, state.turns); }); if (!justCompleted) updateSessionBonus(); }
     if (justCompleted) openSettlement();
     else if (isFreePlayRun) appendHintNote("🧹 繼續清理紀錄：不會改變正式通關成績。");   // 不換掉本回合結果（洋流、風、預判說明都保留）
@@ -1712,6 +1743,14 @@ function openSettlement() {
   document.getElementById("settle-run").textContent = isBtnMode() && LEVEL.current
     ? `在第 ${state.completedAtRun} 次 RUN 完成（共 ${st.turns} 回合＝RUN ${st.turns - st.swaps} 次＋等待 ${st.swaps} 次）`
     : `在第 ${state.completedAtRun} 次 RUN 完成（共 ${st.turns} 回合）`;
+  // RC3.2-C3：船長的冒險筆記——只根據這次真的發生的事（迴圈算數、預判和結果一致、用過等待、解開纏繞）；
+  //   沒有足以判斷的紀錄就只有一般的完成句。不評分、不推測想法，也不改正式成績與額外挑戰紀錄
+  const notesEl = document.getElementById("settle-notes");
+  if (notesEl) {
+    const notes = adventureNotes(st);
+    notesEl.innerHTML = `<b>📓 船長的冒險筆記</b><ul>${notes.map(t => `<li>${t}</li>`).join("")}</ul>`;
+    notesEl.hidden = false;
+  }
   const bestEl = document.getElementById("settle-best");
   if (bestEl) {
     bestEl.hidden = !saved;
@@ -1763,7 +1802,7 @@ function openSettlement() {
     badgeShown.add(tier);
     if (window.SeaProgress) SeaProgress.recordBadge(tier);
     if (window.SeaSound) setTimeout(() => SeaSound.sfx("prediction"), 1500);   // RC3-A：海域完成多一層亮音（在完成、解鎖音效之後；音量仍受音效設定控制）
-    badgeEl.innerHTML = `<img src="assets/stage5/badges/${area.badge}.webp" alt="" width="96" height="96" onerror="this.remove()"><div><b>🏅 獲得「${area.badgeName}」！</b><br><small>${area.title} ${area.name} 五個任務站全部完成。</small></div>`;
+    badgeEl.innerHTML = `<img src="assets/stage5/badges/${area.badge}.webp" alt="" width="96" height="96" onerror="this.remove()"><div><b>🏅 獲得「${area.badgeName}」！</b><br><small>${area.title} ${area.name} 五個任務站全部完成・海洋能力護照：${area.skills}</small><p class="settle-think">💭 ${area.think}</p></div>`;
   }
   // RC2-E：Level 完成：較大的歡呼女船長＋徽章＋往下一個海域的一句話
   settleDlg.classList.toggle("is-level-done", badgeNow);
@@ -1782,6 +1821,14 @@ function openSettlement() {
   settleDlg.hidden = false;
   document.getElementById("settle-free").focus();   // 預設停在「繼續清理」：誤按 Enter 也不會離開本關
   if (finale) { endingShown = true; if (window.SeaProgress) SeaProgress.recordEnding(); setTimeout(showEnding, 1200); }
+}
+function adventureNotes(st) {
+  const notes = ["你透過安排小船的行動，完成了海洋清理任務。"];
+  if (state.loopsValid > 0) notes.push("你找到重複的動作，並運用迴圈整理程式。");
+  if (records.predictions.some(p => p.match === true)) notes.push("你的預判結果和實際發生的情況一致。");
+  if (isBtnMode() && (st.swaps || state.waitCount) > 0) notes.push("你嘗試利用等待，為下一回合做準備。");
+  if (state.untangles > 0) notes.push("你先處理海廢纏繞的問題，再繼續救援任務。");
+  return notes;
 }
 // ===== RC3.1-D18：通關彩花（低密度、持續循環、不攔截點擊；結算畫面關閉時清掉） =====
 const CONF_COLORS = ["#ffc83d", "#00aeef", "#ff8a00", "#2ecc71", "#73e0ff"];
@@ -1804,10 +1851,11 @@ function showEnding() {
         <div class="ending-rays" aria-hidden="true"></div>
         <img class="ending-captain" src="assets/stage5/captain/cheer.webp" alt="開心的女船長" width="256" height="256" onerror="this.remove()">
         <p class="ending-count">15／15 任務完成</p>
-        <h2 id="ending-title">恭喜你，海洋救援船長！</h2>
+        <h2 id="ending-title">謝謝你，海洋守護者！</h2>
         <div class="ending-badges">${SEA_AREAS.map(a => `<figure><img src="assets/stage5/badges/${a.badge}.webp" alt="${a.badgeName}" width="192" height="192" onerror="this.remove()"><figcaption>${a.badgeName}</figcaption></figure>`).join("")}</div>
-        <p class="ending-msg">你運用了觀察、規劃、嘗試與修正，完成所有海洋救援任務。</p>
-        <p class="ending-next">下一步，由你決定！</p>
+        <p class="ending-msg">在這趟旅程中，你練習了觀察、規劃與修正，也發現解決問題不只有一種方法。</p>
+        <p class="ending-motto">想得開，解得來！</p>
+        <p class="ending-next">冒險或許已經結束，但守護海洋的行動才剛剛開始。</p>
         <div class="dlg-actions"><button type="button" class="dlg-cancel" id="ending-close">查看本關結算</button><button type="button" class="dlg-ok" id="ending-map">返回海洋任務地圖</button></div>
         <p class="brand-sign ending-brand">MADE BY CHO BEAN</p>
       </div>`;
@@ -2681,6 +2729,7 @@ const restartDlg = document.getElementById("restart-dlg");
 function setMenu(open) {
   moreMenu.hidden = !open;
   moreBtn.setAttribute("aria-expanded", String(open));
+  if (open) renderSpeedMenu();
   if (open) { document.getElementById("menu-restart").disabled = running; document.getElementById("menu-tour").disabled = running; const rv = document.getElementById("menu-review"); if (rv) rv.disabled = running; }
   // 階段 4.5B-8：窄螢幕（390）標題列換行後「更多」按鈕在左邊，選單靠右對齊會超出畫面左緣（文字被切掉）→ 改成靠左對齊
   moreMenu.style.left = ""; moreMenu.style.right = "";
@@ -2936,9 +2985,13 @@ const STATION_NAMES = {
   "3-1": "風的推力", "3-2": "風力變化", "3-3": "霧中搜尋", "3-4": "解開纏繞", "3-5": "守護海洋",
 };
 const SEA_AREAS = [
-  { tier: 1, title: "LEVEL 1", name: "海洋清理港", sub: "學習指令、分類與迴圈", island: "basic", badge: "basic", badgeName: "清理港徽章" },
-  { tier: 2, title: "LEVEL 2", name: "洋流探索灣", sub: "看懂洋流預報，聰明規劃", island: "current", badge: "current", badgeName: "洋流探索徽章" },
-  { tier: 3, title: "LEVEL 3", name: "氣象觀測島", sub: "洋流、風與霧的綜合挑戰", island: "weather", badge: "weather", badgeName: "氣象觀測徽章" },
+  // RC3.2-C4／C5：徽章沿用原圖與取得條件；名稱對應「海洋能力護照」，skills＝這個海域練習過的重點（代表完成任務與練習經驗，不是能力評量）
+  { tier: 1, title: "LEVEL 1", name: "海洋清理港", sub: "學習指令、分類與迴圈", island: "basic", badge: "basic", badgeName: "航線規劃家", skills: "序列・方向・分類・迴圈",
+    think: "想一想：如果調整指令的順序，結果會有什麼不同？" },
+  { tier: 2, title: "LEVEL 2", name: "洋流探索灣", sub: "看懂洋流預報，聰明規劃", island: "current", badge: "current", badgeName: "洋流探索家", skills: "觀察・預測・等待・規劃",
+    think: "想一想：如果下一回合的洋流改變方向，你會怎麼調整計畫？" },
+  { tier: 3, title: "LEVEL 3", name: "氣象觀測島", sub: "洋流、風與霧的綜合挑戰", island: "weather", badge: "weather", badgeName: "海洋策略家", skills: "分析・除錯・應變・解決問題",
+    think: "想一想：當環境改變、原本的方法不再適用，你還能怎麼做？" },
 ];
 const areaIds = tier => LEVEL_ORDER.slice((tier - 1) * 5, tier * 5);
 /** RC3-A2：關卡地圖上顯示本機保存的最佳紀錄（教師模式不顯示學生紀錄以外的東西） */
@@ -2972,6 +3025,7 @@ function renderLevelMap() {
       <img class="island-img" src="assets/stage5/islands/${g.island}.webp" alt="" width="320" height="320" loading="lazy" onerror="this.remove()">
       <h2 class="level-group-title"><span class="area-lv">${g.title}</span><span class="area-name">${g.name}</span><small>${g.sub}</small></h2>
       ${done ? `<img class="area-badge" src="assets/stage5/badges/${g.badge}.webp" alt="${g.badgeName}（${g.title} 五關全部完成）" title="${g.badgeName}" width="192" height="192" loading="lazy" onerror="this.replaceWith(Object.assign(document.createElement('span'),{className:'area-badge-txt',textContent:'🏅 ${g.badgeName}'}))">` : ""}
+      ${done ? `<p class="area-passport">🏅 <b>${g.badgeName}</b><small>${g.skills}</small></p>` : ""}
     </div>
     <ol class="level-grid station-route">${areaIds(g.tier).map(id => {
       if (teach) return `<li><button type="button" class="level-node unlocked teach ${LEVEL.id === id ? "current" : ""}" data-level="${id}" data-tier="${g.tier}" data-st="teach" aria-label="${id} ${STATION_NAMES[id]}">
@@ -3001,11 +3055,45 @@ function enterSelectedLevel(id) {
   }
   tutEmit("levelEnter", { id: LEVEL.id, via: "enter" });
 }
-document.getElementById("home-start").addEventListener("click", () => setMainScreen("levels"));
+// ===== RC3.2-B1：自主出航（第一次以學生身分按 START 時選一次；記在本機進度，之後不再問） =====
+// 新手出航：照原本流程（故事可跳過、1-1 新手教學）；立即出航：不播故事、不跑 1-1 主流程教學，直接進入目前要挑戰的關卡
+// 兩種都從正常的學生進度開始（不解鎖任何關卡）；操作說明、互動練習、教學回顧、錯誤引導都照常
+const launchTest = () => { const t = window.__TEST_CONFIG; return !t || t.launch === true; };
+const needLaunch = () => launchTest() && !isTeacherMode() && !!window.SeaProgress && !SeaProgress.data.launch && completedLevelIds.size === 0;
+function nextStudentLevel() { return LEVEL_ORDER.find(id => isLevelUnlocked(id) && !completedLevelIds.has(id)) || "1-1"; }
+function buildLaunch() {
+  if (document.getElementById("launch-dlg")) return;
+  const d = document.createElement("div");
+  d.className = "dlg-back launch-back"; d.id = "launch-dlg"; d.hidden = true;
+  d.innerHTML = `<div class="dlg launch" role="dialog" aria-modal="true" aria-labelledby="launch-title">
+    <img class="launch-cap" src="assets/stage5/captain/welcome.webp" alt="" onerror="this.remove()">
+    <h2 id="launch-title">船長，準備好出航了嗎？</h2>
+    <div class="launch-opts">
+      <button type="button" class="launch-opt guided" id="launch-guided"><b>🧭 新手出航</b><span>跟著船長學習操作，完成第一個海洋任務！</span></button>
+      <button type="button" class="launch-opt quick" id="launch-quick"><b>🚤 立即出航</b><span>自己探索操作方式，開始海洋救援任務！</span></button>
+    </div></div>`;
+  document.body.appendChild(d);
+  document.getElementById("launch-guided").addEventListener("click", () => chooseLaunch("guided"));
+  document.getElementById("launch-quick").addEventListener("click", () => chooseLaunch("quick"));
+}
+function openLaunch() { buildLaunch(); document.getElementById("launch-dlg").hidden = false; document.getElementById("launch-guided").focus(); }
+function chooseLaunch(kind) {
+  document.getElementById("launch-dlg").hidden = true;
+  if (window.SeaProgress) SeaProgress.setLaunch(kind);
+  if (kind === "guided") { setMainScreen("levels"); if (window.SeaStory && SeaStory.maybeAuto) SeaStory.maybeAuto(); return; }
+  if (window.SeaStory && SeaStory.markSeen) SeaStory.markSeen();
+  if (window.SeaTutorial && SeaTutorial.skipIntro) SeaTutorial.skipIntro();
+  setMainScreen("levels");
+  enterSelectedLevel(nextStudentLevel());
+}
+window.SeaLaunch = { isOpen: () => { const d = document.getElementById("launch-dlg"); return !!(d && !d.hidden); }, open: openLaunch, need: needLaunch };
+document.getElementById("home-start").addEventListener("click", () => { if (needLaunch()) openLaunch(); else setMainScreen("levels"); });
 document.getElementById("level-home").addEventListener("click", () => setMainScreen("home"));
 document.getElementById("level-map").addEventListener("click", e => {
   const b = e.target.closest("[data-level]"); if (b && !b.disabled) enterSelectedLevel(b.dataset.level);
 });
+document.getElementById("menu-speed").addEventListener("click", () => setSpeedPref(speedPref === "fast" ? "normal" : "fast"));
+renderSpeedMenu();
 document.getElementById("menu-levels").addEventListener("click", () => { if (!running) { setMenu(false); setMainScreen("levels"); } });
 document.getElementById("settle-levels").addEventListener("click", () => { settleDlg.hidden = true; setMainScreen("levels"); });
 document.getElementById("home-how").addEventListener("click", () => {
