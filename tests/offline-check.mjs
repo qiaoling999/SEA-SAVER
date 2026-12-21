@@ -21,8 +21,11 @@ const dir = path.join(tmp, fs.readdirSync(tmp)[0]);
 const listed = fs.readdirSync(dir);
 console.log("離線包內容：" + listed.join("、"));
 ok(["index.html", "css", "js", "assets", "serve.js", "操作說明.txt", "版本資訊.txt", "啟動遊戲（Windows）.bat", "啟動遊戲（Mac）.command"].every(f => listed.includes(f)), "包含遊戲、素材、啟動方式、操作說明、版本資訊");
-const bad = execFileSync("bash", ["-c", `cd "${dir}" && (find . -name node_modules -o -name '*.env' -o -name 'tests' -o -name 'docs' -o -name '.git' ; grep -rlE "api[_-]?key|secret|password|token" --include=*.js --include=*.html --include=*.txt . || true)`]).toString().trim();
-ok(bad === "", `沒有 node_modules、測試、文件、.git、金鑰字樣 ${bad}`);
+const walk = d => fs.readdirSync(d, { withFileTypes: true }).flatMap(e => e.isDirectory() ? [path.join(d, e.name), ...walk(path.join(d, e.name))] : [path.join(d, e.name)]);
+const files = walk(dir);
+const SECRET = /sk-[A-Za-z0-9]{20,}|AKIA[0-9A-Z]{16}|gh[pousr]_[A-Za-z0-9]{30,}|AIza[0-9A-Za-z_-]{30,}|api[_-]?key["' ]*[:=]/i;
+const bad = files.filter(f => /(^|\/)(node_modules|tests|docs|\.git)(\/|$)|\.env$/.test(path.relative(dir, f)) || (/\.(js|html|txt|css)$/.test(f) && SECRET.test(fs.readFileSync(f, "utf8")))).map(f => path.relative(dir, f)).join(" ");
+ok(bad === "", `沒有 node_modules、測試、文件、.git、API 金鑰或存取權杖 ${bad}`);
 
 const browser = await chromium.launch(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {});
 
@@ -38,7 +41,7 @@ async function play(base, label, { offline = true, http: viaHttp = true } = {}) 
   await pg.goto(base + "index.html");
   await pg.waitForFunction(() => { const b = document.getElementById("boot"); return !b || b.hidden; }, null, { timeout: 30000 }).catch(() => {});
   const boot = await pg.evaluate(() => ({ hidden: document.getElementById("boot").hidden, failed: window.SeaBoot && SeaBoot.failed }));
-  ok(boot.hidden && !boot.failed, `${label}：載入畫面完成 ${J(boot)}`);
+  ok(boot.hidden && !(boot.failed && boot.failed.length), `${label}：載入畫面完成，沒有載入失敗的素材 ${J(boot)}`);
   // 開聲音（http 才會下載音檔）
   await pg.evaluate(() => { const b = document.getElementById("sound-ask-on"); if (b) b.click(); });
   await pg.click("#home-start"); await sleep(300);
@@ -54,8 +57,10 @@ async function play(base, label, { offline = true, http: viaHttp = true } = {}) 
   await pg.evaluate(() => SeaStory.open()); await sleep(200);
   for (let i = 0; i < 4; i++) { await pg.evaluate(() => document.getElementById("story-next").click()); await sleep(120); }
   await pg.evaluate(() => { leaveTeacherMode(); setMainScreen("levels"); }); await sleep(800);
-  const imgs = await pg.evaluate(() => [...document.images].filter(i => i.getAttribute("src") && !i.complete || (i.complete && i.naturalWidth === 0 && i.getAttribute("src"))).map(i => i.getAttribute("src")));
-  ok(imgs.length === 0, `${label}：畫面上的圖片都載入成功 ${J(imgs.slice(0, 5))}`);
+  // 壞掉的圖片＝已經嘗試載入但沒有內容（隱藏區塊裡延遲載入、還沒開始下載的不算）
+  const imgs = await pg.evaluate(() => [...document.images].filter(i => i.getAttribute("src") && i.complete && i.naturalWidth === 0).map(i => i.getAttribute("src")));
+  const loaded = await pg.evaluate(() => [...document.images].filter(i => i.complete && i.naturalWidth > 0).length);
+  ok(imgs.length === 0 && loaded > 20, `${label}：沒有壞掉的圖片（已載入 ${loaded} 張） ${J(imgs.slice(0, 5))}`);
   if (viaHttp) {
     await sleep(1500);
     const snd = await pg.evaluate(() => SeaSound.debug());

@@ -274,6 +274,18 @@ if (section("track", "A4. 1024×768 Level 3 程式區（沿用 RC3.1）")) {
   await ctx.close();
 }
 
+// ======================= D 展場網路 =======================
+if (section("fonts", "D. 展場網路很慢：Google 字型不回應時，首頁仍然馬上出現")) {
+  const ctx = await browser.newContext();
+  await ctx.route("**/fonts.googleapis.com/**", () => {});   // 永遠不回應
+  await ctx.addInitScript({ content: "window.__TEST_CONFIG={seed:3,speed:20};" });
+  const pg = await ctx.newPage(); const t0 = Date.now();
+  pg.goto("file://" + path.join(root, "index.html")).catch(() => {});
+  const ms = await pg.waitForSelector("#home-start", { state: "visible", timeout: 15000 }).then(() => Date.now() - t0).catch(() => -1);
+  ok(ms >= 0 && ms < 5000, `字型連線卡住時，首頁 ${ms}ms 出現（不被字型擋住）`);
+  await ctx.close();
+}
+
 await browser.close();
 console.log(`\n檢查 ${checks} 項，${fails.length ? `失敗 ${fails.length} 項` : "全部通過"}`);
 if (fails.length) { fails.forEach(f => console.log("  - " + f)); process.exit(1); }

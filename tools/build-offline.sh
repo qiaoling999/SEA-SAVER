@@ -20,13 +20,19 @@ cat > "啟動遊戲（Windows）.bat" <<'BAT'
 @echo off
 chcp 65001 >nul
 cd /d "%~dp0"
+set "SEACMD="
+where py >nul 2>nul && set "SEACMD=py -3 -m http.server 8000 --bind 127.0.0.1"
+if not defined SEACMD where node >nul 2>nul && set "SEACMD=node serve.js"
+if not defined SEACMD where python >nul 2>nul && set "SEACMD=python -m http.server 8000 --bind 127.0.0.1"
+if not defined SEACMD (
+  echo 找不到 Python 或 Node.js。請改用「操作說明.txt」的方法二（用 Chrome 或 Edge 直接開啟 index.html）。
+  pause
+  exit /b
+)
 echo SEA SAVER 離線版：正在啟動本機伺服器……
-echo 瀏覽器會打開 http://localhost:8000 。玩完後關閉這個黑色視窗即可。
-where py >nul 2>nul && (start "" http://localhost:8000/ & py -3 -m http.server 8000 --bind 127.0.0.1 & goto :eof)
-where python >nul 2>nul && (start "" http://localhost:8000/ & python -m http.server 8000 --bind 127.0.0.1 & goto :eof)
-where node >nul 2>nul && (start "" http://localhost:8000/ & node serve.js & goto :eof)
-echo 找不到 Python 或 Node.js。請改用「操作說明.txt」的方法二（直接開啟 index.html）。
-pause
+echo 瀏覽器會自動打開 http://localhost:8000/ 。玩完後關閉這個黑色視窗即可。
+start "" cmd /c "timeout /t 2 >nul & start "" http://localhost:8000/"
+%SEACMD%
 BAT
 cat > "啟動遊戲（Mac）.command" <<'CMD'
 #!/bin/bash
@@ -38,6 +44,7 @@ elif command -v node >/dev/null; then exec node serve.js
 else echo "找不到 Python 3 或 Node.js。請改用「操作說明.txt」的方法二。"; read -r; fi
 CMD
 chmod +x "啟動遊戲（Mac）.command"
+sed -i 's/$/\r/' "啟動遊戲（Windows）.bat"   # Windows 批次檔用 CRLF
 cat > serve.js <<'JS'
 // 沒有 Python 時的備用本機伺服器（Node.js 內建模組，不需安裝套件）：node serve.js → http://localhost:8000
 const http = require("http"), fs = require("fs"), path = require("path");
