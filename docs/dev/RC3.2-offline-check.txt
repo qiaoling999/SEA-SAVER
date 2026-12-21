@@ -1,0 +1,34 @@
+  ✓ 包含遊戲、素材、啟動方式、操作說明、版本資訊
+  ✓ 沒有 node_modules、測試、文件、.git、API 金鑰或存取權杖 
+  ✓ python3 http.server：載入畫面完成，沒有載入失敗的素材 {"hidden":true,"failed":[]}
+  ✓ python3 http.server：可以進入關卡地圖
+  ✓ python3 http.server：沒有壞掉的圖片（已載入 58 張） []
+  ✓ python3 http.server：聲音開啟（音效 webaudio）
+  ✓ python3 http.server：存檔正常，重新整理後進度還在 {"done":["1-1"],"unl":["1-1","1-2"],"st":"ok"}
+  ✓ python3 http.server：沒有任何遊戲檔案載入失敗 []
+  ✓ python3 http.server：封鎖外部網路後只有 Google 字型無法載入（改用內建字型） ["fonts.googleapis.com"]
+  ✓ python3 http.server：沒有頁面錯誤 
+  ✓ node serve.js：載入畫面完成，沒有載入失敗的素材 {"hidden":true,"failed":[]}
+  ✓ node serve.js：可以進入關卡地圖
+  ✓ node serve.js：沒有壞掉的圖片（已載入 58 張） []
+  ✓ node serve.js：聲音開啟（音效 webaudio）
+  ✓ node serve.js：存檔正常，重新整理後進度還在 {"done":["1-1"],"unl":["1-1","1-2"],"st":"ok"}
+  ✓ node serve.js：沒有任何遊戲檔案載入失敗 []
+  ✓ node serve.js：封鎖外部網路後只有 Google 字型無法載入（改用內建字型） ["fonts.googleapis.com"]
+  ✓ node serve.js：沒有頁面錯誤 
+  ✓ 直接開啟 index.html：載入畫面完成，沒有載入失敗的素材 {"hidden":true,"failed":[]}
+  ✓ 直接開啟 index.html：可以進入關卡地圖
+  ✓ 直接開啟 index.html：沒有壞掉的圖片（已載入 58 張） []
+  ✓ 直接開啟 index.html：存檔正常，重新整理後進度還在 {"done":["1-1"],"unl":["1-1","1-2"],"st":"ok"}
+  ✓ 直接開啟 index.html：沒有任何遊戲檔案載入失敗 []
+  ✓ 直接開啟 index.html：封鎖外部網路後只有 Google 字型無法載入（改用內建字型） ["fonts.googleapis.com"]
+  ✓ 直接開啟 index.html：沒有頁面錯誤 
+  ✓ 子路徑 SEA-SAVER（GitHub Pages 形式）：載入畫面完成，沒有載入失敗的素材 {"hidden":true,"failed":[]}
+  ✓ 子路徑 SEA-SAVER（GitHub Pages 形式）：可以進入關卡地圖
+  ✓ 子路徑 SEA-SAVER（GitHub Pages 形式）：沒有壞掉的圖片（已載入 58 張） []
+  ✓ 子路徑 SEA-SAVER（GitHub Pages 形式）：聲音開啟（音效 webaudio）
+  ✓ 子路徑 SEA-SAVER（GitHub Pages 形式）：存檔正常，重新整理後進度還在 {"done":["1-1"],"unl":["1-1","1-2"],"st":"ok"}
+  ✓ 子路徑 SEA-SAVER（GitHub Pages 形式）：沒有任何遊戲檔案載入失敗 []
+  ✓ 子路徑 SEA-SAVER（GitHub Pages 形式）：封鎖外部網路後只有 Google 字型無法載入（改用內建字型） ["fonts.googleapis.com"]
+  ✓ 子路徑 SEA-SAVER（GitHub Pages 形式）：沒有頁面錯誤 
+檢查 33 項，全部通過

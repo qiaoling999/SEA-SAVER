@@ -1,0 +1,25 @@
+run rc=0 203s | 結果：全部通過 
+rc2-check rc=0 1s | 檢查 15 項，全部通過 結果：全部通過 
+loop rc=0 0s | 檢查 32 項，全部通過 結果：全部通過 
+env rc=0 0s | 檢查 46 項，全部通過 結果：全部通過 
+editor rc=0 16s | 檢查 61 項，全部通過 結果：全部通過 
+level1 rc=0 40s | 檢查 97 項，全部通過 結果：全部通過 
+level3 rc=0 94s | 檢查 112 項，全部通過 結果：全部通過 
+sound-http rc=0 22s | 檢查 17 項，全部通過 結果：全部通過 
+anim-sync rc=0 597s | 各關判定：2-1 PASS、2-2 PASS、2-3 PASS、2-4 PASS、2-5 PASS、3-1 PASS、3-2 PASS、3-3 PASS、3-4 PASS、3-5 PASS 結果：全部通過（所有物件同一批開始、同時結束、無瞬移、預判＝實際） 
+anim-classify rc=0 1s | 檢查 10 項，全部通過 
+completion rc=0 423s | 檢查 180 項，全部通過 結果：全部通過 
+rc2-ui rc=0 23s | 檢查 33 項，全部通過 結果：全部通過 
+rc3 rc=0 139s | 檢查 180 項 結果：全部通過 
+rc31 rc=0 54s | 檢查 99 項，全部通過 結果：全部通過 
+rc32 rc=0 58s | 檢查 63 項，全部通過 結果：全部通過 
+stage5 rc=0 80s | 檢查 66 項，全部通過 結果：全部通過 
+text-audit rc=0 169s | 過時用語：0 段 
+tutorial rc=0 1144s | 檢查 642 項，全部通過 結果：全部通過 
+layout rc=0 1125s | 結果：全部通過 
+play-1440 rc=0 558s | 問題 0 項 
+play-1366 rc=0 559s | 問題 0 項 
+play-1024 rc=0 558s | 問題 0 項 
+play-820 rc=0 614s | 問題 0 項 
+play-390 rc=0 617s | 問題 0 項 
+DONE
