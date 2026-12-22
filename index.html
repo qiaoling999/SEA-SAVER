@@ -4,7 +4,7 @@
 
 
 
-  <link rel="stylesheet" href="css/style.css?v=fbca51e00a">
+  <link rel="stylesheet" href="css/style.css?v=ba5bd7d625">
 </head><body>
 <title>SEA SAVER｜海洋思考與問題解決挑戰</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -41,7 +41,7 @@
     <button type="button" class="boot-retry" id="boot-retry" hidden>重新載入</button>
   </div>
 </div>
-<script src="js/boot.js?v=fbca51e00a"></script>
+<script src="js/boot.js?v=ba5bd7d625"></script>
 
 <!-- SEA SAVER 主畫面 -->
 <section class="front-screen" id="home-screen" aria-label="SEA SAVER 主畫面">
@@ -422,8 +422,10 @@
     <div class="settle-head"><img class="settle-captain" id="settle-captain" src="assets/stage5/captain/cheer.webp" alt="" width="256" height="256" onerror="this.remove()">
       <div><h2 id="settle-title">任務完成</h2><p class="settle-cheer" id="settle-cheer"></p></div></div>
     <p id="settle-msg"></p>
-    <p class="muted" id="settle-run" style="margin:-8px 0 12px"></p>
+    <!-- RC3.2-A2：順序＝任務完成與祝賀 → 新徽章（只有符合條件時）→ 冒險筆記 → 基本統計 → 額外挑戰、詳細紀錄、學習回顧 -->
+    <div class="settle-badge" id="settle-badge" hidden></div>
     <div class="settle-notes" id="settle-notes" hidden></div>
+    <p class="muted" id="settle-run" style="margin:0 0 10px"></p>
     <p class="settle-best" id="settle-best" hidden></p>
     <p class="unlock-msg" id="settle-unlock" hidden></p>
     <dl class="settle-stats">
@@ -433,7 +435,7 @@
     </dl>
     <p class="muted" id="settle-l2" hidden style="margin:0 0 12px;line-height:1.6"></p>
     <p class="settle-bonus" id="settle-bonus" hidden></p>
-    <div class="settle-badge" id="settle-badge" hidden></div>
+    <p class="settle-think" id="settle-think" hidden></p>
     <div class="dlg-actions">
       <button type="button" class="dlg-link" id="settle-levels">返回關卡選擇</button>
       <button type="button" class="dlg-cancel" id="settle-free">繼續清理</button>
@@ -546,12 +548,12 @@
 
 
 
-  <script src="js/progress.js?v=fbca51e00a"></script>
-  <script src="js/levels.js?v=fbca51e00a"></script>
-  <script src="js/engine.js?v=fbca51e00a"></script>
-  <script src="js/script.js?v=fbca51e00a"></script>
-  <script src="js/tutorial.js?v=fbca51e00a"></script>
-  <script src="js/sound.js?v=fbca51e00a"></script>
-  <script src="js/practice.js?v=fbca51e00a"></script>
-  <script src="js/story.js?v=fbca51e00a"></script>
+  <script src="js/progress.js?v=ba5bd7d625"></script>
+  <script src="js/levels.js?v=ba5bd7d625"></script>
+  <script src="js/engine.js?v=ba5bd7d625"></script>
+  <script src="js/script.js?v=ba5bd7d625"></script>
+  <script src="js/tutorial.js?v=ba5bd7d625"></script>
+  <script src="js/sound.js?v=ba5bd7d625"></script>
+  <script src="js/practice.js?v=ba5bd7d625"></script>
+  <script src="js/story.js?v=ba5bd7d625"></script>
 </body></html>

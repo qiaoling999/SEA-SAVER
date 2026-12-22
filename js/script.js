@@ -1798,11 +1798,13 @@ function openSettlement() {
   const badgeEl = document.getElementById("settle-badge");
   const badgeNow = student && !!area && areaComplete(tier) && !badgeShown.has(tier);   // 第一次五關全部完成時頒發一次（RC3：重新整理後也不重複）
   badgeEl.hidden = !badgeNow;
+  const thinkEl = document.getElementById("settle-think");   // RC3.2-A2：學習回顧放在最後（徽章本身放在最上面）
+  if (thinkEl) { thinkEl.hidden = !badgeNow; thinkEl.textContent = badgeNow ? `💭 ${area.think}` : ""; }
   if (badgeNow) {
     badgeShown.add(tier);
     if (window.SeaProgress) SeaProgress.recordBadge(tier);
     if (window.SeaSound) setTimeout(() => SeaSound.sfx("prediction"), 1500);   // RC3-A：海域完成多一層亮音（在完成、解鎖音效之後；音量仍受音效設定控制）
-    badgeEl.innerHTML = `<img src="assets/stage5/badges/${area.badge}.webp" alt="" width="96" height="96" onerror="this.remove()"><div><b>🏅 獲得「${area.badgeName}」！</b><br><small>${area.title} ${area.name} 五個任務站全部完成・海洋能力護照：${area.skills}</small><p class="settle-think">💭 ${area.think}</p></div>`;
+    badgeEl.innerHTML = `<img src="assets/stage5/badges/${area.badge}.webp" alt="" width="96" height="96" onerror="this.remove()"><div><b>🏅 獲得「${area.badgeName}」！</b><br><small>${area.title} ${area.name} 五個任務站全部完成・海洋能力護照：${area.skills}</small></div>`;
   }
   // RC2-E：Level 完成：較大的歡呼女船長＋徽章＋往下一個海域的一句話
   settleDlg.classList.toggle("is-level-done", badgeNow);

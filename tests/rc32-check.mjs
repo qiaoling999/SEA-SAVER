@@ -235,8 +235,12 @@ if (section("motivation", "C2～C5. 船長回饋、冒險筆記、能力護照�
   await pg.evaluate(() => { LEVEL_ORDER.slice(0, 4).forEach(x => completedLevelIds.add(x)); enterSelectedLevel("1-5"); }); await sleep(300);
   await pg.evaluate(() => { try { endTour(); } catch (e) {} });
   await pg.evaluate(() => { state.completed = true; state.completedAtRun = 2; state.completedStats = { turns: 4, swaps: 0, execs: 6 }; openSettlement(); }); await sleep(200);
-  const bd = await pg.evaluate(() => document.getElementById("settle-badge").innerText);
+  const bd = await pg.evaluate(() => document.getElementById("settle-badge").innerText + "｜" + document.getElementById("settle-think").innerText);
   ok(/航線規劃家/.test(bd) && /序列・方向・分類・迴圈/.test(bd) && /想一想：如果調整指令的順序/.test(bd), `Level 1 完成：航線規劃家＋學習重點＋思考回顧 ${bd.replace(/\s+/g, " ")}`);
+  // RC3.2-A2：一打開就看得到徽章（不必捲動）；順序：祝賀 → 徽章 → 冒險筆記 → 統計 → 額外挑戰與回顧
+  const ord = await pg.evaluate(() => { const t = id => document.getElementById(id).getBoundingClientRect().top; const b = document.getElementById("settle-badge").getBoundingClientRect(), d = document.querySelector("#settle-dlg > .dlg");
+    return { badgeBottom: Math.round(b.bottom), vh: innerHeight, scrollTop: d.scrollTop, order: [t("settle-title"), t("settle-badge"), t("settle-notes"), t("stat-turns"), t("settle-think")].every((v, i, a) => i === 0 || v > a[i - 1]), actions: Math.round(document.getElementById("settle-next").getBoundingClientRect().bottom) }; });
+  ok(ord.order && ord.scrollTop === 0 && ord.badgeBottom <= ord.vh - 70 && ord.actions <= ord.vh, `1366×768：不必捲動就看到徽章，按鈕也在畫面內；順序正確 ${J(ord)}`);
   await shot(pg, "settle-badge-reflect.png");
   await pg.evaluate(() => { document.getElementById("settle-dlg").hidden = true; setMainScreen("levels"); }); await sleep(200);
   const pp = await pg.evaluate(() => [...document.querySelectorAll(".area-passport")].map(e => e.closest(".sea-area").dataset.tier + ":" + e.innerText.replace(/\s+/g, " ")));
